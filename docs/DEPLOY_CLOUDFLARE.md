@@ -247,3 +247,28 @@ Preview 分别设置）。**第一期只填第三组也行，甚至全不填也�
   并加回归测试，如复现请先确认部署的是最新 `main`。
 - **想换回 Vercel**：按 `docs/DEPLOY_VERCEL.md` 操作（需手机验证，
   用户已明确不用 Vercel），与 Cloudflare 部署互不冲突。
+
+## 10. 2026-11-25 整改后补充（D1 与已知问题）
+
+### 10.1 部署方式（唯一可用方式）
+
+- 不要用 `wrangler login`（浏览器 Turnstile 挡住，已放弃）；不要在聊天/文件里写 Token。
+- 部署用 `python3 ~/workspace/custom-connectors/custom.cloudflare/bin/deploy.py`（内部用 authd surrogate 取 custom.cloudflare 的 Token 再跑 `npm run cf:deploy`）。
+- D1 命令用 `python3 scripts/d1-exec.py --command "..."` 或 `python3 scripts/apply-d1.py <sql文件>`；通用 wrangler 命令用 `python3 scripts/cf-run.py <wrangler 参数>`。
+
+### 10.2 D1 数据库
+
+- 数据库 `jb8-ai`，uuid `31ac45d1-16c7-4019-9e15-c8cfbe007b0f`；绑定名 `DB`（`wrangler.toml` 的 `[[d1_databases]]`）。
+- 建表：`python3 scripts/apply-d1.py database/d1-schema.sql`（25 张表）。
+- 首次访问自动从 `lib/data/*` 播种（31 家平台、9 趣站、5 广告位、8 社区、5 链、术语表）。
+
+### 10.3 已修复的部署期 Bug（不要回退）
+
+- **proxy.ts 已删除**：OpenNext 1.20.18 中间件转换层在请求带 Cookie 时崩溃（`cookie.default.parse` 未定义），线上任意带 Cookie 请求均 500；Worker 入口对所有请求都先过中间件，matcher 排除无效。语言校验改由 `app/[locale]/layout.tsx` 承担。
+- **PBKDF2 上限 100000 次**：Workers WebCrypto PBKDF2 超过 100000 次抛 NotSupportedError；`lib/auth.ts` 已取 100000 次。
+- **报表日期比较**：D1 `datetime('now')` 是空格格式 `"YYYY-MM-DD HH:MM:SS"`，不要用 ISO `T` 格式做字符串比较（见 `lib/ads.ts`、`lib/affiliate.ts` 注释）。
+- **旧 Supabase 方案已废弃**：生产数据库为 D1；`database/schema.sql` 仅作参考。
+
+### 10.4 密钥配置（Dashboard → Workers → jb8-ai → Settings → Variables / Secrets）
+
+- 可选：`ETHERSCAN_API_KEY`、`BSCSCAN_API_KEY`、`TRONGRID_API_KEY`、`SOLANA_RPC_URL`、`GOOGLE_CLIENT_ID`、`GOOGLE_CLIENT_SECRET`、`TELEGRAM_BOT_TOKEN`、`TELEGRAM_BOT_ID`、`AFFILIATE_POSTBACK_SECRET`。未配置时对应功能明确提示未配置，不假装可用。

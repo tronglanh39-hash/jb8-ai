@@ -102,3 +102,12 @@
 ## 4. 不删减项
 
 - 31 家平台清单不变，Aster 保留，Trust 不替换；8 社区入口不变；五链不变；广告位 A–E 保留；现有真实链上查询、OAuth 回调代码保留并接通。
+
+## 5. 整改后状态（2026-11-25，见 docs/RECTIFICATION_TEST_REPORT.md）
+
+- P0 已完成：D1 真实数据库接通；管理员鉴权 + 五角色 + 会话 + 服务端鉴权全部写接口；平台/趣站/广告/社区/资讯真实 CRUD + 软删除/恢复 + 批量 + 审计日志；前台改由 D1/API 驱动；排序改为分类内唯一；备份恢复手册已写。
+- P1 已完成：广告位/素材/活动/排期/定向/频控 + 曝光点击去重统计 + CTR + 报表 + CSV；Affiliate click_id + 回传接口 + 点击/注册/转化分开统计。
+- P2 已完成：新 9 语言 + ar RTL + 翻译任务/术语表/缓存/重试/回退；趣站投稿审核/链接巡检接口/举报处理；社区管理；运营看板（真实 D1 计数）。
+- 五链：Solana 已修复（备用 RPC publicnode 首选，线上 0.00236821 SOL）；BTC/TRON/ETH/BSC 真实查询正常。
+- 视觉/H5：星轨 Logo 重做；首页趣站替代精选；H5 导航滑动修复（Playwright 14/14）。
+- 未完成见 docs/RECTIFICATION_UNFINISHED.md（Google/Telegram 密钥、Etherscan/BscScan Key、MyMemory 成功翻译待重测、R2 未开通、恢复演练未做、E2E/压力/渗透测试未做）。
