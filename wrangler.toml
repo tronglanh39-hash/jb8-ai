@@ -1,22 +1,41 @@
-# Cloudflare Workers / Pages 配置（wrangler.toml）
-# JB8.ai — Next.js 16 App Router 应用。
+# Cloudflare Workers 配置（OpenNext 适配器生成入口）— JB8.ai
+# 部署目标：Cloudflare Workers（免费计划），不是 Vercel。
+# 重要说明（2026-11-25 实测结论）：
+# - `@cloudflare/next-on-pages` 已废弃，仅支持到 Next 14，不支持本项目
+#   的 Next 16.4.6，禁止使用。
+# - Cloudflare 官方推荐路径是 OpenNext（@opennextjs/cloudflare），部署到
+#   Workers + 静态资源，免费计划可用；部署后自动分配
+#   `https://jb8-ai.<账号名>.workers.dev` 二级域名（免费，不买域名、不绑卡）。
+# - 只有“纯静态导出”才能进 Cloudflare Pages 拿 `*.pages.dev` 域名，
+#   那会丢失全部 /api/* 路由（广告、Affiliate、登录回调、链上查询 API），
+#   所以本项目不走 Pages 静态导出，改走 Workers。详见 docs/DEPLOY_CLOUDFLARE.md。
 #
-# 两种部署方式（二选一，推荐 Pages）：
-#  A. Cloudflare Pages（推荐）：在 Dashboard 中 Connect to Git，
-#     Framework preset 选 Next.js，Build command `npm install && npm run build`。
-#     本文件主要用于 `wrangler pages dev` 本地预览与环境变量占位说明，
-#     Pages 项目的环境变量请在 Dashboard → Settings → Environment variables 设置，
-#     不要把真实密钥写进本文件或仓库。
-#  B. Cloudflare Workers + OpenNext：需安装 @opennextjs/cloudflare 适配器，
-#     构建后 `wrangler deploy`。见 docs/CLOUDFLARE_DEPLOY.md。
+# 部署命令（见 package.json）：
+#   npm run cf:build    # opennextjs-cloudflare build，生成 .open-next/
+#   npm run cf:preview  # wrangler dev 本地预览
+#   npm run cf:deploy   # build + 部署到 Workers（需 Cloudflare 登录授权）
+#
+# 环境变量一律在 Cloudflare Dashboard → Workers → jb8-ai → Settings →
+# Variables 设置，不要把真实密钥写进本文件或仓库。
+# [vars] 仅放非敏感占位；密钥见 .env.example。
 name = "jb8-ai"
 compatibility_date = "2026-11-01"
-compatibility_flags = ["nodejs_compat"]
+compatibility_flags = ["nodejs_compat", "global_fetch_strictly_public"]
 
-# Pages 本地预览：wrangler pages dev .next 需先 npm run build。
-# [vars] 仅放非敏感占位；密钥一律在 Dashboard 设置，不写进仓库。
+main = ".open-next/worker.js"
+
+[assets]
+binding = "ASSETS"
+directory = ".open-next/assets"
+
+# OpenNext 增量缓存的自引用服务绑定（模板默认值，无需额外资源）。
+[[services]]
+binding = "WORKER_SELF_REFERENCE"
+service = "jb8-ai"
+
 [vars]
-NEXT_PUBLIC_SITE_URL = "https://jb8.ai"
+# 首次部署后改成实际的 workers.dev 地址并重新部署。
+NEXT_PUBLIC_SITE_URL = "https://jb8-ai.<账号名>.workers.dev"
 # NEXT_PUBLIC_SUPABASE_URL = "https://<project>.supabase.co"
 # NEXT_PUBLIC_SUPABASE_ANON_KEY = "<anon key>"
 # ETH_RPC_URL = "https://ethereum.publicnode.com"

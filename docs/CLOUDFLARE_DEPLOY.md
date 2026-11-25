@@ -1,5 +1,14 @@
 # Cloudflare 部署说明（CLOUDFLARE_DEPLOY）
 
+> **2026-11-25 更新（以 `docs/DEPLOY_CLOUDFLARE.md` 为准）**：本文件旧版写的是
+> Cloudflare Pages + `wrangler pages dev .next`，该路径对本项目已作废——
+> `@cloudflare/next-on-pages` 已废弃、不支持 Next 16，Pages 纯静态导出又会
+> 丢失全部 `/api/*` 路由。现行方案是 **OpenNext（`@opennextjs/cloudflare`）
+> 部署到 Cloudflare Workers**，免费自动分配 `*.workers.dev` 二级域名，
+> 步骤、环境变量与验证清单见 `docs/DEPLOY_CLOUDFLARE.md`；`wrangler.toml`
+> 已按 OpenNext 模板改写为 Workers 配置。以下旧内容仅保留作自定义域、
+> WAF、回滚等通用参考，其中凡与新指南冲突的部署步骤以新指南为准。
+
 依据：需求书第 13 节（Cloudflare 用于 DNS、CDN、WAF）、第 16 节（阶段 5：部署、备份、监控和验收）。
 
 ## 部署文件

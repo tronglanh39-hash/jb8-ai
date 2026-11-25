@@ -1,12 +1,12 @@
 {
-  "generatedAt": "2026-11-25T04:07:19.113Z",
+  "generatedAt": "2026-11-25T04:36:45.381Z",
   "note": "Real upstream calls only; no mock data. exit code is always 0; check ok/fail per chain.",
   "results": [
     {
       "chain": "btc",
       "check": "address 1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa",
       "ok": true,
-      "ms": 716,
+      "ms": 590,
       "httpStatus": 200,
       "summary": "balance 57.72015277 BTC, tx_count 67595",
       "error": null
@@ -15,7 +15,7 @@
       "chain": "tron",
       "check": "account T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWwb",
       "ok": true,
-      "ms": 4593,
+      "ms": 3814,
       "httpStatus": 200,
       "summary": "balance 773804.102788 TRX (attempt 1)",
       "error": null
@@ -24,7 +24,7 @@
       "chain": "solana",
       "check": "getBalance 4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofM",
       "ok": true,
-      "ms": 797,
+      "ms": 1001,
       "httpStatus": 200,
       "summary": "balance 0.00236821 SOL",
       "error": null
@@ -33,18 +33,18 @@
       "chain": "eth",
       "check": "eth_blockNumber + zero-address balance",
       "ok": true,
-      "ms": 721,
+      "ms": 771,
       "httpStatus": 200,
-      "summary": "blockNumber 0x1943364, zero-address balance 14156.952838199382115863 ETH",
+      "summary": "blockNumber 0x19433f7, zero-address balance 14156.952838199382115863 ETH",
       "error": null
     },
     {
       "chain": "bsc",
       "check": "eth_blockNumber + zero-address balance",
       "ok": true,
-      "ms": 823,
+      "ms": 876,
       "httpStatus": 200,
-      "summary": "blockNumber 0x814e8d9, zero-address balance 99247.059485473399667565 BNB",
+      "summary": "blockNumber 0x814f82c, zero-address balance 99247.059485473399667565 BNB",
       "error": null
     }
   ],
