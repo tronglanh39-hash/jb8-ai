@@ -1,0 +1,98 @@
+[
+  {
+    "name": "home-desktop",
+    "url": "http://localhost:3100/zh-CN",
+    "width": 1440,
+    "height": 900,
+    "fullPage": true,
+    "http": 200,
+    "bytes": 387800,
+    "scrollWidth": 1440,
+    "innerWidth": 1440,
+    "overflowX": false
+  },
+  {
+    "name": "home-mobile",
+    "url": "http://localhost:3100/zh-CN",
+    "width": 390,
+    "height": 844,
+    "fullPage": true,
+    "http": 200,
+    "bytes": 322222,
+    "scrollWidth": 390,
+    "innerWidth": 390,
+    "overflowX": false
+  },
+  {
+    "name": "explorer-desktop",
+    "url": "http://localhost:3100/zh-CN/explorer",
+    "width": 1440,
+    "height": 900,
+    "fullPage": false,
+    "http": 200,
+    "bytes": 155593,
+    "scrollWidth": 1440,
+    "innerWidth": 1440,
+    "overflowX": false
+  },
+  {
+    "name": "explorer-result-desktop",
+    "url": "http://localhost:3100/zh-CN/explorer/result?q=1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa",
+    "width": 1440,
+    "height": 900,
+    "fullPage": false,
+    "http": 200,
+    "bytes": 153049,
+    "scrollWidth": 1440,
+    "innerWidth": 1440,
+    "overflowX": false
+  },
+  {
+    "name": "explorer-mobile",
+    "url": "http://localhost:3100/zh-CN/explorer",
+    "width": 390,
+    "height": 844,
+    "fullPage": false,
+    "http": 200,
+    "bytes": 79015,
+    "scrollWidth": 390,
+    "innerWidth": 390,
+    "overflowX": false
+  },
+  {
+    "name": "admin-desktop",
+    "url": "http://localhost:3100/admin",
+    "width": 1440,
+    "height": 900,
+    "fullPage": false,
+    "http": 200,
+    "bytes": 204350,
+    "scrollWidth": 1440,
+    "innerWidth": 1440,
+    "overflowX": false
+  },
+  {
+    "name": "brand-desktop",
+    "url": "http://localhost:3100/zh-CN/brand",
+    "width": 1440,
+    "height": 900,
+    "fullPage": true,
+    "http": 200,
+    "bytes": 529197,
+    "scrollWidth": 1440,
+    "innerWidth": 1440,
+    "overflowX": false
+  },
+  {
+    "name": "platform-aster-desktop",
+    "url": "http://localhost:3100/zh-CN/platform/aster",
+    "width": 1440,
+    "height": 900,
+    "fullPage": false,
+    "http": 200,
+    "bytes": 147840,
+    "scrollWidth": 1440,
+    "innerWidth": 1440,
+    "overflowX": false
+  }
+]

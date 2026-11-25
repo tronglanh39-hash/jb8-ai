@@ -1,0 +1,211 @@
+import { describe, expect, it } from "vitest";
+import { PLATFORMS, getPlatform, getPlatformsByCategory } from "@/lib/data/platforms";
+import { COMMUNITIES } from "@/lib/data/communities";
+import { AD_SLOTS, ADS_SAMPLE } from "@/lib/data/ads";
+import { LOCALES, getDictionary } from "@/lib/i18n";
+import { buildAffiliateUrl, SOURCES } from "@/lib/affiliate";
+import { CHAINS, CHAIN_IDS, detectQuery } from "@/lib/blockchain/types";
+import fs from "node:fs";
+import path from "node:path";
+
+const root = process.cwd();
+const read = (p: string) => fs.readFileSync(path.join(root, p), "utf8");
+
+describe("平台（需求书第4节：31家真实平台）", () => {
+  it("平台总数=31，全部上线", () => {
+    expect(PLATFORMS).toHaveLength(31);
+    expect(PLATFORMS.filter((p) => p.active)).toHaveLength(31);
+    const slugs = PLATFORMS.map((p) => p.slug);
+    expect(new Set(slugs).size).toBe(31);
+  });
+  it("分类数量：CEX 10 / DEX 10 / Casino 11", () => {
+    expect(getPlatformsByCategory("cex", true)).toHaveLength(10);
+    expect(getPlatformsByCategory("dex", true)).toHaveLength(10);
+    expect(getPlatformsByCategory("casino", true)).toHaveLength(11);
+    expect(getPlatformsByCategory("dex")).toHaveLength(10);
+  });
+  it("DEX第10家 Aster 已确认（用户 2026-11-25 决定）", () => {
+    const aster = getPlatform("aster");
+    expect(aster).toBeDefined();
+    expect(aster?.active).toBe(true);
+    expect(aster?.officialUrl).toBe("https://www.asterdex.com");
+    expect(aster?.category).toBe("dex");
+  });
+  it("每家真实平台都有官方链接", () => {
+    for (const p of PLATFORMS.filter((x) => x.active)) {
+      expect(p.officialUrl.startsWith("https://")).toBe(true);
+    }
+  });
+  it("10家CEX与11家Casino slug齐全", () => {
+    for (const s of ["binance","okx","bybit","coinbase","kraken","upbit","bitget","kucoin","gate-io","cwallet"])
+      expect(getPlatform(s)).toBeDefined();
+    for (const s of ["bc-game","stake","shuffle","thrill","bk8","betfury","betpanda","rainbet","cloudbet","dexsport","roobet"])
+      expect(getPlatform(s)).toBeDefined();
+  });
+});
+
+describe("社区（第6节：8个）", () => {
+  it("社区=8，未配置链接不显示为已开通", () => {
+    expect(COMMUNITIES).toHaveLength(8);
+    expect(COMMUNITIES.map((c) => c.slug)).toEqual([
+      "telegram","tiktok","youtube","x","facebook","instagram","threads","whatsapp",
+    ]);
+    for (const c of COMMUNITIES) {
+      expect(c.url).toBeNull();
+      expect(c.enabled).toBe(false);
+    }
+  });
+});
+
+describe("九种语言（第11节）", () => {
+  it("语言=9（含 vi 越南语）", () => {
+    expect(LOCALES).toEqual(["zh-CN","en","ja","ko","zh-TW","th","es","fr","vi"]);
+  });
+  it("各语言字典 key 集合一致且无空值", async () => {
+    const dicts = await Promise.all(LOCALES.map((l) => getDictionary(l)));
+    const keys = Object.keys(dicts[0]).sort();
+    expect(keys.length).toBe(9); // 9 个 section，共 29 个 key
+    const totalKeys = dicts[0] && Object.values(dicts[0]).reduce((n, s) => n + Object.keys(s).length, 0);
+    expect(totalKeys).toBe(29);
+    for (const d of dicts) {
+      expect(Object.keys(d).sort()).toEqual(keys);
+      for (const section of Object.values(d)) {
+        expect(Object.keys(section).length).toBeGreaterThan(0);
+        for (const v of Object.values(section)) {
+          expect(typeof v).toBe("string");
+          expect(v.length).toBeGreaterThan(0);
+        }
+      }
+    }
+  });
+});
+
+describe("五链（第7节）", () => {
+  it("链=5", () => {
+    expect(CHAIN_IDS).toHaveLength(5);
+    expect(Object.keys(CHAINS).sort()).toEqual(["bsc","btc","eth","solana","tron"]);
+  });
+  it("detectQuery 识别 BTC 地址 / 0x 地址 / 区块高度", () => {
+    expect(detectQuery("1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa")?.chain).toBe("btc");
+    expect(detectQuery("0x0000000000000000000000000000000000000000")?.type).toBe("address");
+    expect(detectQuery("123456")?.type).toBe("block");
+  });
+});
+
+describe("广告位（第8节：A-E）", () => {
+  it("广告位 A-E 齐全且启用", () => {
+    expect(AD_SLOTS.map((s) => s.code)).toEqual(["A","B","C","D","E"]);
+    expect(AD_SLOTS.every((s) => s.active)).toBe(true);
+  });
+  it("示例广告均标记 Sponsored，A/B 位有已审核广告", () => {
+    expect(ADS_SAMPLE.every((a) => a.sponsored === true)).toBe(true);
+    expect(ADS_SAMPLE.some((a) => a.slotCode === "A" && a.status === "approved")).toBe(true);
+    expect(ADS_SAMPLE.some((a) => a.slotCode === "B" && a.status === "approved")).toBe(true);
+  });
+  it("浏览器结果页使用真实 AdSlot A", () => {
+    const src = read("app/[locale]/explorer/result/page.tsx");
+    expect(src).toContain('<AdSlot slot="A"');
+    expect(src).not.toContain("ad-slot-a");
+  });
+});
+
+describe("Affiliate（第9节）", () => {
+  it("UTM + click_id 生成", () => {
+    const url = buildAffiliateUrl("https://www.binance.com", {
+      source: "telegram", medium: "affiliate", campaign: "jb8", clickId: "test-id-1",
+    });
+    expect(url).toContain("utm_source=telegram");
+    expect(url).toContain("click_id=test-id-1");
+  });
+  it("来源渠道齐全", () => {
+    expect(SOURCES).toEqual(["telegram","tiktok","x","youtube","organic"]);
+  });
+  it("Aster 在推广路由中有真实官方链接", () => {
+    const src = read("app/api/affiliate/click/route.ts");
+    expect(src).toContain("aster");
+    expect(src).toContain("https://www.asterdex.com");
+    expect(src).not.toContain("dex-10-tbd");
+  });
+});
+
+describe("数据库（第14节）", () => {
+  const TABLES = ["profiles","platforms","platform_categories","platform_links","community_links","site_categories","site_submissions","site_comments","user_favorites","click_events","ad_slots","advertisers","ad_campaigns","ad_creatives","ad_impressions","ad_clicks","ad_billing_records","news_articles","announcements","translations","analytics_events","admin_roles","admin_audit_logs","api_configs"];
+  it("schema.sql 含全部24张表", () => {
+    const sql = read("database/schema.sql");
+    for (const t of TABLES) expect(sql).toContain(`CREATE TABLE IF NOT EXISTS public.${t}`);
+  });
+  it("schema.sql 含 RLS：启用 + 公开只读策略", () => {
+    const sql = read("database/schema.sql");
+    expect(sql).toContain("ENABLE ROW LEVEL SECURITY");
+    expect(sql).toContain("CREATE POLICY");
+    expect(sql).toContain("service_role");
+  });
+  it("seed.sql 含31家平台（含 Aster）与8社区", () => {
+    const seed = read("database/seed.sql");
+    expect(seed).toContain("'aster'");
+    expect(seed).not.toContain("dex-10-tbd");
+    for (const p of PLATFORMS) expect(seed).toContain(`'${p.slug}'`);
+    for (const c of COMMUNITIES) expect(seed).toContain(`'${c.slug}'`);
+  });
+});
+
+describe("品牌牌（用户 2026-11-25 决定：直接二次设计，无需等待授权）", () => {
+  it("31 个平台 SVG 齐全，含平台名与品牌主色", () => {
+    for (const p of PLATFORMS) {
+      const f = path.join(root, "public/platforms", `${p.slug}.svg`);
+      expect(fs.existsSync(f)).toBe(true);
+      const svg = fs.readFileSync(f, "utf8");
+      expect(svg).toContain(p.name);
+      expect(svg).toContain(p.brandColor);
+      expect(svg).toContain("JB8.ai");
+    }
+  });
+  it("JB8.ai 自有品牌资产齐全", () => {
+    for (const f of ["logo.svg","logo-icon.svg","favicon.svg","logo-dark.svg","logo-light.svg"])
+      expect(fs.existsSync(path.join(root, "public/brand", f))).toBe(true);
+  });
+  it("轨道、分类页、详情页引用品牌牌 SVG", () => {
+    expect(read("components/LogoTrack.tsx")).toContain("/platforms/${p.slug}.svg");
+    expect(read("app/[locale]/category/[type]/page.tsx")).toContain("/platforms/${p.slug}.svg");
+    expect(read("app/[locale]/platform/[slug]/page.tsx")).toContain("/platforms/${platform.slug}.svg");
+    expect(read("app/[locale]/platform/[slug]/page.tsx")).toContain("商标归各自权利人所有");
+  });
+  it("品牌总览页与文档齐全", () => {
+    expect(fs.existsSync(path.join(root, "app/[locale]/brand/page.tsx"))).toBe(true);
+    expect(fs.existsSync(path.join(root, "docs/BRAND_CARDS.md"))).toBe(true);
+    expect(read("docs/TRADEMARK.md")).toContain("无需等待授权");
+    expect(read("docs/BRAND.md")).toContain("JB8.ai");
+  });
+});
+
+describe("语言路由与健康检查（回归：vi 与静态资源曾被 proxy 误重定向）", () => {
+  it("proxy.ts 语言清单含 vi，且放行带扩展名的静态资源", () => {
+    const src = read("proxy.ts");
+    expect(src).toContain('"vi"');
+    expect(src).toMatch(/\\\.\[a-z0-9\]\+\$/i);
+  });
+  it("健康检查由真实数据源计数，不硬编码 locales: 8", () => {
+    const src = read("app/api/health/route.ts");
+    expect(src).not.toContain("locales: 8");
+    expect(src).toContain("LOCALES.length");
+    expect(src).toContain("PLATFORMS.length");
+  });
+});
+
+describe("路由与后台", () => {
+  it("后台一级菜单文件齐全", () => {
+    for (const p of ["app/admin/page.tsx","app/admin/platforms/page.tsx","app/admin/communities/page.tsx","app/admin/sites/page.tsx","app/admin/ads/page.tsx","app/admin/affiliate/page.tsx","app/admin/chains/page.tsx","app/admin/users/page.tsx","app/admin/settings/page.tsx"])
+      expect(fs.existsSync(path.join(root, p))).toBe(true);
+  });
+  it("首页无登录表单，登录只在独立页", () => {
+    const home = read("app/[locale]/page.tsx");
+    expect(home.toLowerCase()).not.toContain("google");
+    expect(fs.existsSync(path.join(root, "app/[locale]/login/page.tsx"))).toBe(true);
+  });
+  it("无钱包监控/余额提醒/Webhook 实现（仅有“不含”声明注释）", () => {
+    const all = ["lib/blockchain/index.ts","lib/blockchain/btc.ts","app/api/blockchain/route.ts"]
+      .map(read).join("\n");
+    expect(all).not.toMatch(/webhook_url|Webhook\(|setInterval|subscribe/i);
+    expect(all).toContain("不含任何监控");
+  });
+});

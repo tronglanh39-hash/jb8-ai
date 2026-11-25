@@ -1,0 +1,110 @@
+@import "tailwindcss";
+
+/* JB8.ai 深色主题：深蓝黑背景、低饱和紫与冰蓝、银白正文。 */
+
+@theme inline {
+  --color-abyss: #050914;
+  --color-night: #0a1128;
+  --color-panel: #0e1730;
+  --color-lilac: #8b7fd4;
+  --color-ice: #7cc4ff;
+  --color-mist: #e8ecf5;
+  --color-faint: #94a3b8;
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+:root {
+  color-scheme: dark;
+  --background: #050914;
+  --foreground: #e8ecf5;
+}
+
+html,
+body {
+  overflow-x: hidden;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+}
+
+::selection {
+  background: rgb(139 127 212 / 0.45);
+  color: #ffffff;
+}
+
+a:focus-visible,
+button:focus-visible,
+select:focus-visible,
+input:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid #7cc4ff;
+  outline-offset: 2px;
+}
+
+/* 三条 Logo 轨道：无缝循环滚动（轨道内放两份相同列表，位移 -50% 即一圈）。 */
+@keyframes marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes marquee-reverse {
+  from {
+    transform: translateX(-50%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+.logo-track .track-inner {
+  animation: marquee 60s linear infinite;
+  will-change: transform;
+}
+
+.logo-track.reverse .track-inner {
+  animation-name: marquee-reverse;
+}
+
+.logo-track:hover .track-inner {
+  animation-play-state: paused;
+}
+
+/* 移动端不自动滚动，改为手指横向滑动（overflow-x-auto 在组件上）。 */
+@media (max-width: 767px) {
+  .logo-track .track-inner {
+    animation: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .logo-track .track-inner {
+    animation: none;
+  }
+}
+
+/* 卡片 / 按钮基础样式（组件内仍可用 Tailwind 覆盖）。 */
+@layer components {
+  .card {
+    @apply min-w-0 rounded-2xl border border-white/10 bg-white/[0.04] p-5;
+  }
+
+  .btn-primary {
+    @apply inline-flex items-center justify-center rounded-full bg-violet-500/90 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-violet-400;
+  }
+
+  .btn-ghost {
+    @apply inline-flex items-center justify-center rounded-full border border-white/15 px-5 py-2.5 text-sm font-medium text-slate-200 transition hover:border-white/30 hover:bg-white/5;
+  }
+
+  .chip {
+    @apply inline-flex shrink-0 items-center rounded-full border border-white/10 bg-white/[0.05] px-3 py-1 text-xs text-slate-300;
+  }
+}
