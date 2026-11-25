@@ -35,7 +35,7 @@ service = "jb8-ai"
 
 [vars]
 # 首次部署后改成实际的 workers.dev 地址并重新部署。
-NEXT_PUBLIC_SITE_URL = "https://jb8-ai.<账号名>.workers.dev"
+NEXT_PUBLIC_SITE_URL = "https://jb8-ai.tronglanh39.workers.dev"
 # NEXT_PUBLIC_SUPABASE_URL = "https://<project>.supabase.co"
 # NEXT_PUBLIC_SUPABASE_ANON_KEY = "<anon key>"
 # ETH_RPC_URL = "https://ethereum.publicnode.com"
