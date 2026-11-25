@@ -33,6 +33,13 @@ directory = ".open-next/assets"
 binding = "WORKER_SELF_REFERENCE"
 service = "jb8-ai"
 
+# Cloudflare D1：JB8.ai 运营数据库（2026-11-25 创建，uuid 见下）。
+# 绑定名 DB，供 lib/d1.ts 经 getCloudflareContext().env.DB 读取。
+[[d1_databases]]
+binding = "DB"
+database_name = "jb8-ai"
+database_id = "31ac45d1-16c7-4019-9e15-c8cfbe007b0f"
+
 [vars]
 # 首次部署后改成实际的 workers.dev 地址并重新部署。
 NEXT_PUBLIC_SITE_URL = "https://jb8-ai.tronglanh39.workers.dev"
