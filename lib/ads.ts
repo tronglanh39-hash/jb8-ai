@@ -573,15 +573,17 @@ export async function getAdReport(
   }
   const conds: string[] = [];
   const args: unknown[] = [];
+  // 注意：D1 的 datetime('now') 默认值是 "YYYY-MM-DD HH:MM:SS"（空格分隔），
+  // 不能用 ISO 的 "T00:00:00.000Z" 做字符串比较（空格 < 'T'，会把当天事件全滤掉）。
   if (filters.from) {
     conds.push("created_at >= ?");
-    args.push(`${filters.from}T00:00:00.000Z`);
+    args.push(`${filters.from} 00:00:00`);
   }
   if (filters.to) {
     conds.push("created_at < ?");
     const to = new Date(`${filters.to}T00:00:00.000Z`);
     to.setUTCDate(to.getUTCDate() + 1);
-    args.push(to.toISOString());
+    args.push(`${to.toISOString().slice(0, 10)} 00:00:00`);
   }
   if (filters.slot) {
     conds.push("slot_code = ?");

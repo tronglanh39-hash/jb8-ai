@@ -51,7 +51,9 @@ function unb64(s: string): Uint8Array {
 export async function hashPassword(password: string, saltB64?: string): Promise<{ hash: string; salt: string }> {
   const salt = saltB64 ? unb64(saltB64) : crypto.getRandomValues(new Uint8Array(16));
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
-  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", salt: salt as BufferSource, iterations: 210000, hash: "SHA-256" }, key, 256);
+  // 注意：Cloudflare Workers 的 WebCrypto PBKDF2 上限为 100000 次迭代
+  // （超过会抛 NotSupportedError），故取上限 100000 次。
+  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", salt: salt as BufferSource, iterations: 100000, hash: "SHA-256" }, key, 256);
   return { hash: b64(new Uint8Array(bits)), salt: b64(salt) };
 }
 
