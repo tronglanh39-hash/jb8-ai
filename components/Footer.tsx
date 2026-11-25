@@ -1,9 +1,12 @@
 import Link from "next/link";
 import { COMMUNITIES } from "@/lib/data/communities";
+import type { ContentCommunity } from "@/lib/content";
 
 // Footer（Server Component）。
 // 法律链接全部指向 /{locale}/legal/*；社区行用文字按钮展示 8 个社区，
 // url 为 null（未开通）时渲染为置灰不可点的文字，不伪装成已开通。
+// 社区列表由 [locale]/layout 从 D1（lib/content.ts）传入；
+// 未传入时回退静态种子（仅作无库兜底，种子只留在 lib/data/*）。
 
 type Community = {
   slug: string;
@@ -35,11 +38,15 @@ const LEGAL_LINKS = [
 export default function Footer({
   locale,
   dict,
+  communities: communitiesProp,
 }: {
   locale: string;
   dict?: Dict;
+  communities?: ContentCommunity[];
 }) {
-  const communities = COMMUNITIES as unknown as Community[];
+  const communities: Community[] =
+    communitiesProp ??
+    (COMMUNITIES as unknown as Community[]);
   const year = new Date().getFullYear();
 
   return (

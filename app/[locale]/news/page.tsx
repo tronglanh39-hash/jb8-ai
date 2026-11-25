@@ -1,13 +1,13 @@
 import Link from "next/link";
-import { NEWS, type NewsArticle } from "@/lib/data/sites";
+import { getArticles } from "@/lib/content";
 import { getDictionary } from "@/lib/i18n";
-import { LOCALES, asLocale } from "../layout";
+import { asLocale } from "../layout";
 
-// 资讯列表页：展示来源 / 作者 / 时间，不编造新闻（内容来自 lib/data）。
+// 资讯列表页（Server Component，force-dynamic：已发布文章从 D1 实时读，
+// D1 无文章时回退静态 NEWS；后台新文章无需重新部署即可同步）。
+// 展示来源 / 作者 / 时间，不编造新闻（内容来自 D1 或 lib/data 种子）。
 
-export async function generateStaticParams() {
-  return LOCALES.map((locale) => ({ locale }));
-}
+export const dynamic = "force-dynamic";
 
 type Dict = Record<string, unknown>;
 
@@ -19,8 +19,6 @@ function t(dict: Dict, path: string, fallback: string): string {
   }
   return typeof cur === "string" && cur ? cur : fallback;
 }
-
-export type { NewsArticle };
 
 export function formatDate(value?: string): string {
   if (!value) return "";
@@ -36,7 +34,7 @@ export default async function NewsPage({
   const { locale: rawLocale } = await params;
   const locale = asLocale(rawLocale);
   const dict = (await getDictionary(locale)) as unknown as Dict;
-  const news = NEWS;
+  const news = await getArticles(locale);
 
   return (
     <div className="mx-auto w-full max-w-7xl min-w-0 px-4 py-8 sm:px-6">

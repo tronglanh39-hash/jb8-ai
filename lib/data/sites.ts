@@ -203,9 +203,9 @@ export const NEWS: NewsArticle[] = [
   },
   {
     slug: 'nine-languages-support',
-    title: '九种语言切换上线（含越南语）',
+    title: '九种语言切换上线（含阿拉伯语）',
     summary:
-      'JB8.ai 支持简体中文、英语、日语、韩语、繁体中文、泰语、西班牙语、法语与越南语共九种语言切换。',
+      'JB8.ai 支持简体中文、英语、日语、韩语、繁体中文、泰语、西班牙语、法语与阿拉伯语共九种语言切换，其中阿拉伯语为完整 RTL 排版。',
     source: '官方公告',
     author: 'JB8.ai 编辑部',
     publishedAt: '2026-11-20T10:00:00+07:00',

@@ -21,7 +21,15 @@
 点击跳转接口：`GET /api/affiliate/click?slug=<平台 slug>&source=<来源>`。
 
 - 校验 `slug` 在 31 家平台列表内，无效返回 400；平台尚未配置推广链接时返回 503。
-- 每次点击生成唯一的 `clickId`（`crypto.randomUUID()`），记录到内存（接 Supabase 后写入 `click_events` 表）。
+- 每次点击生成唯一的 `clickId`，写入 D1 `affiliate_events`
+  （`event_type='click'`，`status='pending'`）；无 D1 绑定时只生成
+  `click_id` 不入库（响应头 `x-jb8-affiliate-recorded: memory`），
+  写库失败也不阻塞跳转（响应头 `x-jb8-affiliate-recorded: failed`）。
+- **click_id 生成规则**：`` `jb8_<Date.now().toString(36)>_<8 位随机 base36>` ``
+  （`lib/affiliate.ts` 的 `generateClickId()`，如 `jb8_mwvri14c_8b3060b8`），
+  D1 层 `click_id` UNIQUE，极小概率冲突时重新生成一次。
+- 推广链接优先用 D1 `platforms.affiliate_url`（后台配置的真实推广链接），
+  未配置时回落官方首页占位链接。
 - 跳转目标为平台推广链接，并附加参数：
 
 ```text
@@ -41,8 +49,30 @@
 ## 转化回传（仅合作方提供时记录）
 
 - 真实注册 / 充值 / 佣金**仅在合作方回传或提供报表时记录**。
-- 回传方式由各合作方约定（如回传接口、定期报表）；回传数据以 `click_id` 与点击记录关联。
-- 未回传前，转化与佣金一律显示为“—”，不估算、不补填。
+- 回传接口：`POST /api/affiliate/postback`，Body
+  `{ click_id, event_type: "register" | "conversion", amount?, currency?, note?, sig? }`，
+  签名也可放请求头 `x-affiliate-signature`。
+- 按 `click_id` 找到原点击行并推进状态（`click → register → conversion`，
+  `affiliate_events.click_id` UNIQUE，一行对应一次点击）；同一事件重复
+  回传去重，不重复计；`click_id` 不存在时返回 404，不凭空建转化；
+  已是 `conversion` 时不再降级为 `register`。
+- 签名校验：**仅当服务端配置了 `AFFILIATE_POSTBACK_SECRET` 时执行**。
+  签名算法为 `HMAC-SHA256(secret, `click_id|event_type|amount|currency`)`
+  （十六进制小写）；校验失败返回 401，不记录。**未配置密钥时不校验签名**，
+  记录 `status='pending'`，并在响应（`signature_verified: false`、
+  `signature_note: "未校验签名，待配置密钥"`）与本文档中明确标注。
+  签名校验通过时记 `status='confirmed'`。点击绝不被当作注册/收入。
+
+## 报表接口（2026-11-25 整改）
+
+- `GET /api/affiliate/report?from=&to=&platform=&source=&format=csv`
+  （管理员，权限 `affiliate`）：按平台 / 来源 / 日期聚合点击、注册、
+  转化与各佣金状态（`pending` / `confirmed` / `settled` / `rejected`）；
+  点击 = 该组全部行数，注册 = `event_type` 为 `register` 或 `conversion`
+  的行数，转化 = `event_type` 为 `conversion` 的行数；转化金额仅对
+  `conversion` 行的数值 `amount` 求和。`format=csv` 导出 CSV。
+- 环境变量：`AFFILIATE_POSTBACK_SECRET`（服务端专用，绝不进前端与仓库；
+  未配置时回传不校验签名，见上节）。
 
 ## 禁止伪造声明
 

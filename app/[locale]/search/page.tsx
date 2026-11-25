@@ -1,9 +1,11 @@
 import Link from "next/link";
-import { PLATFORMS } from "@/lib/data/platforms";
-import { NEWS, SITES } from "@/lib/data/sites";
+import { getArticles, getPlatforms, getSites } from "@/lib/content";
 import { asLocale } from "../layout";
 
-// 全站搜索页：q 匹配平台名 / 趣站标题 / 资讯标题，列出三组结果。
+// 全站搜索页（Server Component，force-dynamic）：q 匹配平台名 / 趣站标题 /
+// 资讯标题，列出三组结果；数据全部从 D1 实时读（无 D1 绑定时回退静态种子）。
+
+export const dynamic = "force-dynamic";
 
 export default async function SearchPage({
   params,
@@ -18,13 +20,18 @@ export default async function SearchPage({
   const query = (q ?? "").trim();
   const needle = query.toLowerCase();
 
-  const platforms = PLATFORMS.filter(
+  const [allPlatforms, allSites, allNews] = await Promise.all([
+    getPlatforms(locale),
+    getSites(locale),
+    getArticles(locale),
+  ]);
+  const platforms = allPlatforms.filter(
     (p) => needle && p.name.toLowerCase().includes(needle),
   );
-  const sites = SITES.filter(
+  const sites = allSites.filter(
     (s) => needle && s.title.toLowerCase().includes(needle),
   );
-  const news = NEWS.filter(
+  const news = allNews.filter(
     (n) => needle && n.title.toLowerCase().includes(needle),
   );
   const total = platforms.length + sites.length + news.length;

@@ -1,8 +1,11 @@
 /**
  * JB8.ai — 国际化（i18n）
  *
- * 9 种语言：zh-CN（默认）、en、ja、ko、zh-TW、th、es、fr、vi（越南语，2026-11-25 补充）。
+ * 9 种语言：zh-CN（默认）、en、ja、ko、zh-TW、th、es、fr、ar（阿拉伯语，2026-11-25 整改加入，完整 RTL）。
  * 字典文件位于 locales/*.json；缺失的 key 一律用 zh-CN 兜底，永不返回空字符串。
+ * vi（越南语）已于 2026-11-25 下线：locales/vi.json 保留在仓库但不再列入 LOCALES，
+ * /vi 与 /vi/* 由 app/[locale]/layout.tsx 重定向到 /zh-CN（proxy.ts 已删除，
+ * 见该布局文件注释：OpenNext 中间件转换层带 Cookie 即崩溃）。
  */
 
 export const LOCALES = [
@@ -14,7 +17,7 @@ export const LOCALES = [
   'th',
   'es',
   'fr',
-  'vi',
+  'ar',
 ] as const;
 
 export type Locale = (typeof LOCALES)[number];

@@ -75,6 +75,28 @@ export const CHAINS: Record<ChainId, ChainConfig> = {
 
 export const CHAIN_IDS: ChainId[] = ['btc', 'eth', 'tron', 'bsc', 'solana'];
 
+/**
+ * USDT 三条链的合约地址（各不相同，绝不能混淆）：
+ * - ERC-20（Ethereum）：0xdAC17F958D2ee523a2206206994597C13D831ec7
+ * - TRC-20（TRON）：TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t
+ * - BEP-20（BNB Smart Chain）：0x55d398326f99059fF775485246999027B3197955
+ * Token 查询一律按用户选的链走对应 Adapter：ETH 查 ERC-20、TRON 查 TRC-20、
+ * BSC 查 BEP-20；跨链混用合约地址会查到错误 Token 或 NOT_FOUND。
+ * 本浏览器不提供任何价格数据：没有可信价格源时价格字段一律为 null 并注明，
+ * 绝不编造价格。
+ */
+export const USDT_CONTRACTS: Record<'eth' | 'tron' | 'bsc', string> = {
+  eth: '0xdAC17F958D2ee523a2206206994597C13D831ec7',
+  tron: 'TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t',
+  bsc: '0x55d398326f99059fF775485246999027B3197955',
+};
+
+/** 某合约地址是否为该链的 USDT（大小写不敏感比较，供 Token 查询标注用）。 */
+export function isUsdtContract(chain: ChainId, contractAddress: string): boolean {
+  if (chain !== 'eth' && chain !== 'tron' && chain !== 'bsc') return false;
+  return USDT_CONTRACTS[chain].toLowerCase() === contractAddress.trim().toLowerCase();
+}
+
 export function isChainId(value: string | undefined | null): value is ChainId {
   return value === 'btc' || value === 'eth' || value === 'tron' || value === 'bsc' || value === 'solana';
 }

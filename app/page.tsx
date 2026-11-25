@@ -1,8 +1,7 @@
 import { redirect } from "next/navigation";
 
-// 根路径默认进入简体中文站。
-// 注意：proxy.ts（根目录）同样会把 "/" 重定向到 /zh-CN；
-// 两者以 proxy 为准，本文件仅作兜底（例如静态导出或 proxy 未生效时）。
+// 根路径默认进入简体中文站。proxy.ts 已删除（见 [locale]/layout.tsx 注释：
+// OpenNext 中间件转换层带 Cookie 即崩溃），根路径重定向由本页承担。
 export default function RootPage() {
   redirect("/zh-CN");
 }

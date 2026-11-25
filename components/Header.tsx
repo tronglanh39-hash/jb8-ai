@@ -4,7 +4,20 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 
 // 顶部导航。语言切换需要客户端路由跳转，故为 Client Component。
-// Logo 为文字品牌标识 "JB8.ai" + 星芒符号 "✦"，不使用任何图片 Logo。
+// Logo 为品牌图标（public/brand/logo-icon.svg）+ 文字字标 "JB8.ai" + 星芒 "✦"。
+//
+// H5 横向滑动修复（2026-11-25 整改）：
+// 根因——旧版 nav 只有 overflow-x-auto，缺三样东西：
+//   1. 无 touch-action: pan-x：触屏上横向拖动易被浏览器当作纵向滚动/
+//      手势而吞掉，手指滑不动；
+//   2. 无 -webkit-overflow-scrolling: touch：iOS Safari 无惯性滚动，
+//      拖动生涩、松手即停；
+//   3. 滚动条未隐藏且无 overscroll-behavior-x: contain，视觉上像溢出而非可滑区域。
+// 修复：nav 用 .h-scroll（见 app/[locale]/rtl.css）：overflow-x-auto +
+// touch-action: pan-x + -webkit-overflow-scrolling: touch +
+// overscroll-behavior-x: contain + 隐藏滚动条 + scroll-behavior: smooth；
+// 并保留 min-w-0 + flex-1，保证 flex 行内 nav 能收缩出可滚动宽度。
+// 当前栏目按 pathname 高亮（aria-current="page"）。
 
 export const LANGUAGES = [
   { code: "zh-CN", label: "简体中文" },
@@ -15,7 +28,7 @@ export const LANGUAGES = [
   { code: "th", label: "ไทย" },
   { code: "es", label: "Español" },
   { code: "fr", label: "Français" },
-  { code: "vi", label: "Tiếng Việt" },
+  { code: "ar", label: "العربية" },
 ] as const;
 
 type Dict = Record<string, unknown>;
@@ -40,14 +53,20 @@ export default function Header({
   const pathname = usePathname();
 
   const nav = [
-    { href: `/${locale}`, label: t(dict, "nav.home", "首页") },
-    { href: `/${locale}/category/cex`, label: t(dict, "nav.cex", "CEX") },
-    { href: `/${locale}/category/dex`, label: t(dict, "nav.dex", "DEX") },
-    { href: `/${locale}/category/casino`, label: t(dict, "nav.casino", "Casino") },
-    { href: `/${locale}/explorer`, label: t(dict, "nav.explorer", "浏览器") },
-    { href: `/${locale}/sites`, label: t(dict, "nav.sites", "趣站") },
-    { href: `/${locale}/news`, label: t(dict, "nav.news", "资讯") },
-  ];
+    { href: `/${locale}`, label: t(dict, "nav.home", "首页"), match: "exact" },
+    { href: `/${locale}/category/cex`, label: t(dict, "nav.cex", "CEX"), match: "prefix" },
+    { href: `/${locale}/category/dex`, label: t(dict, "nav.dex", "DEX"), match: "prefix" },
+    { href: `/${locale}/category/casino`, label: t(dict, "nav.casino", "Casino"), match: "prefix" },
+    { href: `/${locale}/explorer`, label: t(dict, "nav.explorer", "浏览器"), match: "prefix" },
+    { href: `/${locale}/sites`, label: t(dict, "nav.sites", "趣站"), match: "prefix" },
+    { href: `/${locale}/news`, label: t(dict, "nav.news", "资讯"), match: "prefix" },
+  ] as const;
+
+  function isActive(item: (typeof nav)[number]): boolean {
+    const path = pathname ?? "";
+    if (item.match === "exact") return path === item.href;
+    return path === item.href || path.startsWith(`${item.href}/`);
+  }
 
   function changeLocale(next: string) {
     if (next === locale) return;
@@ -59,14 +78,16 @@ export default function Header({
 
   return (
     <header className="sticky top-0 z-40 w-full border-b border-white/10 bg-[#050914]/90 backdrop-blur">
-      <div className="mx-auto flex w-full max-w-7xl items-center gap-3 px-4 py-3 sm:gap-6 sm:px-6">
+      {/* H5 两行布局：窄屏时导航独占第二行通栏（旧版单行挤压下 nav 只剩约 50px 宽，
+          看着像滑不动）；桌面端恢复单行。ms-auto 让右侧控件贴边，RTL 下自动翻转。 */}
+      <div className="mx-auto flex w-full max-w-7xl min-w-0 flex-wrap items-center gap-3 px-4 py-3 sm:flex-nowrap sm:gap-6 sm:px-6">
         <Link
           href={`/${locale}`}
           className="flex shrink-0 items-center gap-2 text-xl font-bold tracking-tight text-slate-100"
           aria-label="JB8.ai 首页"
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/brand/logo-icon.svg" alt="" aria-hidden="true" className="h-8 w-8" />
+          <img src="/brand/logo-icon.svg" alt="" aria-hidden="true" className="h-8 w-8 shrink-0" />
           JB8.ai
           <span className="text-base text-[#7cc4ff]" aria-hidden="true">
             ✦
@@ -75,20 +96,28 @@ export default function Header({
 
         <nav
           aria-label="主导航"
-          className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto whitespace-nowrap text-sm sm:gap-2"
+          className="h-scroll order-3 flex w-full min-w-0 basis-full items-center gap-1 text-sm whitespace-nowrap sm:order-none sm:w-auto sm:basis-auto sm:flex-1 sm:gap-2"
         >
-          {nav.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              className="shrink-0 rounded-full px-3 py-1.5 text-slate-300 transition hover:bg-white/5 hover:text-white"
-            >
-              {item.label}
-            </Link>
-          ))}
+          {nav.map((item) => {
+            const active = isActive(item);
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                aria-current={active ? "page" : undefined}
+                className={`shrink-0 rounded-full px-3 py-1.5 transition ${
+                  active
+                    ? "bg-[#7cc4ff]/15 text-white shadow-[inset_0_0_0_1px_rgb(124_196_255/0.5)]"
+                    : "text-slate-300 hover:bg-white/5 hover:text-white"
+                }`}
+              >
+                {item.label}
+              </Link>
+            );
+          })}
         </nav>
 
-        <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+        <div className="ms-auto flex shrink-0 items-center gap-2 sm:ms-0 sm:gap-3">
           <label className="sr-only" htmlFor="locale-select">
             语言 / Language
           </label>

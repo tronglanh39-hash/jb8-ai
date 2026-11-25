@@ -1,0 +1,421 @@
+/**
+ * JB8.ai 自动翻译 — MyMemory 免费接口（无密钥）。
+ *
+ * 提供方：https://api.mymemory.translated.net/get（GET，q + langpair）。
+ * 限制（必须如实告知，见 docs/TRANSLATION.md）：
+ * - 匿名调用约 5000 字符/天，超限返回 429 / "YOU USED ALL AVAILABLE FREE
+ *   TRANSLATIONS"；质量为免费机器翻译水平，仅作初稿，重要内容须人工审校。
+ * - Google / DeepL 均未接入（无密钥），本模块不声称接入。
+ *
+ * 术语表保护：翻译前把 glossary（protected=1）里的词替换为占位符
+ * __JB8TERM<n>__，译完再还原；占位符本身不参与翻译。
+ * 缓存：同一（entity, field, 源文, 目标语言）已有 done 的 job 直接复用，
+ * 不重复调接口。已 reviewed 的译文绝不被自动翻译覆盖：translateEntity
+ * 遇到 reviewed 的同实体/字段/目标语言记录时直接返回该译文，不建新 job。
+ */
+import { getDb, newId, nowIso, type D1Like } from "./d1";
+
+export const TRANSLATION_PROVIDER = "mymemory";
+export const MYMEMORY_ENDPOINT = "https://api.mymemory.translated.net/get";
+/** 整改后支持的 9 语言（越南语 vi 已按 2026-11-25 整改文件移除）。 */
+export const SUPPORTED_TRANSLATION_LOCALES = [
+  "zh-CN",
+  "zh-TW",
+  "en",
+  "ko",
+  "ja",
+  "ar",
+  "th",
+  "es",
+  "fr",
+] as const;
+export type TranslationLocale = (typeof SUPPORTED_TRANSLATION_LOCALES)[number];
+
+export function isSupportedTranslationLocale(value: string): value is TranslationLocale {
+  return (SUPPORTED_TRANSLATION_LOCALES as readonly string[]).includes(value);
+}
+
+/** D1 无绑定 / 读不到 glossary 时的内置术语表（与 lib/d1.ts 种子一致）。 */
+export const FALLBACK_GLOSSARY: string[] = [
+  "JB8.ai", "Binance", "OKX", "Bybit", "Coinbase", "Kraken", "Upbit", "Bitget",
+  "KuCoin", "Gate.io", "Cwallet", "1inch", "PancakeSwap", "GMX", "Uniswap",
+  "Hyperliquid", "GMGN", "TokenPocket", "imToken", "MetaMask", "Aster",
+  "BC.GAME", "Stake", "Shuffle", "Thrill", "BK8", "BetFury", "Betpanda",
+  "Rainbet", "Cloudbet", "Dexsport", "Roobet", "BTC", "ETH", "USDT", "TRX",
+  "BNB", "SOL", "Etherscan", "CoinGecko", "CoinMarketCap", "DefiLlama",
+  "DEX Screener", "DappRadar", "CryptoPanic", "Telegram", "TikTok", "YouTube",
+  "X", "Facebook", "Instagram", "Threads", "WhatsApp",
+];
+
+export interface TranslationJobInput {
+  entity: string;
+  entityId: string;
+  field: string;
+  sourceLocale: string;
+  targetLocale: string;
+  sourceText: string;
+}
+
+export interface TranslationJobRow {
+  id: string;
+  entity: string;
+  entity_id: string;
+  field: string;
+  source_locale: string;
+  target_locale: string;
+  source_text: string;
+  translated_text: string;
+  status: "pending" | "done" | "failed" | "reviewed";
+  provider: string;
+  error: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface TranslateResult {
+  translatedText: string;
+  provider: string;
+  /** 是否命中缓存 / 已审校的译文（未调用翻译接口）。 */
+  cached: boolean;
+  /** 是否直接返回了已 reviewed 的译文。 */
+  fromReviewed: boolean;
+  jobId: string | null;
+  /** done | failed（failed 时 translatedText 为空，error 记原因，job 可重试）。 */
+  status: "done" | "failed";
+  error?: string;
+}
+
+/** 读术语表（D1 glossary，protected=1）；无 D1 或读失败时用内置表。 */
+export async function getGlossaryTerms(db: D1Like | null): Promise<string[]> {
+  if (!db) return [...FALLBACK_GLOSSARY];
+  try {
+    const { results } = await db
+      .prepare("SELECT term FROM glossary WHERE protected = 1 ORDER BY length(term) DESC")
+      .all<{ term: string }>();
+    const terms = results.map((r) => r.term).filter(Boolean);
+    return terms.length > 0 ? terms : [...FALLBACK_GLOSSARY];
+  } catch {
+    return [...FALLBACK_GLOSSARY];
+  }
+}
+
+function placeholderFor(index: number): string {
+  return `__JB8TERM${index}__`;
+}
+
+/** 把术语替换为占位符（按词长降序，先换长词，避免短词截断长词）。 */
+export function protectTerms(
+  text: string,
+  terms: string[],
+): { protectedText: string; placeholders: Map<string, string> } {
+  const placeholders = new Map<string, string>();
+  let out = text;
+  const sorted = [...terms].sort((a, b) => b.length - a.length);
+  sorted.forEach((term, i) => {
+    if (!term || !out.includes(term)) return;
+    const ph = placeholderFor(i);
+    placeholders.set(ph, term);
+    out = out.split(term).join(ph);
+  });
+  return { protectedText: out, placeholders };
+}
+
+/** 把占位符还原为术语。 */
+export function restoreTerms(text: string, placeholders: Map<string, string>): string {
+  let out = text;
+  for (const [ph, term] of placeholders) {
+    out = out.split(ph).join(term);
+  }
+  return out;
+}
+
+const MAX_CHUNK_CHARS = 450;
+
+/** 按句切分长文本（MyMemory GET 请求不宜过长），单句超长时硬切。 */
+export function splitIntoChunks(text: string, maxLen = MAX_CHUNK_CHARS): string[] {
+  if (text.length <= maxLen) return [text];
+  const parts = text.split(/(?<=[。！？.!?\n])\s*/).filter((p) => p.length > 0);
+  const chunks: string[] = [];
+  let cur = "";
+  for (const part of parts) {
+    if (part.length > maxLen) {
+      if (cur) chunks.push(cur);
+      for (let i = 0; i < part.length; i += maxLen) chunks.push(part.slice(i, i + maxLen));
+      cur = "";
+      continue;
+    }
+    if (cur.length + part.length > maxLen) {
+      chunks.push(cur);
+      cur = part;
+    } else {
+      cur += part;
+    }
+  }
+  if (cur) chunks.push(cur);
+  return chunks.length > 0 ? chunks : [text];
+}
+
+interface MyMemoryResponse {
+  responseData?: { translatedText?: string; match?: number };
+  responseStatus?: number;
+  responseDetails?: string;
+}
+
+/** 调一次 MyMemory（单段文本）。失败抛 Error，由调用方记为 job failed。 */
+export async function translateWithMyMemory(
+  text: string,
+  sourceLocale: string,
+  targetLocale: string,
+): Promise<string> {
+  const url =
+    `${MYMEMORY_ENDPOINT}?q=${encodeURIComponent(text)}` +
+    `&langpair=${encodeURIComponent(sourceLocale)}|${encodeURIComponent(targetLocale)}`;
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      headers: { Accept: "application/json" },
+      signal: AbortSignal.timeout(15_000),
+    });
+  } catch (error) {
+    throw new Error(
+      `MyMemory 请求失败：${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+  if (res.status === 429) {
+    throw new Error("MyMemory 免费额度已用完（429，匿名约 5000 字符/天），请稍后再试。");
+  }
+  if (!res.ok) {
+    throw new Error(`MyMemory 请求失败：HTTP ${res.status}`);
+  }
+  const json = (await res.json()) as MyMemoryResponse;
+  const translated = json.responseData?.translatedText ?? "";
+  if (
+    json.responseStatus !== 200 ||
+    !translated ||
+    /MYMEMORY WARNING|QUERY LENGTH LIMIT EXCEEDED|NO QUERY SPECIFIED/i.test(translated)
+  ) {
+    throw new Error(
+      `MyMemory 翻译失败：${json.responseDetails || translated || `responseStatus=${json.responseStatus ?? "?"}`}`,
+    );
+  }
+  return translated;
+}
+
+/** 带术语保护的全文翻译（不写库；写库走 translateEntity）。 */
+export async function translateText(
+  sourceText: string,
+  sourceLocale: string,
+  targetLocale: string,
+  opts: { db?: D1Like | null; glossary?: string[] } = {},
+): Promise<{ translatedText: string; provider: string }> {
+  if (!sourceText.trim()) return { translatedText: sourceText, provider: TRANSLATION_PROVIDER };
+  const terms = opts.glossary ?? (await getGlossaryTerms(opts.db ?? getDb()));
+  const { protectedText, placeholders } = protectTerms(sourceText, terms);
+  const chunks = splitIntoChunks(protectedText);
+  const out: string[] = [];
+  for (const chunk of chunks) {
+    out.push(await translateWithMyMemory(chunk, sourceLocale, targetLocale));
+  }
+  return { translatedText: restoreTerms(out.join(""), placeholders), provider: TRANSLATION_PROVIDER };
+}
+
+function rowToJob(row: TranslationJobRow): TranslationJobRow {
+  return row;
+}
+
+/** 查同一（entity, field, 源文, 目标语言）已 done 的缓存 job（不限 entity_id）。 */
+export async function findCachedTranslation(
+  db: D1Like,
+  input: TranslationJobInput,
+): Promise<TranslationJobRow | null> {
+  const row = await db
+    .prepare(
+      "SELECT * FROM translation_jobs WHERE entity = ? AND field = ? AND source_text = ? AND target_locale = ? AND status = 'done' ORDER BY updated_at DESC LIMIT 1",
+    )
+    .bind(input.entity, input.field, input.sourceText, input.targetLocale)
+    .first<TranslationJobRow>();
+  return row ? rowToJob(row) : null;
+}
+
+/** 查同一实体/字段/目标语言已 reviewed 的译文（绝不被自动翻译覆盖）。 */
+export async function findReviewedTranslation(
+  db: D1Like,
+  input: TranslationJobInput,
+): Promise<TranslationJobRow | null> {
+  const row = await db
+    .prepare(
+      "SELECT * FROM translation_jobs WHERE entity = ? AND entity_id = ? AND field = ? AND target_locale = ? AND status = 'reviewed' ORDER BY updated_at DESC LIMIT 1",
+    )
+    .bind(input.entity, input.entityId, input.field, input.targetLocale)
+    .first<TranslationJobRow>();
+  return row ? rowToJob(row) : null;
+}
+
+export async function getTranslationJob(db: D1Like, id: string): Promise<TranslationJobRow | null> {
+  const row = await db
+    .prepare("SELECT * FROM translation_jobs WHERE id = ?")
+    .bind(id)
+    .first<TranslationJobRow>();
+  return row ?? null;
+}
+
+export async function createTranslationJob(
+  db: D1Like,
+  input: TranslationJobInput,
+): Promise<TranslationJobRow> {
+  const id = newId("trjob");
+  const now = nowIso();
+  await db
+    .prepare(
+      "INSERT INTO translation_jobs (id, entity, entity_id, field, source_locale, target_locale, source_text, translated_text, status, provider, error, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, '', 'pending', ?, '', ?, ?)",
+    )
+    .bind(
+      id,
+      input.entity,
+      input.entityId,
+      input.field,
+      input.sourceLocale,
+      input.targetLocale,
+      input.sourceText,
+      TRANSLATION_PROVIDER,
+      now,
+      now,
+    )
+    .run();
+  const job = await getTranslationJob(db, id);
+  if (!job) throw new Error("翻译任务创建后读取失败");
+  return job;
+}
+
+/**
+ * 执行一个已创建的 job：先查缓存（命中则直接写 done，不调接口），否则调
+ * MyMemory；成功写 done，失败写 failed（error 字段记原因，可重试）。
+ * job 已是 reviewed 时直接返回，不做任何改动。
+ */
+export async function runTranslationJob(db: D1Like, jobId: string): Promise<TranslationJobRow> {
+  const job = await getTranslationJob(db, jobId);
+  if (!job) throw new Error(`翻译任务不存在：${jobId}`);
+  if (job.status === "reviewed") return job;
+  const input: TranslationJobInput = {
+    entity: job.entity,
+    entityId: job.entity_id,
+    field: job.field,
+    sourceLocale: job.source_locale,
+    targetLocale: job.target_locale,
+    sourceText: job.source_text,
+  };
+  const cached = await findCachedTranslation(db, input).catch(() => null);
+  if (cached && cached.id !== job.id) {
+    await db
+      .prepare("UPDATE translation_jobs SET translated_text = ?, status = 'done', error = '', updated_at = ? WHERE id = ?")
+      .bind(cached.translated_text, nowIso(), job.id)
+      .run();
+    const done = await getTranslationJob(db, job.id);
+    return done ?? job;
+  }
+  try {
+    const { translatedText } = await translateText(
+      job.source_text,
+      job.source_locale,
+      job.target_locale,
+      { db },
+    );
+    await db
+      .prepare("UPDATE translation_jobs SET translated_text = ?, status = 'done', error = '', updated_at = ? WHERE id = ?")
+      .bind(translatedText, nowIso(), job.id)
+      .run();
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    await db
+      .prepare("UPDATE translation_jobs SET status = 'failed', error = ?, updated_at = ? WHERE id = ?")
+      .bind(message.slice(0, 500), nowIso(), job.id)
+      .run();
+  }
+  const updated = await getTranslationJob(db, job.id);
+  return updated ?? job;
+}
+
+/**
+ * 自动翻译入口（供 POST /api/admin/translate 使用）：
+ * 1. 已 reviewed → 直接返回该译文，不建 job、不调接口；
+ * 2. 已有 done 缓存 → 直接返回缓存译文，不调接口；
+ * 3. 否则建 job 并执行，返回结果（含 jobId 与最终状态）。
+ */
+export async function translateEntity(
+  db: D1Like,
+  input: TranslationJobInput,
+): Promise<TranslateResult> {
+  const reviewed = await findReviewedTranslation(db, input);
+  if (reviewed) {
+    return {
+      translatedText: reviewed.translated_text,
+      provider: reviewed.provider || TRANSLATION_PROVIDER,
+      cached: true,
+      fromReviewed: true,
+      jobId: reviewed.id,
+      status: "done",
+    };
+  }
+  const cached = await findCachedTranslation(db, input);
+  if (cached) {
+    return {
+      translatedText: cached.translated_text,
+      provider: cached.provider || TRANSLATION_PROVIDER,
+      cached: true,
+      fromReviewed: false,
+      jobId: cached.id,
+      status: "done",
+    };
+  }
+  const job = await createTranslationJob(db, input);
+  const finished = await runTranslationJob(db, job.id);
+  if (finished.status === "failed") {
+    return {
+      translatedText: "",
+      provider: finished.provider || TRANSLATION_PROVIDER,
+      cached: false,
+      fromReviewed: false,
+      jobId: finished.id,
+      status: "failed",
+      error: finished.error || "翻译失败",
+    };
+  }
+  return {
+    translatedText: finished.translated_text,
+    provider: finished.provider || TRANSLATION_PROVIDER,
+    cached: false,
+    fromReviewed: false,
+    jobId: finished.id,
+    status: "done",
+  };
+}
+
+export async function listTranslationJobs(
+  db: D1Like,
+  filters: { status?: string; entity?: string; targetLocale?: string; limit?: number; offset?: number },
+): Promise<TranslationJobRow[]> {
+  const limit = Math.min(Math.max(filters.limit ?? 50, 1), 200);
+  const offset = Math.max(filters.offset ?? 0, 0);
+  const conds: string[] = [];
+  const args: unknown[] = [];
+  if (filters.status) {
+    conds.push("status = ?");
+    args.push(filters.status);
+  }
+  if (filters.entity) {
+    conds.push("entity = ?");
+    args.push(filters.entity);
+  }
+  if (filters.targetLocale) {
+    conds.push("target_locale = ?");
+    args.push(filters.targetLocale);
+  }
+  const where = conds.length > 0 ? `WHERE ${conds.join(" AND ")}` : "";
+  const { results } = await db
+    .prepare(
+      `SELECT * FROM translation_jobs ${where} ORDER BY created_at DESC LIMIT ? OFFSET ?`,
+    )
+    .bind(...args, limit, offset)
+    .all<TranslationJobRow>();
+  return results;
+}

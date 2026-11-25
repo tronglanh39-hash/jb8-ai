@@ -3,23 +3,25 @@ import AdSlot from "@/components/AdSlot";
 import CommunityBar from "@/components/CommunityBar";
 import LogoTrack from "@/components/LogoTrack";
 import SearchBox from "@/components/SearchBox";
-import { COMMUNITIES, type CommunityLink } from "@/lib/data/communities";
 import {
-  getFeaturedPlatforms,
-  getPlatformsByCategory,
-  type Platform,
-} from "@/lib/data/platforms";
-import { SITE_CATEGORIES, getFeaturedSites } from "@/lib/data/sites";
+  getArticles,
+  getCommunities,
+  getPlatforms,
+  getSites,
+  SITE_CATEGORIES,
+} from "@/lib/content";
 import { getDictionary } from "@/lib/i18n";
-import { LOCALES, asLocale } from "./layout";
+import { asLocale } from "./layout";
 
-// 首页（Server Component）：品牌主视觉 + 搜索 + 三条 Logo 轨道 +
-// 精选平台 + 广告位 B + 精选趣站 + 社区生态。Footer 在 [locale]/layout。
-// 登录表单不在首页，只在独立登录页（Header 仅有登录入口链接）。
+// 首页（Server Component，force-dynamic：每请求实时读 D1，
+// 后台改动平台/趣站/社区/资讯/广告无需重新部署即可同步）。
+// 结构按正式文件：顶部导航与品牌区（layout 的 Header）→ 主视觉 →
+// 区块链搜索入口 → CEX → Chain DEX → Crypto Casino → 趣站展示 →
+// 广告 → 资讯/公告 → 八个社区入口 → 页脚及风险披露（layout 的 Footer）。
+// 平台/趣站/社区/资讯/广告全部从 D1（lib/content.ts）读，
+// 31 家平台名单不硬编码在前端展示组件里（种子只留在 lib/data/*）。
 
-export async function generateStaticParams() {
-  return LOCALES.map((locale) => ({ locale }));
-}
+export const dynamic = "force-dynamic";
 
 type Dict = Record<string, unknown>;
 
@@ -32,52 +34,14 @@ function t(dict: Dict, path: string, fallback: string): string {
   return typeof cur === "string" && cur ? cur : fallback;
 }
 
-const CATEGORY_NAMES = new Map(
+const CATEGORY_NAMES: Map<string, string> = new Map(
   SITE_CATEGORIES.map((c) => [c.slug, c.name]),
 );
 
-function PlatformCard({
-  platform,
-  locale,
-}: {
-  platform: Platform;
-  locale: string;
-}) {
-  return (
-    <article className="card flex min-w-0 flex-col gap-2 transition hover:border-[#7cc4ff]/40">
-      <h3 className="truncate text-base font-semibold text-slate-100">
-        <Link
-          href={`/${locale}/platform/${platform.slug}`}
-          className="hover:text-[#7cc4ff]"
-        >
-          {platform.name}
-        </Link>
-      </h3>
-      {platform.description ? (
-        <p className="line-clamp-2 min-w-0 text-sm leading-relaxed text-slate-400">
-          {platform.description}
-        </p>
-      ) : null}
-      <div className="mt-auto flex flex-wrap gap-2 pt-2">
-        <Link
-          href={`/${locale}/platform/${platform.slug}`}
-          className="btn-ghost px-4 py-1.5 text-xs"
-        >
-          查看详情
-        </Link>
-        {platform.officialUrl ? (
-          <a
-            href={platform.officialUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="btn-ghost px-4 py-1.5 text-xs"
-          >
-            官网
-          </a>
-        ) : null}
-      </div>
-    </article>
-  );
+function formatDate(value?: string): string {
+  if (!value) return "";
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? value : d.toLocaleDateString();
 }
 
 export default async function HomePage({
@@ -89,12 +53,19 @@ export default async function HomePage({
   const locale = asLocale(raw);
   const dict = (await getDictionary(locale)) as unknown as Dict;
 
-  const cex = getPlatformsByCategory("cex");
-  const dex = getPlatformsByCategory("dex");
-  const casino = getPlatformsByCategory("casino");
-  const featured = getFeaturedPlatforms().slice(0, 6);
-  const featuredSites = getFeaturedSites().slice(0, 4);
-  const communities: CommunityLink[] = COMMUNITIES;
+  // 全部内容一次取数：平台按分类、趣站（仅 approved，精选优先）、
+  // 资讯/公告（已发布，最新优先）、社区（后台配置的启用状态与链接）。
+  const [cex, dex, casino, sites, articles, communities] = await Promise.all([
+    getPlatforms(locale, "cex"),
+    getPlatforms(locale, "dex"),
+    getPlatforms(locale, "casino"),
+    getSites(locale),
+    getArticles(locale),
+    getCommunities(),
+  ]);
+  const featuredSites = sites.filter((s) => s.featured).slice(0, 8);
+  const showcaseSites = (featuredSites.length > 0 ? featuredSites : sites).slice(0, 8);
+  const latestArticles = articles.slice(0, 4);
 
   return (
     <div className="mx-auto w-full max-w-7xl min-w-0 px-4 py-8 sm:px-6">
@@ -113,6 +84,7 @@ export default async function HomePage({
             "全球 Web3 综合门户：汇聚 CEX、DEX 与 Crypto Casino 平台导航，多链浏览器、趣站分享与资讯，一站直达。",
           )}
         </p>
+        {/* 区块链搜索入口 */}
         <div className="mx-auto mt-8 max-w-xl">
           <SearchBox
             locale={locale}
@@ -125,7 +97,7 @@ export default async function HomePage({
         </div>
       </section>
 
-      {/* 三条 Logo 轨道：方向交错 */}
+      {/* 三条 Logo 轨道：方向交错（CEX / Chain DEX / Crypto Casino） */}
       <section className="flex flex-col gap-8">
         <LogoTrack
           title={t(dict, "home.cexTrack", "CEX · 中心化交易所")}
@@ -145,24 +117,54 @@ export default async function HomePage({
         />
       </section>
 
-      {/* 精选平台 */}
+      {/* 趣站展示：仅 approved 趣站，分类、排序、上下架由后台控制；
+          移动端两列，桌面端四列。 */}
       <section className="mt-12">
         <div className="mb-4 flex items-baseline justify-between gap-4">
           <h2 className="text-xl font-semibold text-slate-100">
-            {t(dict, "home.featured", "精选平台")}
+            {t(dict, "home.funSites", "趣站展示")}
           </h2>
           <Link
-            href={`/${locale}/category/cex`}
+            href={`/${locale}/sites`}
             className="shrink-0 text-sm text-[#7cc4ff] hover:underline"
           >
-            {t(dict, "common.viewAll", "查看全部 →")}
+            {t(dict, "common.viewAll", "查看全部")}
+            <span className="dir-arrow" aria-hidden="true"> →</span>
           </Link>
         </div>
-        <div className="grid w-full grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {featured.map((p) => (
-            <PlatformCard key={p.slug} platform={p} locale={locale} />
-          ))}
-        </div>
+        {showcaseSites.length === 0 ? (
+          <p className="text-sm text-slate-400">暂无趣站。</p>
+        ) : (
+          <div className="grid w-full grid-cols-2 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
+            {showcaseSites.map((s) => (
+              <article
+                key={s.slug}
+                className="card flex min-w-0 flex-col gap-2 transition hover:border-[#7cc4ff]/40"
+              >
+                <span
+                  aria-hidden="true"
+                  className="h-1.5 w-10 rounded-full"
+                  style={{ backgroundColor: s.coverColor || "#7C5CFF" }}
+                />
+                <h3 className="truncate text-base font-semibold text-slate-100">
+                  <Link
+                    href={`/${locale}/sites/${s.slug}`}
+                    className="hover:text-[#7cc4ff]"
+                  >
+                    {s.title}
+                  </Link>
+                </h3>
+                <p className="line-clamp-2 min-w-0 text-sm text-slate-400">
+                  {s.summary}
+                </p>
+                <p className="mt-auto text-xs text-slate-500">
+                  {CATEGORY_NAMES.get(s.category) ?? s.category}
+                  {` · ${s.views} 浏览 · ${s.likes} 点赞`}
+                </p>
+              </article>
+            ))}
+          </div>
+        )}
       </section>
 
       {/* 广告位 B */}
@@ -170,46 +172,52 @@ export default async function HomePage({
         <AdSlot slot="B" locale={locale} />
       </section>
 
-      {/* 精选趣站 */}
+      {/* 资讯 / 公告：已发布文章，最新优先 */}
       <section className="mt-12">
         <div className="mb-4 flex items-baseline justify-between gap-4">
           <h2 className="text-xl font-semibold text-slate-100">
-            {t(dict, "home.featuredSites", "精选趣站")}
+            {t(dict, "home.news", "资讯 / 公告")}
           </h2>
           <Link
-            href={`/${locale}/sites`}
+            href={`/${locale}/news`}
             className="shrink-0 text-sm text-[#7cc4ff] hover:underline"
           >
-            {t(dict, "common.viewAll", "查看全部 →")}
+            {t(dict, "common.viewAll", "查看全部")}
+            <span className="dir-arrow" aria-hidden="true"> →</span>
           </Link>
         </div>
-        <div className="grid w-full grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {featuredSites.map((s) => (
-            <article
-              key={s.slug}
-              className="card flex min-w-0 flex-col gap-2 transition hover:border-[#7cc4ff]/40"
-            >
-              <h3 className="truncate text-base font-semibold text-slate-100">
-                <Link
-                  href={`/${locale}/sites/${s.slug}`}
-                  className="hover:text-[#7cc4ff]"
-                >
-                  {s.title}
-                </Link>
-              </h3>
-              <p className="line-clamp-2 min-w-0 text-sm text-slate-400">
-                {s.summary}
-              </p>
-              <p className="mt-auto text-xs text-slate-500">
-                {CATEGORY_NAMES.get(s.category) ?? s.category}
-                {` · ${s.views} 浏览 · ${s.likes} 点赞`}
-              </p>
-            </article>
-          ))}
-        </div>
+        {latestArticles.length === 0 ? (
+          <p className="text-sm text-slate-400">暂无资讯。</p>
+        ) : (
+          <div className="flex w-full flex-col gap-4">
+            {latestArticles.map((n) => (
+              <article
+                key={n.slug}
+                className="card transition hover:border-[#7cc4ff]/40"
+              >
+                <h3 className="text-lg font-semibold text-slate-100">
+                  <Link
+                    href={`/${locale}/news/${n.slug}`}
+                    className="hover:text-[#7cc4ff]"
+                  >
+                    {n.title}
+                  </Link>
+                </h3>
+                {n.summary ? (
+                  <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-slate-400">
+                    {n.summary}
+                  </p>
+                ) : null}
+                <p className="mt-3 text-xs text-slate-500">
+                  {`来源：${n.source} · 作者：${n.author} · ${formatDate(n.publishedAt)}`}
+                </p>
+              </article>
+            ))}
+          </div>
+        )}
       </section>
 
-      {/* 社区生态 */}
+      {/* 八个社区入口：链接与启用状态由后台控制，未开通不伪装成已开通 */}
       <section className="mt-12">
         <h2 className="mb-4 text-xl font-semibold text-slate-100">
           {t(dict, "home.community", "社区生态")}

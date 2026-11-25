@@ -23,7 +23,9 @@ export default function CommunityBar({
 
   return (
     <div className="w-full min-w-0">
-      <div className="flex flex-wrap gap-2 sm:gap-3">
+      {/* 移动端横向滑动（.h-scroll：pan-x + 惯性滚动 + 隐藏滚动条），
+          桌面端换行展示全部 8 个入口；滚动容器需 min-w-0 防止撑出横向溢出。 */}
+      <div className="h-scroll flex gap-2 sm:flex-wrap sm:overflow-visible sm:pb-0">
         {communities.map((c) => {
           const isSelected = selected === c.slug;
           if (!c.url) {
@@ -32,7 +34,7 @@ export default function CommunityBar({
                 key={c.slug}
                 type="button"
                 disabled
-                className="cursor-not-allowed rounded-full border border-white/10 bg-white/[0.02] px-4 py-2 text-sm text-slate-500 opacity-50"
+                className="shrink-0 cursor-not-allowed rounded-full border border-white/10 bg-white/[0.02] px-4 py-2 text-sm whitespace-nowrap text-slate-500 opacity-50"
                 title="未开通"
               >
                 {c.name} · 未开通
@@ -46,7 +48,7 @@ export default function CommunityBar({
               target="_blank"
               rel="noopener noreferrer"
               onClick={() => setSelected(c.slug)}
-              className={`rounded-full border px-4 py-2 text-sm transition ${
+              className={`shrink-0 rounded-full border px-4 py-2 text-sm whitespace-nowrap transition ${
                 isSelected
                   ? "border-[#7cc4ff] bg-[#7cc4ff]/15 text-white shadow-[0_0_20px_rgb(124_196_255/0.3)]"
                   : "border-white/15 bg-white/[0.04] text-slate-200 hover:border-[#8b7fd4]/70 hover:text-white"

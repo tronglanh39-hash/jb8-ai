@@ -4,9 +4,9 @@ import Link from "next/link";
 
 // 横向循环 Logo 轨道（Client Component）。
 // 两份相同列表无缝滚动（第二份 aria-hidden）；桌面悬停放大 + 悬停暂停
-// （暂停由 globals.css 的 .logo-track:hover 规则实现）；
-// 移动端外层 overflow-x-auto 可手指滑动，此时动画关闭（见 globals.css）；
-// prefers-reduced-motion 时动画关闭（见 globals.css）。
+// （暂停与基础 marquee 动画见 app/globals.css；
+// 移动端与 RTL 下动画关闭、改为手指滑动，见 app/[locale]/rtl.css）；
+// prefers-reduced-motion 时动画关闭。
 // 平台品牌牌：引用 public/platforms/{slug}.svg（JB8.ai 二次设计：
 // 首字母标 + 文字字标 + 品牌主色点缀，统一圆角容器；不复制官方图形商标）。
 
@@ -68,7 +68,7 @@ export default function LogoTrack({
     <section aria-label={title} className="w-full min-w-0">
       <h2 className="mb-3 text-lg font-semibold text-slate-100">{title}</h2>
       <div
-        className={`logo-track w-full overflow-x-auto md:overflow-hidden ${reverse ? "reverse" : ""}`}
+        className={`logo-track h-scroll w-full md:overflow-hidden ${reverse ? "reverse" : ""}`}
       >
         <div className="track-inner flex w-max">
           <TrackList platforms={platforms} locale={locale} />

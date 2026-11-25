@@ -50,8 +50,9 @@ export default async function ExplorerPage({ params }: { params: Promise<{ local
           name="q"
           type="search"
           required
+          dir="ltr"
           placeholder="地址 / 交易哈希 / 区块高度 / Token 合约地址"
-          className="min-w-0 flex-1 rounded-md border px-4 py-3"
+          className="ltr-field min-w-0 flex-1 rounded-md border px-4 py-3"
         />
         <button type="submit" className="rounded-md bg-blue-600 px-5 py-3 font-medium text-white">
           搜索

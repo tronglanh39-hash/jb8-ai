@@ -1,24 +1,16 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import AdSlot from "@/components/AdSlot";
-import {
-  PLATFORMS,
-  getPlatform,
-  getPlatformsByCategory,
-} from "@/lib/data/platforms";
+import { getPlatform, getPlatforms } from "@/lib/content";
 import { getDictionary } from "@/lib/i18n";
-import { LOCALES, asLocale } from "../../layout";
+import { asLocale } from "../../layout";
 
-// 平台详情页：getPlatform(slug)，不存在则 notFound()；
+// 平台详情页：平台从 D1 实时读（force-dynamic，后台改动无需重新部署即可同步），
+// 不存在或已下架则 notFound()；
 // 官方链接直达，推广链接走 /api/affiliate/click?slug=...&source=organic；
 // 广告位 D；同分类相关平台。
-// generateStaticParams：8 语言 × 全部平台 slug。
 
-export async function generateStaticParams() {
-  return LOCALES.flatMap((locale) =>
-    PLATFORMS.map((p) => ({ locale, slug: p.slug })),
-  );
-}
+export const dynamic = "force-dynamic";
 
 type Dict = Record<string, unknown>;
 
@@ -46,10 +38,10 @@ export default async function PlatformPage({
   const locale = asLocale(rawLocale);
   const dict = (await getDictionary(locale)) as unknown as Dict;
 
-  const platform = getPlatform(slug) ?? PLATFORMS.find((p) => p.slug === slug);
+  const platform = await getPlatform(locale, slug);
   if (!platform) notFound();
 
-  const related = getPlatformsByCategory(platform.category)
+  const related = (await getPlatforms(locale, platform.category))
     .filter((p) => p.slug !== platform.slug)
     .slice(0, 4);
 
@@ -79,7 +71,7 @@ export default async function PlatformPage({
           </p>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src={`/platforms/${platform.slug}.svg`}
+            src={platform.logoPath || `/platforms/${platform.slug}.svg`}
             alt={`${platform.name} 品牌牌`}
             className="mt-4 h-20 w-auto max-w-full rounded-2xl"
           />

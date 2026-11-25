@@ -41,6 +41,7 @@ export default function SearchBox({
         <input
           id="jb8-search"
           type="search"
+          dir="auto"
           value={value}
           onChange={(e) => setValue(e.target.value)}
           placeholder={placeholder ?? "搜索地址 / 交易哈希 / 区块 / Token…"}
@@ -50,7 +51,8 @@ export default function SearchBox({
           搜索
         </button>
       </form>
-      <p className="mt-2 text-right text-xs">
+      {/* 全站搜索链接用逻辑方向 text-end：LTR 靠右、RTL 靠左，随 dir 自动翻转。 */}
+      <p className="mt-2 text-end text-xs">
         <Link
           href={`/${locale}/search?q=${encodeURIComponent(value.trim())}`}
           className="text-[#7cc4ff] hover:underline"

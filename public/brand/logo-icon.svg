@@ -1,10 +1,23 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120" role="img" aria-label="JB8.ai">
   <defs>
     <linearGradient id="star" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#7B61FF"/>
+      <stop offset="0" stop-color="#7C5CFF"/>
+      <stop offset="1" stop-color="#7CC4FF"/>
+    </linearGradient>
+    <linearGradient id="orbit" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#7C5CFF"/>
+      <stop offset="0.55" stop-color="#9B8CFF"/>
       <stop offset="1" stop-color="#7CC4FF"/>
     </linearGradient>
   </defs>
   <rect x="2" y="2" width="116" height="116" rx="28" fill="#0B1220" stroke="#FFFFFF" stroke-opacity="0.14"/>
-  <path d="M60 8 L71 49 L112 60 L71 71 L60 112 L49 71 L8 60 L49 49 Z" fill="url(#star)"/>
+  <!-- 环绕星轨：倾斜椭圆轨道 -->
+  <ellipse cx="60" cy="60" rx="47" ry="19" fill="none" stroke="url(#orbit)" stroke-width="3" transform="rotate(-24 60 60)"/>
+  <!-- 星芒：四角星（JB8 几何核心），科技紫 → 冰蓝渐变 -->
+  <path d="M60 8 L71 49 L112 60 L71 71 L60 112 L49 71 L8 60 L49 49 Z" transform="translate(60 60) scale(0.77) translate(-60 -60)" fill="url(#star)"/>
+  <!-- 轨道上的卫星点 -->
+  <circle cx="91.5" cy="34" r="4.5" fill="#7CC4FF"/>
+  <circle cx="91.5" cy="34" r="8" fill="none" stroke="#7CC4FF" stroke-opacity="0.35" stroke-width="1.5"/>
+  <!-- 微光星点 -->
+  <path d="M26 78 L28.5 83.5 L34 86 L28.5 88.5 L26 94 L23.5 88.5 L18 86 L23.5 83.5 Z" fill="#E8ECF5" opacity="0.9"/>
 </svg>

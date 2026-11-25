@@ -142,8 +142,7 @@ export async function rpcPost<T>(
   }
 }
 
-/** 最小单位整数 → 人类可读十进制字符串（BigInt 运算，避免浮点误差）。 */
-export function formatUnits(raw: string | number | bigint, decimals: number): string {
+/** 最小单位整数 → 人类可读十进制字符串（BigInt 运算，避免浮点误差）。 */export function formatUnits(raw: string | number | bigint, decimals: number): string {
   const value = BigInt(raw);
   const divisor = BigInt(10) ** BigInt(decimals);
   const intPart = value / divisor;
@@ -170,4 +169,119 @@ export function hexToNumber(hex: string | null | undefined): number | null {
   if (!hex) return null;
   const n = Number.parseInt(hex, 16);
   return Number.isNaN(n) ? null : n;
+}
+
+export interface FallbackAttempt {
+  url: string;
+  error: string;
+}
+
+/**
+ * JSON-RPC 多节点逐个尝试：按 urls 顺序，每个节点用同一 timeoutMs；
+ * 失败记一条 console.warn 并换下一个；全部失败时抛最后一次的 ChainError，
+ * 并在消息里列出已尝试的节点数（不含任何密钥）。
+ */
+export async function rpcPostFallback<T>(
+  urls: string[],
+  method: string,
+  params: unknown[],
+  options: FetchOptions = {},
+): Promise<{ result: T | null; url: string; tried: number }> {
+  let lastError: unknown = null;
+  for (let i = 0; i < urls.length; i++) {
+    const url = urls[i];
+    try {
+      const result = await rpcPost<T>(url, method, params, options);
+      return { result, url, tried: i + 1 };
+    } catch (error) {
+      lastError = error;
+      const msg = error instanceof Error ? error.message : String(error);
+      console.warn(`[jb8 chains] RPC ${url} ${method} 失败（第 ${i + 1}/${urls.length} 个节点）：${msg}；尝试下一个节点。`);
+    }
+  }
+  if (lastError instanceof ChainError) {
+    throw new ChainError(`${lastError.message}（已尝试 ${urls.length} 个节点，均失败）`, {
+      code: lastError.code,
+      status: lastError.status,
+      chain: options.chain,
+      source: options.source,
+    });
+  }
+  throw new ChainError(`上游请求失败，已尝试 ${urls.length} 个节点，均失败。`, {
+    code: "UPSTREAM_ERROR",
+    status: 502,
+    chain: options.chain,
+    source: options.source,
+  });
+}
+
+/**
+ * REST JSON 多 base 逐个尝试（BTC Blockstream / TRON TronGrid 等）：
+ * path 以 "/" 开头，依次拼到每个 base 后请求；成功返回数据与命中的 base。
+ */
+export async function fetchJsonFallback<T>(
+  baseUrls: string[],
+  path: string,
+  options: FetchOptions = {},
+): Promise<{ data: T; base: string; tried: number }> {
+  let lastError: unknown = null;
+  for (let i = 0; i < baseUrls.length; i++) {
+    const base = baseUrls[i].replace(/\/$/, "");
+    try {
+      const data = await fetchJsonWithTimeout<T>(`${base}${path}`, options);
+      return { data, base, tried: i + 1 };
+    } catch (error) {
+      lastError = error;
+      const msg = error instanceof Error ? error.message : String(error);
+      console.warn(`[jb8 chains] REST ${base}${path} 失败（第 ${i + 1}/${baseUrls.length} 个节点）：${msg}；尝试下一个节点。`);
+    }
+  }
+  if (lastError instanceof ChainError) {
+    throw new ChainError(`${lastError.message}（已尝试 ${baseUrls.length} 个节点，均失败）`, {
+      code: lastError.code,
+      status: lastError.status,
+      chain: options.chain,
+      source: options.source,
+    });
+  }
+  throw new ChainError(`上游请求失败，已尝试 ${baseUrls.length} 个节点，均失败。`, {
+    code: "UPSTREAM_ERROR",
+    status: 502,
+    chain: options.chain,
+    source: options.source,
+  });
+}
+
+/** 纯文本多 base 逐个尝试（Blockstream /block-height/{height} 返回纯文本哈希）。 */
+export async function fetchTextFallback(
+  baseUrls: string[],
+  path: string,
+  options: FetchOptions = {},
+): Promise<{ text: string; base: string; tried: number }> {
+  let lastError: unknown = null;
+  for (let i = 0; i < baseUrls.length; i++) {
+    const base = baseUrls[i].replace(/\/$/, "");
+    try {
+      const text = await fetchTextWithTimeout(`${base}${path}`, options);
+      return { text, base, tried: i + 1 };
+    } catch (error) {
+      lastError = error;
+      const msg = error instanceof Error ? error.message : String(error);
+      console.warn(`[jb8 chains] REST ${base}${path} 失败（第 ${i + 1}/${baseUrls.length} 个节点）：${msg}；尝试下一个节点。`);
+    }
+  }
+  if (lastError instanceof ChainError) {
+    throw new ChainError(`${lastError.message}（已尝试 ${baseUrls.length} 个节点，均失败）`, {
+      code: lastError.code,
+      status: lastError.status,
+      chain: options.chain,
+      source: options.source,
+    });
+  }
+  throw new ChainError(`上游请求失败，已尝试 ${baseUrls.length} 个节点，均失败。`, {
+    code: "UPSTREAM_ERROR",
+    status: 502,
+    chain: options.chain,
+    source: options.source,
+  });
 }

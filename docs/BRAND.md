@@ -31,7 +31,11 @@
 | `public/brand/logo-icon.svg` | 独立图标（星芒） | 120×120 |
 | `public/brand/favicon.svg` | Favicon | 64×64 |
 
-- 星芒符号：四角星形，紫 → 冰蓝渐变；字标：Arial Bold，字间距 0.5；
+- 星轨 Stellar Orbit（2026-11-25 整改重做，旧版只有单颗星芒、无星轨）：
+  四角星芒（JB8 几何核心，科技紫 `#7C5CFF` → 冰蓝渐变）+ 倾斜椭圆环绕星轨
+  （紫 → 浅紫 → 冰蓝描边）+ 轨道上的卫星点 + 微光星点；字标：Arial Bold，字间距 0.5；
+  深浅背景版齐全，缩小至 16px 仍可辨识，无白边拉伸；
+- 浅色底版 `logo-dark.svg` 副行用深灰蓝 `#5B6B8C`（旧版冰蓝在浅底对比度不足）；
 - 使用位置：页眉（`components/Header.tsx` 用 `logo-icon.svg`）、页脚（`logo.svg`）、
   品牌总览页（`/{locale}/brand`）。
 - Favicon：`public/brand/favicon.svg`；`app/favicon.ico` 为 Next.js 默认占位，

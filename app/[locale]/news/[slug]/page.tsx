@@ -1,17 +1,14 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import AdSlot from "@/components/AdSlot";
-import { NEWS } from "@/lib/data/sites";
-import { LOCALES, asLocale } from "../../layout";
+import { getArticle } from "@/lib/content";
+import { asLocale } from "../../layout";
 import { formatDate } from "../page";
 
-// 资讯详情页：展示来源 / 作者 / 时间；广告位 D。
+// 资讯详情页（Server Component，force-dynamic：文章从 D1 实时读，
+// 不存在或未发布则 notFound）；展示来源 / 作者 / 时间；广告位 D。
 
-export async function generateStaticParams() {
-  return LOCALES.flatMap((locale) =>
-    NEWS.map((n) => ({ locale, slug: n.slug })),
-  );
-}
+export const dynamic = "force-dynamic";
 
 export default async function NewsDetailPage({
   params,
@@ -20,7 +17,7 @@ export default async function NewsDetailPage({
 }) {
   const { locale: rawLocale, slug } = await params;
   const locale = asLocale(rawLocale);
-  const item = NEWS.find((n) => n.slug === slug);
+  const item = await getArticle(locale, slug);
   if (!item) notFound();
 
   return (
@@ -42,7 +39,7 @@ export default async function NewsDetailPage({
         <p className="mt-3 text-sm text-slate-500">
           {`来源：${item.source} · 作者：${item.author} · ${formatDate(item.publishedAt)}`}
         </p>
-        <p className="mt-6 leading-relaxed text-slate-300">{item.summary}</p>
+        <p className="mt-6 leading-relaxed whitespace-pre-line text-slate-300">{item.body}</p>
       </article>
 
       <div className="mt-8">
@@ -51,7 +48,7 @@ export default async function NewsDetailPage({
 
       <p className="mt-6">
         <Link href={`/${locale}/news`} className="text-sm text-[#7cc4ff] hover:underline">
-          ← 返回资讯列表
+          <span className="dir-arrow" aria-hidden="true">←</span> 返回资讯列表
         </Link>
       </p>
     </div>

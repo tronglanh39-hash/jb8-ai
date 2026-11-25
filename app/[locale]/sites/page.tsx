@@ -1,14 +1,13 @@
 import Link from "next/link";
-import { SITE_CATEGORIES, SITES, type Site } from "@/lib/data/sites";
+import { getSites, SITE_CATEGORIES } from "@/lib/content";
 import { getDictionary } from "@/lib/i18n";
-import { LOCALES, asLocale } from "../layout";
+import { asLocale } from "../layout";
 
-// 趣站列表页：按 searchParams.category 分类筛选；卡片展示浏览 / 点赞数；
-// 投稿入口链接 /{locale}/sites/submit。
+// 趣站列表页：仅 approved 趣站从 D1 实时读（force-dynamic，分类、排序、
+// 上下架由后台控制，无需重新部署即可同步）；按 searchParams.category 分类筛选；
+// 卡片展示浏览 / 点赞数；投稿入口链接 /{locale}/sites/submit。
 
-export async function generateStaticParams() {
-  return LOCALES.map((locale) => ({ locale }));
-}
+export const dynamic = "force-dynamic";
 
 type Dict = Record<string, unknown>;
 
@@ -33,10 +32,7 @@ export default async function SitesPage({
   const locale = asLocale(rawLocale);
   const dict = (await getDictionary(locale)) as unknown as Dict;
 
-  const sites: Site[] = SITES;
-  const filtered = category
-    ? sites.filter((s) => s.category === category)
-    : sites;
+  const sites = await getSites(locale, category);
 
   return (
     <div className="mx-auto w-full max-w-7xl min-w-0 px-4 py-8 sm:px-6">
@@ -58,10 +54,10 @@ export default async function SitesPage({
         </Link>
       </div>
 
-      <div className="mt-6 flex flex-wrap gap-2" aria-label="分类筛选">
+      <div className="h-scroll mt-6 flex gap-2 sm:flex-wrap sm:overflow-visible" aria-label="分类筛选">
         <Link
           href={`/${locale}/sites`}
-          className={`chip ${!category ? "border-[#7cc4ff] text-white" : ""}`}
+          className={`chip shrink-0 ${!category ? "border-[#7cc4ff] text-white" : ""}`}
         >
           全部
         </Link>
@@ -69,18 +65,18 @@ export default async function SitesPage({
           <Link
             key={c.slug}
             href={`/${locale}/sites?category=${encodeURIComponent(c.slug)}`}
-            className={`chip ${category === c.slug ? "border-[#7cc4ff] text-white" : ""}`}
+            className={`chip shrink-0 ${category === c.slug ? "border-[#7cc4ff] text-white" : ""}`}
           >
             {c.name}
           </Link>
         ))}
       </div>
 
-      {filtered.length === 0 ? (
+      {sites.length === 0 ? (
         <p className="mt-8 text-slate-400">该分类下暂无趣站。</p>
       ) : (
-        <div className="mt-6 grid w-full grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {filtered.map((s) => (
+        <div className="mt-6 grid w-full grid-cols-2 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
+          {sites.map((s) => (
             <article
               key={s.slug}
               className="card flex min-w-0 flex-col gap-2 transition hover:border-[#7cc4ff]/40"

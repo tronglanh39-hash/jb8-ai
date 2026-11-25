@@ -69,7 +69,8 @@ export default async function AccountPage({
       >
         请先登录后查看你的真实用户数据。
         <Link href={`/${locale}/login`} className="ml-2 font-semibold underline">
-          去登录 →
+          去登录
+          <span className="dir-arrow" aria-hidden="true"> →</span>
         </Link>
       </div>
       <p className="mt-3 text-xs text-slate-500">

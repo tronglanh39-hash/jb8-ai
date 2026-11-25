@@ -1,0 +1,89 @@
+/* JB8.ai — 前台 H5 横向滑动 + RTL 适配（子代理 B，2026-11-25 整改）。
+ *
+ * 本文件由 app/[locale]/layout.tsx 引入，随语言布局加载。
+ * 全局基础样式仍在 app/globals.css；这里只放本次整改新增的规则，
+ * 避免与 globals.css 的 marquee 基础动画重复定义。
+ */
+
+/* ---- 横向滑动容器：Header 导航 / Logo 轨道 / 社区入口共用 ---- */
+.h-scroll {
+  overflow-x: auto;
+  overflow-y: hidden;
+  /* 关键：声明横向手势归滚动容器所有，否则触屏横向拖动会被浏览器
+     当作纵向滚动或手势而吞掉（Header 导航 H5 滑不动的根因之一）。 */
+  touch-action: pan-x;
+  /* iOS Safari 惯性滚动（松手后继续滑行）。 */
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  scroll-behavior: smooth;
+}
+
+.h-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+/* ---- Logo 轨道：移动端与 RTL 下关闭 marquee 自动滚动，改为手指滑动 ---- */
+@media (max-width: 767px) {
+  .logo-track .track-inner {
+    animation: none;
+  }
+}
+
+/* RTL 下 marquee 的 translateX(-50%) 位移方向与复制列表顺序错位会出空隙，
+   一律改为横向滑动（特异性高于 Tailwind 的 md:overflow-hidden）。 */
+[dir="rtl"] .logo-track {
+  overflow-x: auto;
+}
+
+[dir="rtl"] .logo-track .track-inner {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .logo-track .track-inner {
+    animation: none;
+  }
+}
+
+/* ---- RTL 全局适配 ---- */
+
+/* 阿拉伯语字体回退：Geist 只含拉丁子集，阿拉伯字母由系统字体渲染。 */
+[dir="rtl"] {
+  font-family:
+    var(--font-geist-sans),
+    "Noto Sans Arabic",
+    "Segoe UI",
+    Tahoma,
+    Arial,
+    sans-serif;
+}
+
+/* 输入框：RTL 下默认右对齐输入；dir="auto" 的搜索框由浏览器按首字符定方向。 */
+[dir="rtl"] input,
+[dir="rtl"] textarea,
+[dir="rtl"] select {
+  text-align: right;
+}
+
+/* 地址 / 哈希 / 合约等拉丁内容在 RTL 下仍保持 LTR 方向，不被反向。 */
+[dir="rtl"] .font-mono,
+[dir="rtl"] code,
+[dir="rtl"] input[dir="ltr"],
+[dir="rtl"] .ltr-field {
+  direction: ltr;
+  unicode-bidi: isolate;
+  text-align: left;
+}
+
+/* 方向箭头：用 .dir-arrow 包裹的 → / ← 在 RTL 下水平翻转。 */
+[dir="rtl"] .dir-arrow {
+  display: inline-block;
+  transform: scaleX(-1);
+}
+
+/* 导航与卡片在 RTL 下的内边距用逻辑属性（Tailwind 的 ps/pe 已是逻辑属性，
+   此处兜底历史遗留的 pl/pr 用法）。 */
+[dir="rtl"] .rtl-flip {
+  transform: scaleX(-1);
+}

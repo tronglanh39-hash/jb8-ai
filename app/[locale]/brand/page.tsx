@@ -1,13 +1,13 @@
 import Link from "next/link";
-import { PLATFORMS } from "@/lib/data/platforms";
-import { LOCALES, asLocale } from "../layout";
+import { getPlatforms } from "@/lib/content";
+import { asLocale } from "../layout";
 
-// 品牌总览页：31 家平台二次设计品牌牌 + JB8.ai 自有品牌资产。
+// 品牌总览页（Server Component，force-dynamic）：31 家平台二次设计品牌牌 +
+// JB8.ai 自有品牌资产；平台列表从 D1 实时读。
 // 品牌牌为 JB8.ai 直接二次设计（首字母标 + 文字字标 + 品牌主色点缀），
 // 不复制官方图形商标；平台名称与商标归各自权利人所有（见 docs/TRADEMARK.md）。
-export async function generateStaticParams() {
-  return LOCALES.map((locale) => ({ locale }));
-}
+
+export const dynamic = "force-dynamic";
 
 const CATEGORY_LABEL: Record<string, string> = {
   cex: "CEX · 中心化交易所",
@@ -23,6 +23,7 @@ export default async function BrandPage({
   const { locale: rawLocale } = await params;
   const locale = asLocale(rawLocale);
   const categories = ["cex", "dex", "casino"] as const;
+  const platforms = await getPlatforms(locale);
 
   return (
     <div className="mx-auto w-full max-w-7xl min-w-0 px-4 py-8 sm:px-6">
@@ -37,9 +38,16 @@ export default async function BrandPage({
 
       <section className="mt-8">
         <h2 className="text-xl font-semibold text-slate-100">JB8.ai 自有品牌</h2>
+        <p className="mt-2 max-w-3xl text-sm leading-relaxed text-slate-400">
+          星轨 Stellar Orbit：四角星芒 + JB8 几何结构 + 环绕星轨，科技紫 #7C5CFF、
+          冰蓝与银白，克制国际化。深色底用 logo.svg / logo-light.svg，
+          浅色底用 logo-dark.svg。
+        </p>
         <div className="mt-4 flex flex-wrap items-center gap-4">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/brand/logo.svg" alt="JB8.ai 横版 Logo" className="h-16 w-auto rounded-xl bg-[#0B1220] px-3 py-2" />
+          <img src="/brand/logo.svg" alt="JB8.ai 横版 Logo（深色底）" className="h-16 w-auto rounded-xl bg-[#0B1220] px-3 py-2" />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/brand/logo-dark.svg" alt="JB8.ai 横版 Logo（浅色底）" className="h-16 w-auto rounded-xl bg-white px-3 py-2" />
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/brand/logo-icon.svg" alt="JB8.ai 独立图标" className="h-16 w-16" />
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -48,14 +56,14 @@ export default async function BrandPage({
       </section>
 
       {categories.map((category) => {
-        const platforms = PLATFORMS.filter((p) => p.category === category);
+        const list = platforms.filter((p) => p.category === category);
         return (
           <section key={category} className="mt-10">
             <h2 className="text-xl font-semibold text-slate-100">
-              {CATEGORY_LABEL[category]}（{platforms.length} 家）
+              {CATEGORY_LABEL[category]}（{list.length} 家）
             </h2>
             <div className="mt-4 grid w-full grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {platforms.map((p) => (
+              {list.map((p) => (
                 <article
                   key={p.slug}
                   className="card min-w-0 transition hover:border-[#7cc4ff]/40"
@@ -67,7 +75,7 @@ export default async function BrandPage({
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
-                      src={`/platforms/${p.slug}.svg`}
+                      src={p.logoPath || `/platforms/${p.slug}.svg`}
                       alt={`${p.name} 品牌牌`}
                       className="h-16 w-auto max-w-full transition hover:scale-105"
                     />

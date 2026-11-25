@@ -43,9 +43,37 @@
 
 曝光、有效点击、CTR、地区、设备、语言、广告位、广告主、活动、收入。
 
-- 数据链路：`POST /api/ads/impression` → `ad_impressions`；`POST /api/ads/click` → `ad_clicks`。当前为服务端内存占位（`recorded: "memory"`），接 Supabase 后写入上述表。
+- 数据链路：`POST /api/ads/impression` → D1 `ad_events`
+  （`event_type='impression'`）；`POST /api/ads/click` → D1 `ad_events`
+  （`event_type='click'`）。无 D1 绑定时回落服务端内存统计
+  （`recorded: "memory"`），并在响应中明确标注。
 - **CTR = 有效点击 / 有效曝光**，仅由真实记录算出；无曝光时 CTR 为空，不展示、不伪造。
 - 统计口径以「有效」为准：无效曝光 / 无效点击先识别、后剔除，再计入统计与计费。
+
+## 投放接口（2026-11-25 整改，D1 真实投放）
+
+- `GET /api/ads/serve?slot=B&locale=zh-CN&device=desktop`（公开）：返回当前
+  有效广告一条（campaign `status='active'`、时间窗内、device/locale 匹配、
+  创意 `approved`、未超 `max_impressions` / `max_clicks`，按 `priority` DESC、
+  `weight` DESC 排序）；无有效广告返回 `{ ok:true, ad:null }`，前端隐藏
+  容器，不留空白占位。无 D1 时回落内置演示广告（`demo: true`，非真实投放）。
+- `POST /api/ads/impression`：Body `{ slot, campaignId?, adId?, locale?, device? }`。
+  只传 `slot` 时按该广告位当前投放的广告记（兼容旧前端 `AdSlot.tsx`）；
+  无有效广告时返回 `counted:false`，不记脏数据。
+- `POST /api/ads/click`：同上，记录后返回 `targetUrl` 由前端跳转；无有效
+  广告时返回 404。
+- 去重（`ad_events.dedupe_key` 唯一，重复 `INSERT OR IGNORE` 不计两次）：
+  曝光 `impression:{campaign}:{IP 的 SHA-256}:{YYYY-MM-DD}`（同一 IP 当天
+  只计一次）；点击 `click:{campaign}:{IP 的 SHA-256}:{YYYY-MM-DD-HH}`
+  （同一 IP 一小时内只计一次）。IP 只存 SHA-256，不存原文。
+
+## 报表接口（2026-11-25 整改）
+
+- `GET /api/ads/report?from=&to=&slot=&campaign=&format=csv`（管理员，
+  权限 `ads`）：按活动 / 广告位 / 日期聚合曝光、点击、独立用户
+  （`COUNT DISTINCT ip_hash`）、CTR；`format=csv` 导出 CSV
+  （含 TOTAL 合计行）。无 D1 时回落内存统计（`recordedFrom: "memory"`，
+  独立用户为 0）。
 
 ## CSV 导出
 

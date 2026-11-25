@@ -1,46 +1,85 @@
-import { listAuditLogs } from "@/lib/admin";
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { api, Err, Field, Pager, SelectField, useErr, type PageData } from "../client";
 import { PageHead, Section, Table } from "../ui";
 
-/**
- * 权限日志（需求书第 12、15 节）：角色权限、管理员、敏感操作审计日志。
- * 审计日志真实入库点为 admin_audit_logs 表（见 lib/admin.ts auditLog）。
- * 当前内存日志为空是正常状态——演示后台尚未产生真实管理操作，不伪造日志。
- */
+interface Log {
+  id: string; actor_email: string; action: string; entity: string; entity_id: string;
+  before_json: string; after_json: string; ip: string; created_at: string;
+}
+
+const ROLE_ROWS: Array<[string, string]> = [
+  ["super_admin", "全部权限"],
+  ["operator", "平台、趣站、广告、社区、资讯、翻译、链、设置、审计只读、总览"],
+  ["ad_operator", "广告、Affiliate、总览"],
+  ["editor", "趣站、资讯、翻译、总览"],
+  ["analyst", "总览（只读报表）"],
+];
+
+/** 权限日志：角色权限矩阵 + audit_logs 真实只读列表。 */
 export default function AdminAuditPage() {
-  const logs = listAuditLogs();
+  const [logs, setLogs] = useState<PageData<Log> | null>(null);
+  const [q, setQ] = useState("");
+  const [entity, setEntity] = useState("");
+  const [page, setPage] = useState(1);
+  const { err, run } = useErr();
+
+  const load = useCallback(async () => {
+    const sp = new URLSearchParams({ page: String(page), limit: "20" });
+    if (q) sp.set("q", q);
+    if (entity) sp.set("entity", entity);
+    setLogs(await api<PageData<Log>>(`/api/admin/audit?${sp}`));
+  }, [page, q, entity]);
+
+  useEffect(() => {
+    run(load);
+  }, [load, run]);
+
   return (
     <div>
-      <PageHead
-        title="权限日志"
-        intro="查看角色权限、管理员列表与敏感操作审计日志。审计日志只记录真实发生的管理操作，不伪造记录。"
-      />
+      <PageHead title="权限日志" intro="查看角色权限与敏感操作审计日志。审计日志只记录真实发生的管理操作，不伪造记录；不可由普通管理员删除。" />
+      <Err text={err} />
       <Section title="角色权限矩阵">
         <Table
           headers={["角色", "权限范围"]}
-          rows={[
-            ["admin", "全部权限（含用户与角色管理、系统设置、审计日志）"],
-            ["editor", "内容与投放类写操作（平台、社区、趣站资讯、广告、Affiliate、语言 SEO），不可改角色、不可看审计日志"],
-            ["viewer", "只读总览与各模块查看，无写操作"],
-          ]}
+          rows={ROLE_ROWS.map(([r, p]) => [r, p])}
         />
       </Section>
-      <p className="mt-4 text-sm text-zinc-400">
-        完整权限矩阵见 lib/admin.ts PERMISSIONS；生产由 Supabase admin_roles
-        表 + RLS 强制执行，前端菜单隐藏不能代替服务端校验。
-      </p>
-      <Section title="审计日志（真实记录）">
-        {logs.length === 0 ? (
-          <p className="bg-[#111a30] px-4 py-4 text-sm text-zinc-400">
-            暂无审计日志记录。接 Supabase 后，敏感操作写入 admin_audit_logs
-            表并在此展示；演示环境不伪造日志。
-          </p>
-        ) : (
+      <div className="mt-8 flex flex-wrap items-end gap-3">
+        <div className="w-56"><Field label="搜索（动作/操作人/对象）" value={q} onChange={(v) => { setQ(v); setPage(1); }} /></div>
+        <div className="w-52">
+          <SelectField label="对象类型" value={entity} onChange={(v) => { setEntity(v); setPage(1); }}
+            options={[
+              { value: "", label: "全部" },
+              { value: "platforms", label: "平台" },
+              { value: "fun_sites", label: "趣站" },
+              { value: "articles", label: "文章" },
+              { value: "ad_slots", label: "广告位" },
+              { value: "ad_creatives", label: "素材" },
+              { value: "ad_campaigns", label: "广告活动" },
+              { value: "communities", label: "社区" },
+              { value: "admin_users", label: "管理员" },
+              { value: "system_settings", label: "系统设置" },
+            ]} />
+        </div>
+      </div>
+      <Section title={`审计日志（共 ${logs?.total ?? 0} 条）`}>
+        {logs && logs.items.length > 0 ? (
           <Table
-            headers={["时间", "操作", "操作人", "详情"]}
-            rows={logs.map((l) => [l.createdAt, l.action, l.actor, l.detail])}
+            headers={["时间", "操作人", "动作", "对象", "详情"]}
+            rows={logs.items.map((l) => [
+              l.created_at.slice(0, 19).replace("T", " "),
+              l.actor_email, l.action, `${l.entity} / ${l.entity_id}`,
+              <details key="d" className="text-xs text-zinc-400">
+                <summary className="cursor-pointer text-sky-400">查看前后值</summary>
+                <pre className="mt-2 max-w-xl overflow-x-auto whitespace-pre-wrap">前：{l.before_json}{"\n"}后：{l.after_json}</pre>
+              </details>,
+            ])}
           />
-        )}
+        ) : <p className="bg-[#111a30] px-4 py-4 text-sm text-zinc-400">暂无审计日志记录。</p>}
       </Section>
+      {logs ? <Pager page={logs.page} pages={logs.pages} total={logs.total} onPage={setPage} /> : null}
     </div>
   );
 }

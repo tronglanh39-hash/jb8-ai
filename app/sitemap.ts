@@ -1,19 +1,31 @@
 import type { MetadataRoute } from "next";
-import { PLATFORMS } from "@/lib/data/platforms";
-import { NEWS, SITES } from "@/lib/data/sites";
+import { getArticles, getPlatforms, getSites } from "@/lib/content";
 import { LOCALES, SITE_URL } from "@/app/[locale]/layout";
 
-// Sitemap：8 语言首页 + 3 分类 + 全部平台 + 趣站 + 资讯（均按语言展开）。
-// 平台数量以 lib/data/platforms 的 PLATFORMS 为准（需求文档列出 30 个具名平台，
-// 第 31 个 Chain DEX 名额由后台配置确认，不在此擅自补入）。
+// Sitemap：9 语言首页 + 3 分类 + 全部平台 + 趣站 + 资讯（均按语言展开），
+// 每条 URL 带全语言 hreflang alternates 与 canonical（自身）。
+// 平台 / 趣站 / 资讯 slug 从 D1（lib/content.ts）实时读，无 D1 绑定时
+// 回退静态种子；vi 已下线，不再收录（/vi 由 proxy 301 到 /zh-CN）。
 
-export default function sitemap(): MetadataRoute.Sitemap {
+export const dynamic = "force-dynamic";
+
+function alternatesFor(path: string): Record<string, string> {
+  const languages: Record<string, string> = {};
+  for (const locale of LOCALES) {
+    languages[locale] = `${SITE_URL}/${locale}${path}`;
+  }
+  return languages;
+}
+
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const entries: MetadataRoute.Sitemap = [];
   const now = new Date();
 
-  const platforms = PLATFORMS as unknown as { slug: string }[];
-  const sites = SITES as unknown as { slug: string }[];
-  const news = NEWS as unknown as { slug: string }[];
+  const [platforms, sites, articles] = await Promise.all([
+    getPlatforms("zh-CN"),
+    getSites("zh-CN"),
+    getArticles("zh-CN"),
+  ]);
   const types = ["cex", "dex", "casino"];
 
   for (const locale of LOCALES) {
@@ -22,6 +34,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
       lastModified: now,
       changeFrequency: "daily",
       priority: 1,
+      alternates: { languages: alternatesFor("") },
     });
     for (const type of types) {
       entries.push({
@@ -29,6 +42,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
         lastModified: now,
         changeFrequency: "weekly",
         priority: 0.8,
+        alternates: { languages: alternatesFor(`/category/${type}`) },
       });
     }
     for (const p of platforms) {
@@ -37,6 +51,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
         lastModified: now,
         changeFrequency: "weekly",
         priority: 0.7,
+        alternates: { languages: alternatesFor(`/platform/${p.slug}`) },
       });
     }
     entries.push({
@@ -44,6 +59,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
       lastModified: now,
       changeFrequency: "daily",
       priority: 0.7,
+      alternates: { languages: alternatesFor("/sites") },
     });
     for (const s of sites) {
       entries.push({
@@ -51,6 +67,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
         lastModified: now,
         changeFrequency: "weekly",
         priority: 0.6,
+        alternates: { languages: alternatesFor(`/sites/${s.slug}`) },
       });
     }
     entries.push({
@@ -58,13 +75,15 @@ export default function sitemap(): MetadataRoute.Sitemap {
       lastModified: now,
       changeFrequency: "daily",
       priority: 0.7,
+      alternates: { languages: alternatesFor("/news") },
     });
-    for (const n of news) {
+    for (const n of articles) {
       entries.push({
         url: `${SITE_URL}/${locale}/news/${n.slug}`,
         lastModified: now,
         changeFrequency: "weekly",
         priority: 0.6,
+        alternates: { languages: alternatesFor(`/news/${n.slug}`) },
       });
     }
   }

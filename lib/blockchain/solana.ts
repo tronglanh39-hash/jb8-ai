@@ -1,15 +1,25 @@
 /**
- * Solana Adapter — 数据源：Solana JSON-RPC（公开主网节点）
- * 默认 https://api.mainnet-beta.solana.com，可由服务端环境变量
- * SOLANA_RPC_URL 覆盖。无需密钥。
+ * Solana Adapter — 数据源：Solana JSON-RPC（公开主网节点，多节点逐个尝试）
+ *
+ * 节点顺序（D1 browser_chains 优先，无 D1 时用内置顺序；环境变量
+ * SOLANA_RPC_URL 设置时排在首位）：
+ *   1. https://solana.publicnode.com
+ *   2. https://rpc.ankr.com/solana
+ *   3. https://api.mainnet-beta.solana.com
+ * 每个节点 8 秒超时（D1 timeout_ms 可调），失败记日志并换下一个；
+ * 全部失败才抛错。背景：api.mainnet-beta.solana.com 从 Cloudflare
+ * Workers 调用时曾返回 HTTP 403（2026-11-25 两次复测），故主节点
+ * 不再是它，publicnode / ankr 在前。
  *
  * 注意（2026-11-25 实测）：任务原文提到的 vines1vzrYbzLMRdu58ou5XT6az9AiJXtHzxnPErL
  * 解码后只有 31 字节，不是合法的 32 字节公钥，RPC 返回 "Invalid param: WrongSize"，
  * 故不用作校验地址；校验地址改用 4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofM
  *（Solana SDK 文档中使用的合法公钥）与系统程序 11111111111111111111111111111111。
  * Solana RPC 不返回地址交易总数，txCount 为 null 并在 notes 中说明。
+ * 本浏览器不提供价格数据：SOL 价格无可信价格源，价格字段一律不返回。
  */
-import { formatUnits, rpcPost, toIso } from './http';
+import { resolveRpcUrls } from "./config";
+import { formatUnits, rpcPostFallback, toIso } from "./http";
 import {
   ChainError,
   type AddressInfo,
@@ -17,10 +27,9 @@ import {
   type ChainAdapter,
   type TxInfo,
   type TxSummary,
-} from './types';
+} from "./types";
 
-const RPC_URL = process.env.SOLANA_RPC_URL ?? 'https://api.mainnet-beta.solana.com';
-const SOURCE = 'Solana RPC';
+const SOURCE = "Solana RPC";
 const LAMPORTS_PER_SOL = 9;
 
 interface RpcContextValue<T> {
@@ -63,31 +72,53 @@ interface SolanaBlock {
   transactions?: unknown[];
 }
 
-function rpcOptions() {
-  return { chain: 'solana' as const, source: SOURCE };
+function rpcOptions(timeoutMs: number) {
+  return { chain: "solana" as const, source: SOURCE, timeoutMs };
+}
+
+/** 对一批 RPC 节点逐个尝试，返回结果、命中的节点与尝试次数。 */
+async function solRpc<T>(
+  method: string,
+  params: unknown[],
+): Promise<{ result: T | null; url: string; tried: number }> {
+  const { urls, timeoutMs } = await resolveRpcUrls("solana");
+  return rpcPostFallback<T>(urls, method, params, rpcOptions(timeoutMs));
+}
+
+/** 命中非首选节点时在 notes 里如实标注实际命中的节点（只写 host，不含密钥）。 */
+function fallbackNote(tried: number, url: string): string | null {
+  if (tried <= 1) return null;
+  try {
+    return `主 RPC 节点不可用，已自动切换到备用节点 ${new URL(url).host}（第 ${tried} 个节点）。`;
+  } catch {
+    return `主 RPC 节点不可用，已自动切换到备用节点（第 ${tried} 个节点）。`;
+  }
 }
 
 export async function getAddress(address: string): Promise<AddressInfo> {
   const fetchedAt = new Date().toISOString();
-  const balance = await rpcPost<RpcContextValue<number>>(RPC_URL, 'getBalance', [address], rpcOptions());
+  const { result: balance, url, tried } = await solRpc<RpcContextValue<number>>(
+    "getBalance",
+    [address],
+  );
   if (balance === null) {
     throw new ChainError(`Solana RPC 未返回余额：${address}`, {
-      code: 'UPSTREAM_ERROR',
+      code: "UPSTREAM_ERROR",
       status: 502,
-      chain: 'solana',
+      chain: "solana",
       source: SOURCE,
     });
   }
   const lamports = balance.value;
 
   let txs: TxSummary[] = [];
-  const notes: string[] = ['Solana RPC 不返回地址交易总数，仅展示最近签名。'];
+  const notes: string[] = ["Solana RPC 不返回地址交易总数，仅展示最近签名。"];
+  const fb = fallbackNote(tried, url);
+  if (fb) notes.push(fb);
   try {
-    const sigs = await rpcPost<SignatureInfo[]>(
-      RPC_URL,
-      'getSignaturesForAddress',
+    const { result: sigs } = await solRpc<SignatureInfo[]>(
+      "getSignaturesForAddress",
       [address, { limit: 10 }],
-      rpcOptions(),
     );
     txs = (sigs ?? []).map((s) => ({
       hash: s.signature,
@@ -98,18 +129,18 @@ export async function getAddress(address: string): Promise<AddressInfo> {
       amount: null,
       amountRaw: null,
       fee: null,
-      status: s.err ? 'failed' : 'confirmed',
+      status: s.err ? "failed" : "confirmed",
     }));
   } catch {
-    notes.push('最近交易签名列表暂不可用，仅展示余额。');
+    notes.push("最近交易签名列表暂不可用，仅展示余额。");
   }
 
   return {
-    chain: 'solana',
+    chain: "solana",
     address,
     balance: formatUnits(lamports, LAMPORTS_PER_SOL),
     balanceRaw: String(lamports),
-    symbol: 'SOL',
+    symbol: "SOL",
     txCount: null,
     txs,
     source: SOURCE,
@@ -120,42 +151,46 @@ export async function getAddress(address: string): Promise<AddressInfo> {
 
 export async function getTx(signature: string): Promise<TxInfo> {
   const fetchedAt = new Date().toISOString();
-  const tx = await rpcPost<SolanaTx>(
-    RPC_URL,
-    'getTransaction',
-    [signature, { encoding: 'jsonParsed', maxSupportedTransactionVersion: 0 }],
-    rpcOptions(),
+  const { result: tx, url, tried } = await solRpc<SolanaTx>(
+    "getTransaction",
+    [signature, { encoding: "jsonParsed", maxSupportedTransactionVersion: 0 }],
   );
   if (!tx) {
     throw new ChainError(`未找到该 Solana 交易：${signature}`, {
-      code: 'NOT_FOUND',
+      code: "NOT_FOUND",
       status: 404,
-      chain: 'solana',
+      chain: "solana",
       source: SOURCE,
     });
   }
   const keys = tx.transaction?.message?.accountKeys ?? [];
   const pubkeyOf = (k: { pubkey: string; signer: boolean } | string): string =>
-    typeof k === 'string' ? k : k.pubkey;
-  const signer = keys.find((k) => typeof k !== 'string' && k.signer);
+    typeof k === "string" ? k : k.pubkey;
+  const signer = keys.find((k) => typeof k !== "string" && k.signer);
   const from = signer ? pubkeyOf(signer) : keys.length > 0 ? pubkeyOf(keys[0]) : null;
 
   // 尽力而为：从已解析指令中找一笔 System Program transfer，取其金额与接收方
   let amountLamports: number | null = null;
   let to: string | null = null;
   for (const ix of tx.transaction?.message?.instructions ?? []) {
-    if (ix.parsed?.type === 'transfer' && typeof ix.parsed.info?.lamports === 'number') {
+    if (ix.parsed?.type === "transfer" && typeof ix.parsed.info?.lamports === "number") {
       amountLamports = ix.parsed.info.lamports;
       to = ix.parsed.info.destination ?? null;
       break;
     }
   }
   const fee = tx.meta?.fee;
+  const notes = [
+    "Solana 交易可含多条指令；金额仅在解析到 System Program transfer 时展示，否则为空。",
+    "blockHeight 此处为交易所在 slot。",
+  ];
+  const fb = fallbackNote(tried, url);
+  if (fb) notes.push(fb);
 
   return {
-    chain: 'solana',
+    chain: "solana",
     hash: signature,
-    status: tx.meta?.err ? 'failed' : 'confirmed',
+    status: tx.meta?.err ? "failed" : "confirmed",
     blockHeight: tx.slot,
     timestamp: toIso(tx.blockTime),
     from,
@@ -166,10 +201,7 @@ export async function getTx(signature: string): Promise<TxInfo> {
     feeRaw: fee === undefined ? null : String(fee),
     source: SOURCE,
     fetchedAt,
-    notes: [
-      'Solana 交易可含多条指令；金额仅在解析到 System Program transfer 时展示，否则为空。',
-      'blockHeight 此处为交易所在 slot。',
-    ],
+    notes,
   };
 }
 
@@ -179,35 +211,33 @@ export async function getTx(signature: string): Promise<TxInfo> {
  * 不返回模拟 Token。后续可接 Token-2022 / Metaplex 元数据源再支持。
  */
 export async function getToken(): Promise<never> {
-  throw new ChainError('Solana Token 元数据暂不支持（公开 RPC 不直接返回 name/symbol/decimals）。', {
-    code: 'NOT_SUPPORTED',
+  throw new ChainError("Solana Token 元数据暂不支持（公开 RPC 不直接返回 name/symbol/decimals）。", {
+    code: "NOT_SUPPORTED",
     status: 400,
-    chain: 'solana',
+    chain: "solana",
     source: SOURCE,
   });
 }
 
 export async function getBlock(slot: number | string): Promise<BlockInfo> {
   const fetchedAt = new Date().toISOString();
-  const block = await rpcPost<SolanaBlock>(
-    RPC_URL,
-    'getBlock',
-    [
-      Number(slot),
-      { encoding: 'json', transactionDetails: 'signatures', maxSupportedTransactionVersion: 0, rewards: false },
-    ],
-    rpcOptions(),
-  );
+  const { result: block, url, tried } = await solRpc<SolanaBlock>("getBlock", [
+    Number(slot),
+    { encoding: "json", transactionDetails: "signatures", maxSupportedTransactionVersion: 0, rewards: false },
+  ]);
   if (!block) {
     throw new ChainError(`未找到该 Solana 区块（slot）：${slot}`, {
-      code: 'NOT_FOUND',
+      code: "NOT_FOUND",
       status: 404,
-      chain: 'solana',
+      chain: "solana",
       source: SOURCE,
     });
   }
+  const notes = ["Solana 以 slot 查询区块；height 为该区块的 blockHeight。"];
+  const fb = fallbackNote(tried, url);
+  if (fb) notes.push(fb);
   return {
-    chain: 'solana',
+    chain: "solana",
     height: block.blockHeight ?? Number(slot),
     hash: block.blockhash,
     timestamp: toIso(block.blockTime),
@@ -215,12 +245,12 @@ export async function getBlock(slot: number | string): Promise<BlockInfo> {
     source: SOURCE,
     fetchedAt,
     extra: { parentSlot: block.parentSlot, slot: Number(slot) },
-    notes: ['Solana 以 slot 查询区块；height 为该区块的 blockHeight。'],
+    notes,
   };
 }
 
 export const solanaAdapter: ChainAdapter = {
-  chain: 'solana',
+  chain: "solana",
   source: SOURCE,
   getAddress,
   getTx,

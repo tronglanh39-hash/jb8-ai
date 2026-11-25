@@ -1,9 +1,10 @@
 /**
  * BSC Adapter — 共用 EVM Adapter。
- * RPC 默认 https://bsc-dataseed.binance.org（公开节点），可由服务端环境变量
- * BSC_RPC_URL 覆盖；BscScan（Etherscan V2，chainid 56）补充仅在服务端
- * env BSCSCAN_API_KEY 存在时启用（见 lib/blockchain/evm.ts 的降级逻辑），
- * 不硬编码 key。
+ * RPC 来源优先级：D1 browser_chains（有绑定时）> 服务端环境变量
+ * BSC_RPC_URL > 内置公开默认值（bsc-dataseed.binance.org → bsc.publicnode.com），
+ * 每个节点 8 秒超时，失败自动换下一个（见 lib/blockchain/evm.ts 与 config.ts）。
+ * BscScan（Etherscan V2，chainid 56）补充仅在服务端 env BSCSCAN_API_KEY
+ * 存在时启用，不硬编码 key。
  */
 import { createEvmAdapter } from './evm';
 

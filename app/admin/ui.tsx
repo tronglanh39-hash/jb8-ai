@@ -1,14 +1,11 @@
 import type { ReactNode } from "react";
 
-/** 后台各页共用的标题、说明与表格样式（演示占位，无真实写操作）。 */
+/** 后台各页共用的标题、说明与表格样式（真实数据，不再是演示占位）。 */
 export function PageHead({ title, intro }: { title: string; intro: string }) {
   return (
     <div>
       <h2 className="text-xl font-bold">{title}</h2>
       <p className="mt-1 text-sm text-zinc-400">{intro}</p>
-      <p className="mt-3 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-amber-200">
-        后台动态管理：接 Supabase 后替换为 API 数据。当前为静态示例，不做真实写操作。
-      </p>
     </div>
   );
 }

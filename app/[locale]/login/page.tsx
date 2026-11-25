@@ -56,7 +56,7 @@ export default async function LoginPage({
         </p>
         <p className="mt-4 text-xs">
           <Link href={`/${locale}`} className="text-[#7cc4ff] hover:underline">
-            ← 返回首页
+            <span className="dir-arrow" aria-hidden="true">←</span> 返回首页
           </Link>
         </p>
       </div>

@@ -1,18 +1,16 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import AdSlot from "@/components/AdSlot";
-import { getPlatformsByCategory } from "@/lib/data/platforms";
+import { getPlatforms } from "@/lib/content";
 import { getDictionary } from "@/lib/i18n";
-import { LOCALES, asLocale } from "../../layout";
+import { asLocale } from "../../layout";
 
-// 分类页：type=cex|dex|casino。平台卡片含简介、官方链接与推广链接按钮
-//（推广链接走 /api/affiliate/click，带 data-affiliate 标记）；广告位 C。
-// generateStaticParams：8 语言 × 3 分类 = 24 项。
+// 分类页：type=cex|dex|casino，平台列表从 D1 实时读（force-dynamic，
+// 后台的分类、排序、上下架改动无需重新部署即可同步）。平台卡片含简介、
+// 官方链接与推广链接按钮（推广链接走 /api/affiliate/click，带 data-affiliate 标记）；
+// 广告位 C。
 
-export async function generateStaticParams() {
-  const types = ["cex", "dex", "casino"];
-  return LOCALES.flatMap((locale) => types.map((type) => ({ locale, type })));
-}
+export const dynamic = "force-dynamic";
 
 type Dict = Record<string, unknown>;
 
@@ -44,7 +42,7 @@ export default async function CategoryPage({
   const category = type as CategoryType;
   const dict = (await getDictionary(locale)) as unknown as Dict;
 
-  const platforms = getPlatformsByCategory(category);
+  const platforms = await getPlatforms(locale, category);
 
   return (
     <div className="mx-auto w-full max-w-7xl min-w-0 px-4 py-8 sm:px-6">
@@ -75,7 +73,7 @@ export default async function CategoryPage({
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={`/platforms/${p.slug}.svg`}
+                  src={p.logoPath || `/platforms/${p.slug}.svg`}
                   alt={`${p.name} 品牌牌`}
                   className="h-16 w-auto max-w-full"
                   loading="lazy"
