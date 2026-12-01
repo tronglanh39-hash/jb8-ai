@@ -190,7 +190,7 @@ export function createEvmAdapter(options: EvmAdapterOptions): ChainAdapter {
     if (fb) notes.push(fb);
     if (explorerTxs === null) {
       notes.push(
-        "公开 JSON-RPC 不支持地址交易列表；未配置 Etherscan/BscScan API key 或补充查询失败，仅展示余额。",
+        "公开 JSON-RPC 不支持地址交易列表；交易列表暂不可用，仅展示余额。",
       );
     }
     // Etherscan 一页 10 条：不足 10 条时即为全部，否则总数未知

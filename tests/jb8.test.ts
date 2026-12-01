@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { PLATFORMS, getPlatform, getPlatformsByCategory } from "@/lib/data/platforms";
-import { COMMUNITIES } from "@/lib/data/communities";
+import { COMMUNITIES, getEnabledCommunities } from "@/lib/data/communities";
 import { AD_SLOTS, ADS_SAMPLE } from "@/lib/data/ads";
 import { LOCALES, getDictionary } from "@/lib/i18n";
 import { buildAffiliateUrl, SOURCES } from "@/lib/affiliate";
@@ -11,18 +11,27 @@ import path from "node:path";
 const root = process.cwd();
 const read = (p: string) => fs.readFileSync(path.join(root, p), "utf8");
 
-describe("平台（需求书第4节：31家真实平台）", () => {
-  it("平台总数=31，全部上线", () => {
-    expect(PLATFORMS).toHaveLength(31);
-    expect(PLATFORMS.filter((p) => p.active)).toHaveLength(31);
+describe("平台（需求书第4节：43家真实平台 = 30家原有 + 2026-11-27 扩容14家；GMGN 已于 2026-11-27 下线，BK8 已于 2026-11-28 下线）", () => {
+  it("平台总数=43，全部上线", () => {
+    expect(PLATFORMS).toHaveLength(43);
+    expect(PLATFORMS.filter((p) => p.active)).toHaveLength(43);
     const slugs = PLATFORMS.map((p) => p.slug);
-    expect(new Set(slugs).size).toBe(31);
+    expect(new Set(slugs).size).toBe(43);
   });
-  it("分类数量：CEX 10 / DEX 10 / Casino 11", () => {
-    expect(getPlatformsByCategory("cex", true)).toHaveLength(10);
-    expect(getPlatformsByCategory("dex", true)).toHaveLength(10);
-    expect(getPlatformsByCategory("casino", true)).toHaveLength(11);
-    expect(getPlatformsByCategory("dex")).toHaveLength(10);
+  it("GMGN 已下线（2026-11-27 用户决定），不在平台列表中；Aster 保留", () => {
+    expect(getPlatform("gmgn")).toBeUndefined();
+    expect(PLATFORMS.map((p) => p.slug)).not.toContain("gmgn");
+    expect(getPlatform("aster")).toBeDefined();
+  });
+  it("BK8 已下线（2026-11-28 用户决定），不在平台列表中", () => {
+    expect(getPlatform("bk8")).toBeUndefined();
+    expect(PLATFORMS.map((p) => p.slug)).not.toContain("bk8");
+  });
+  it("分类数量：CEX 15 / DEX 13 / Casino 15", () => {
+    expect(getPlatformsByCategory("cex", true)).toHaveLength(15);
+    expect(getPlatformsByCategory("dex", true)).toHaveLength(13);
+    expect(getPlatformsByCategory("casino", true)).toHaveLength(15);
+    expect(getPlatformsByCategory("dex")).toHaveLength(13);
   });
   it("DEX第10家 Aster 已确认（用户 2026-11-25 决定）", () => {
     const aster = getPlatform("aster");
@@ -36,30 +45,42 @@ describe("平台（需求书第4节：31家真实平台）", () => {
       expect(p.officialUrl.startsWith("https://")).toBe(true);
     }
   });
-  it("10家CEX与11家Casino slug齐全", () => {
+  it("原有10家CEX与10家Casino slug齐全", () => {
     for (const s of ["binance","okx","bybit","coinbase","kraken","upbit","bitget","kucoin","gate-io","cwallet"])
       expect(getPlatform(s)).toBeDefined();
-    for (const s of ["bc-game","stake","shuffle","thrill","bk8","betfury","betpanda","rainbet","cloudbet","dexsport","roobet"])
+    for (const s of ["bc-game","stake","shuffle","thrill","betfury","betpanda","rainbet","cloudbet","dexsport","roobet"])
       expect(getPlatform(s)).toBeDefined();
   });
 });
 
-describe("社区（第6节：8个）", () => {
-  it("社区=8，未配置链接不显示为已开通", () => {
+describe("社区（用户 2026-11-28 决定：只显示五家）", () => {
+  it("社区=8 行；五家启用且有链接，TikTok/Facebook/Instagram 禁用无链接", () => {
     expect(COMMUNITIES).toHaveLength(8);
     expect(COMMUNITIES.map((c) => c.slug)).toEqual([
-      "telegram","tiktok","youtube","x","facebook","instagram","threads","whatsapp",
+      "telegram", "youtube", "x", "whatsapp", "threads", "tiktok", "facebook", "instagram",
+    ]);
+    // 五家：Telegram 真实链接，其余四家为官方首页占位链接（用户授权占位）。
+    expect(getEnabledCommunities().map((c) => [c.slug, c.url])).toEqual([
+      ["telegram", "https://t.me/wwnn"],
+      ["youtube", "https://www.youtube.com"],
+      ["x", "https://x.com"],
+      ["whatsapp", "https://www.whatsapp.com"],
+      ["threads", "https://www.threads.net"],
     ]);
     for (const c of COMMUNITIES) {
-      expect(c.url).toBeNull();
-      expect(c.enabled).toBe(false);
+      expect(c.icon).toBe(`/communities/${c.slug}.svg`);
+    }
+    for (const slug of ["tiktok", "facebook", "instagram"]) {
+      const c = COMMUNITIES.find((x) => x.slug === slug);
+      expect(c?.url).toBeNull();
+      expect(c?.enabled).toBe(false);
     }
   });
 });
 
-describe("九种语言（第11节）", () => {
-  it("语言=9（新语言集：ar 替代 vi）", () => {
-    expect(LOCALES).toEqual(["zh-CN","en","ja","ko","zh-TW","th","es","fr","ar"]);
+describe("十种语言（第11节）", () => {
+  it("语言=10（新语言集：ru 为第十语言）", () => {
+    expect(LOCALES).toEqual(["zh-CN","en","ja","ko","zh-TW","th","es","fr","ar","ru"]);
     expect(LOCALES).not.toContain("vi");
   });
   it("各语言字典 key 集合一致且无空值", async () => {
@@ -93,18 +114,17 @@ describe("五链（第7节）", () => {
   });
 });
 
-describe("广告位（第8节：A-E）", () => {
-  it("广告位 A-E 齐全且启用", () => {
-    expect(AD_SLOTS.map((s) => s.code)).toEqual(["A","B","C","D","E"]);
+describe("广告位（第8节：A-G）", () => {
+  it("广告位 A-G 齐全且启用", () => {
+    expect(AD_SLOTS.map((s) => s.code)).toEqual(["A","B","C","D","E","F","G"]);
     expect(AD_SLOTS.every((s) => s.active)).toBe(true);
   });
-  it("示例广告均标记 Sponsored，A/B 位有已审核广告", () => {
-    expect(ADS_SAMPLE.every((a) => a.sponsored === true)).toBe(true);
-    expect(ADS_SAMPLE.some((a) => a.slotCode === "A" && a.status === "approved")).toBe(true);
-    expect(ADS_SAMPLE.some((a) => a.slotCode === "B" && a.status === "approved")).toBe(true);
+  it("静态示例广告已全部移除（2026-11-25 质量审计：虚构示例广告主不得再种入空库或回退展示）", () => {
+    expect(ADS_SAMPLE.length).toBe(0);
   });
   it("浏览器结果页使用真实 AdSlot A", () => {
-    const src = read("app/[locale]/explorer/result/page.tsx");
+    // P2-0 拆分后：<AdSlot slot="A"> 在 _components/AddressResult.tsx 内渲染。
+    const src = read("app/[locale]/explorer/result/_components/AddressResult.tsx");
     expect(src).toContain('<AdSlot slot="A"');
     expect(src).not.toContain("ad-slot-a");
   });
@@ -141,7 +161,7 @@ describe("数据库（第14节）", () => {
     expect(sql).toContain("CREATE POLICY");
     expect(sql).toContain("service_role");
   });
-  it("seed.sql 含31家平台（含 Aster）与8社区", () => {
+  it("seed.sql 含43家平台（含 Aster、不含 GMGN 与 BK8）与8社区", () => {
     const seed = read("database/seed.sql");
     expect(seed).toContain("'aster'");
     expect(seed).not.toContain("dex-10-tbd");
@@ -150,26 +170,44 @@ describe("数据库（第14节）", () => {
   });
 });
 
-describe("品牌牌（用户 2026-11-25 决定：直接二次设计，无需等待授权）", () => {
-  it("31 个平台 SVG 齐全，含平台名与品牌主色", () => {
+describe("品牌牌（用户 2026-11-25 决定：直接二次设计，无需等待授权；2026-11-27 决定：官方为准、二次设计并行）", () => {
+  it("43 个平台品牌文件齐全：二次设计 SVG 含平台名与品牌主色，官方 Logo 原样展示（无二次设计 SVG 的官方品牌走 PNG）", () => {
     for (const p of PLATFORMS) {
       const f = path.join(root, "public/platforms", `${p.slug}.svg`);
+      // 官方品牌若无二次设计 SVG（如 Pancake 2026-11-30 改名后旧 SVG 归档），
+      // 改走官方 PNG，断言 PNG 在位即可。
+      if ((p.logoKind ?? "jb8") === "official" && !fs.existsSync(f)) {
+        expect(fs.existsSync(path.join(root, "public/platforms", `${p.slug}.png`))).toBe(true);
+        continue;
+      }
       expect(fs.existsSync(f)).toBe(true);
       const svg = fs.readFileSync(f, "utf8");
-      expect(svg).toContain(p.name);
-      expect(svg).toContain(p.brandColor);
-      expect(svg).toContain("JB8.ai");
+      expect(svg.length).toBeGreaterThan(100);
+      expect(svg).toContain("<svg");
+      if ((p.logoKind ?? "jb8") === "jb8") {
+        expect(svg).toContain(p.name);
+        expect(svg).toContain(p.brandColor);
+        expect(svg).toContain("JB8.ai");
+      }
+      // 官方 Logo 的品牌色/字标细节由 tests/platform-visual.test.ts 按官方来源逐家断言。
     }
   });
   it("JB8.ai 自有品牌资产齐全", () => {
     for (const f of ["logo.svg","logo-icon.svg","favicon.svg","logo-dark.svg","logo-light.svg"])
       expect(fs.existsSync(path.join(root, "public/brand", f))).toBe(true);
   });
-  it("轨道、分类页、详情页引用品牌牌 SVG", () => {
-    expect(read("components/LogoTrack.tsx")).toContain("/platforms/${p.slug}.svg");
-    expect(read("app/[locale]/category/[type]/page.tsx")).toContain("/platforms/${p.slug}.svg");
-    expect(read("app/[locale]/platform/[slug]/page.tsx")).toContain("/platforms/${platform.slug}.svg");
-    expect(read("app/[locale]/platform/[slug]/page.tsx")).toContain("商标归各自权利人所有");
+  it("轨道、Web3 App、详情页引用品牌牌 SVG（V3.8：旧分类页已下线，改为 /apps；Logo 替换轮 B 组：回退集中到 lib/logo-manifest.ts）", () => {
+    // 渲染处统一走 resolveLogoPath（manifest 内 ready 品牌走新 PNG，其余回退原地址）
+    expect(read("components/LogoTrack.tsx")).toContain("resolveLogoPath(platform.slug, platform.logoPath)");
+    expect(read("app/[locale]/apps/PlatformCard.tsx")).toContain("resolveLogoPath(platform.slug, platform.logoPath)");
+    expect(read("app/[locale]/platform/[slug]/page.tsx")).toContain("resolveLogoPath(platform.slug, platform.logoPath)");
+    // 回退本身仍在：manifest 内非 ready 品牌回退原 logo_path 或 `/platforms/${slug}.svg`
+    expect(read("lib/logo-manifest.ts")).toContain("`/platforms/${slug}.svg`");
+    // A 组 2026-11-26 翻译修复：品牌牌说明不再写死在页面里，改走字典 platform.brandNote
+    //（docs/i18n-patch-a.json，九语言）；页面只保留 key 引用。
+    expect(read("app/[locale]/platform/[slug]/page.tsx")).toContain("platform.brandNote");
+    const patch = JSON.parse(fs.readFileSync(path.join(root, "docs/i18n-patch-a.json"), "utf8")) as Record<string, Record<string, Record<string, string>>>;
+    expect(patch["zh-CN"].platform.brandNote).toContain("商标归各自权利人所有");
   });
   it("品牌总览页与文档齐全", () => {
     expect(fs.existsSync(path.join(root, "app/[locale]/brand/page.tsx"))).toBe(true);
@@ -179,19 +217,28 @@ describe("品牌牌（用户 2026-11-25 决定：直接二次设计，无需等�
   });
 });
 
-describe("语言路由与健康检查（回归：vi 已下线，proxy.ts 已删除——OpenNext 中间件带 Cookie 即崩溃，语言校验改由 [locale]/layout.tsx 承担）", () => {
+describe("语言路由与健康检查（回归：vi 已下线；AD-7（2026-11-30）曾以 proxy.ts 写 <html lang>，因 OpenNext 1.20.18 中间件转换层带 Cookie 即崩溃（ab5b3674 回归：全部已登录 /api/* 500）已删除、永不再建；<html lang> 改由根布局按 Cookie > Accept-Language 判定，URL 语言由 [locale]/layout 的外层 div 与 DocumentLocale 承担；语言校验仍由 [locale]/layout.tsx 承担）", () => {
   it("[locale]/layout 对非法语言（含 vi）重定向到 /zh-CN，i18n 清单不含 vi", () => {
     const src = read("app/[locale]/layout.tsx");
     expect(src).toContain('redirect(`/${DEFAULT_LOCALE}`)');
     expect(src).toContain("LOCALES");
     expect(read("lib/i18n.ts")).not.toContain('"vi"');
+    // AD-7 回归底线：proxy.ts / middleware.ts 均不存在——OpenNext 1.20.18
+    // 的中间件转换层在请求带 Cookie 时崩溃（cookie.default.parse 未定义），
+    // worker 入口对所有请求都先过中间件，任何中间件文件都会让已登录 /api/* 500
+    //（2026-11-30 ab5b3674 回归）。根布局与 resolveLocale 不得再读中间件请求头。
     expect(fs.existsSync(path.join(root, "proxy.ts"))).toBe(false);
+    expect(fs.existsSync(path.join(root, "middleware.ts"))).toBe(false);
+    expect(read("app/layout.tsx")).not.toContain("x-jb8-locale");
+    expect(read("lib/i18n.ts")).not.toContain("x-jb8-locale");
+    expect(read("lib/i18n.ts")).not.toContain("headerLocale");
   });
-  it("健康检查由真实数据源计数，不硬编码 locales: 8", () => {
+  it("健康检查由真实数据源计数，不硬编码 locales: 8；链数以 V3.8 的 21 条链注册表为准", () => {
     const src = read("app/api/health/route.ts");
     expect(src).not.toContain("locales: 8");
     expect(src).toContain("LOCALES.length");
     expect(src).toContain("PLATFORMS.length");
+    expect(src).toContain("CHAIN_IDS20.length");
   });
 });
 
@@ -201,7 +248,7 @@ describe("路由与后台", () => {
       expect(fs.existsSync(path.join(root, p))).toBe(true);
   });
   it("首页无登录表单，登录只在独立页", () => {
-    const home = read("app/[locale]/page.tsx");
+    const home = read("app/[locale]/(home)/page.tsx");
     expect(home.toLowerCase()).not.toContain("google");
     expect(fs.existsSync(path.join(root, "app/[locale]/login/page.tsx"))).toBe(true);
   });

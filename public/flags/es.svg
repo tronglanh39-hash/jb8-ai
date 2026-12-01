@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" role="img" aria-label="西班牙国旗">
+  <!-- B 组 2026-11-25 重做：方形画布，红黄红横三条（1:2:1）。 -->
+  <rect width="40" height="10" fill="#AA151B"/>
+  <rect y="10" width="40" height="20" fill="#F1BF00"/>
+  <rect y="30" width="40" height="10" fill="#AA151B"/>
+</svg>

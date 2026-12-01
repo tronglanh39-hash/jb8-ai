@@ -1,0 +1,30 @@
+/**
+ * POST /api/community/posts/[id]/like — 点赞切换（需登录；每人每帖一次，可取消）。
+ * 点赞时给作者记被点赞积分（同一用户同一帖只计一次，见 lib/community）。
+ */
+import { NextResponse } from "next/server";
+import { getDb } from "@/lib/d1";
+import { getPostById, getSessionUser, isUserBanned, togglePostLike } from "@/lib/community";
+
+export const dynamic = "force-dynamic";
+
+function ok(data: unknown, status = 200): NextResponse {
+  return NextResponse.json({ ok: true, data }, { status });
+}
+function fail(code: string, message: string, status = 400): NextResponse {
+  return NextResponse.json({ ok: false, error: { code, message } }, { status });
+}
+
+export async function POST(_req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const db = getDb();
+  if (!db) return fail("DB_UNAVAILABLE", "数据库未接通", 503);
+  const user = await getSessionUser(db);
+  if (!user) return fail("UNAUTHENTICATED", "请先登录", 401);
+  const ban = await isUserBanned(db, user.id);
+  if (ban.banned) return fail("BANNED", `账号已被封禁：${ban.reason}`, 403);
+  const { id } = await params;
+  const post = await getPostById(db, id);
+  if (!post || post.status !== "published") return fail("NOT_FOUND", "帖子不存在", 404);
+  const result = await togglePostLike(db, id, user.id);
+  return ok(result);
+}

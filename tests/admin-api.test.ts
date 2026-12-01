@@ -27,7 +27,10 @@ vi.mock("next/headers", async () => {
   };
 });
 
-const { cookieJar } = await import("./fake-d1");
+const { db, cookieJar } = await import("./fake-d1");
+import { makeD1 } from "./fake-d1";
+import fs from "node:fs";
+import path from "node:path";
 
 const req = (url: string, init?: RequestInit) => new Request(`http://localhost${url}`, init);
 const json = (body: unknown, method = "POST") =>
@@ -41,6 +44,12 @@ const ctx = <T extends Record<string, string>>(params: T) => ({ params: Promise.
 
 describe("后台管理 API（内存 D1 实测）", () => {
   beforeAll(async () => {
+    // 文章 CMS 表（合并基线 2026-11-28：migration-001 建新表，migration-030 并入旧表与静态种子）。
+    db.exec(fs.readFileSync(path.join(process.cwd(), "database/cms/migration-001-articles.sql"), "utf8"));
+    db.exec(fs.readFileSync(path.join(process.cwd(), "database/migration-030-articles-merge.sql"), "utf8"));
+    // SEO 原创检测表（migration-061）：发布拦截关 checkPublishGate 读 seo_originality_checks，
+    // 未应用时一律拒绝发布（见 docs/SEO_COMPETITOR_INTEL_DESIGN_20261130.md §8.4）。
+    db.exec(fs.readFileSync(path.join(process.cwd(), "database/migration-061-seo-intel-free-20261130.sql"), "utf8"));
     const setup = await import("@/app/api/admin/setup/route");
     const r = await call(setup.GET());
     expect(r.body.ok).toBe(true);
@@ -75,13 +84,13 @@ describe("后台管理 API（内存 D1 实测）", () => {
     expect((authed.body.data as { user: { email: string } }).user.email).toBe("admin@test.local");
   });
 
-  it("Dashboard：种子后平台 31 家，其他计数为 0（不编造）", async () => {
+  it("Dashboard：种子后平台 43 家，其他计数为 0（不编造）", async () => {
     const dash = await import("@/app/api/admin/dashboard/route");
     const r = await call(dash.GET());
     expect(r.status).toBe(200);
     const d = r.body.data as { platforms: { total: number; active: number }; funSitesPending: number; adsToday: { impressions: number }; affiliate: { clicksTotal: number }; chainQueries7d: number; auditRecent: unknown[] };
-    expect(d.platforms.total).toBe(31);
-    expect(d.platforms.active).toBe(31);
+    expect(d.platforms.total).toBe(43);
+    expect(d.platforms.active).toBe(43);
     expect(d.funSitesPending).toBe(0);
     expect(d.adsToday.impressions).toBe(0);
     expect(d.affiliate.clicksTotal).toBe(0);
@@ -89,20 +98,20 @@ describe("后台管理 API（内存 D1 实测）", () => {
     expect(d.auditRecent.length).toBeGreaterThan(0); // 建号+登录已写审计
   });
 
-  it("公开内容 API：D1 来源，平台 31 家", async () => {
+  it("公开内容 API：D1 来源，平台 43 家", async () => {
     const content = await import("@/app/api/content/route");
     const r = await call(content.GET(req("/api/content?type=platforms")));
     expect(r.status).toBe(200);
     const d = r.body.data as { items: unknown[]; categories: unknown[] };
     expect((r.body as unknown as { source: string }).source).toBe("d1");
-    expect(d.items).toHaveLength(31);
+    expect(d.items).toHaveLength(43);
     expect(d.categories).toHaveLength(3);
   });
 
   it("平台：列表/搜索/分页；重复 slug 409；非法 URL 400；排序冲突自动顺移", async () => {
     const list = await import("@/app/api/admin/platforms/route");
     const all = await call(list.GET(req("/api/admin/platforms?page=1&limit=5")));
-    expect((all.body.data as { total: number }).total).toBe(31);
+    expect((all.body.data as { total: number }).total).toBe(43);
     const q = await call(list.GET(req("/api/admin/platforms?q=binance")));
     expect((q.body.data as { items: Array<{ slug: string }> }).items[0].slug).toBe("binance");
     const dup = await call(list.POST(json({ slug: "binance", name: "X", category: "cex", official_url: "https://example.com" })));
@@ -161,7 +170,7 @@ describe("后台管理 API（内存 D1 实测）", () => {
     const creatives = await import("@/app/api/admin/ads/creatives/route");
     const campaigns = await import("@/app/api/admin/ads/campaigns/route");
     const list = await call(slots.GET(req("/api/admin/ads/slots")));
-    expect((list.body.data as { total: number }).total).toBe(5);
+    expect((list.body.data as { total: number }).total).toBe(7);
     const slotId = ((list.body.data as { items: Array<{ id: string }> }).items[0]).id;
     const cr = await call(creatives.POST(json({ slot_id: slotId, title: "Draft Ad", target_url: "https://example.com" })));
     expect(cr.status).toBe(201);
@@ -174,26 +183,63 @@ describe("后台管理 API（内存 D1 实测）", () => {
     expect(delSlot.status).toBe(409); // 仍被活动引用
   });
 
-  it("社区：无链接启用 400；配链接后启用成功", async () => {
+  it("社区：无链接启用 400；配链接后启用成功；note 备注可写可读", async () => {
+    // 本文件 fake-d1 只含 d1-schema.sql：先应用 migration-024（note 列 + 五家数据），
+    // 否则 GET 选 note 列会报 no such column。
+    db.exec(fs.readFileSync(path.join(process.cwd(), "database/migration-024-communities-five.sql"), "utf8"));
     const comm = await import("@/app/api/admin/communities/route");
     const one = await import("@/app/api/admin/communities/[slug]/route");
     const list = await call(comm.GET());
     expect(((list.body.data as { items: unknown[] }).items)).toHaveLength(8);
-    const bad = await call(one.PATCH(json({ enabled: true }, "PATCH"), ctx({ slug: "telegram" })));
+    // 五家已落地：Telegram 真实链接，其余四家为官方首页占位链接（带占位备注）。
+    const items = (list.body.data as { items: Array<{ slug: string; url: string | null; enabled: number; note: string }> }).items;
+    const bySlug = Object.fromEntries(items.map((c) => [c.slug, c]));
+    expect(bySlug.telegram.url).toBe("https://t.me/wwnn");
+    expect(bySlug.youtube.url).toBe("https://www.youtube.com");
+    expect(bySlug.youtube.note).toMatch(/占位/);
+    expect(bySlug.tiktok.enabled).toBe(0);
+    expect(bySlug.tiktok.url).toBeNull();
+    // TikTok 无链接（2026-11-28 决定：禁用且链接为空），启用须 400。
+    const bad = await call(one.PATCH(json({ enabled: true }, "PATCH"), ctx({ slug: "tiktok" })));
     expect(bad.status).toBe(400);
     const okRes = await call(one.PATCH(json({ url: "https://t.me/jb8ai", enabled: true }, "PATCH"), ctx({ slug: "telegram" })));
     expect(((okRes.body.data as { enabled: number }).enabled)).toBe(1);
+    // note 备注可写：改 YouTube 备注后 GET 读回。
+    const noted = await call(one.PATCH(json({ note: "占位链接：待替换为官方账号" }, "PATCH"), ctx({ slug: "youtube" })));
+    expect(noted.status).toBe(200);
+    expect(((noted.body.data as { note: string }).note)).toBe("占位链接：待替换为官方账号");
   });
 
   it("文章：新增/发布/批量归档；设置读写；审计只读有记录", async () => {
-    const arts = await import("@/app/api/admin/articles/route");
-    const artBatch = await import("@/app/api/admin/articles/batch/route");
+    const arts = await import("@/app/api/admin/cms-articles/route");
+    const artOne = await import("@/app/api/admin/cms-articles/[id]/route");
+    const artTr = await import("@/app/api/admin/cms-articles/[id]/translations/route");
+    const artBatch = await import("@/app/api/admin/cms-articles/batch/route");
     const settings = await import("@/app/api/admin/settings/route");
     const auditRoute = await import("@/app/api/admin/audit/route");
-    const created = await call(arts.POST(json({ slug: "test-article", title: "Test", body: "hello", status: "published" })));
+    // 合并后唯一入口 /api/admin/cms-articles：新建一律草稿，旧的三态直发已下线。
+    const created = await call(arts.POST(json({ slug: "test-article", category: "announcements" })));
     expect(created.status).toBe(201);
-    expect((created.body.data as { status: string }).status).toBe("published");
+    expect((created.body.data as { status: string }).status).toBe("draft");
     const id = (created.body.data as { id: string }).id;
+    // 草稿批量归档失败（归档仅 published → withdrawn）。
+    const bad = await call(artBatch.POST(json({ ids: [id], action: "archive" })));
+    expect((bad.body.data as { succeeded: number }).succeeded).toBe(0);
+    // 走完整流程：提交审核 → 发布翻译 → 发布 → 批量归档。
+    const inReview = await call(artOne.PATCH(json({ status: "in_review" }, "PATCH"), ctx({ id })));
+    expect(inReview.status).toBe(200);
+    const savedTr = await call(artTr.PUT(json({
+      locale: "zh-CN", seo_title: "测试公告", meta_description: "测试公告摘要。",
+      h1: "测试公告", body_markdown: "正文", keywords: ["测试"], status: "published",
+    }, "PUT"), ctx({ id })));
+    expect(savedTr.status).toBe(200);
+    // 发布前置条件（设计 §8.4）：先跑原创检测并通过，单篇发布的拦截关才放行。
+    const { runOriginalityCheck } = await import("@/lib/seo/originality");
+    const report = await runOriginalityCheck(makeD1(db), id, "zh-CN");
+    expect(report.overall_risk).toBe("low");
+    const pub = await call(artOne.PATCH(json({ status: "published" }, "PATCH"), ctx({ id })));
+    expect(pub.status).toBe(200);
+    expect((pub.body.data as { status: string }).status).toBe("published");
     const b = await call(artBatch.POST(json({ ids: [id], action: "archive" })));
     expect((b.body.data as { succeeded: number }).succeeded).toBe(1);
     const saved = await call(settings.PUT(json({ settings: { site_name: "JB8 Test" } }, "PUT")));

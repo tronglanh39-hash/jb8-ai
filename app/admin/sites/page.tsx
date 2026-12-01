@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { api, Btn, Check, Err, Field, Area, Ok, Pager, SelectField, useErr, type PageData } from "../client";
-import { PageHead, Section, StatusPill, Table } from "../ui";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { api, Btn, Check, Err, Field, Area, isHttpUrl, Ok, Pager, SearchInput, SelectField, useDirtyGuard, useErr, type PageData } from "../client";
+import { Card, ConfirmDialog, EmptyState, PageHead, Section, StatusPill, Table, Tabs } from "../ui";
 
 interface FunSite {
   id: string; slug: string; title: string; summary: string; url: string; category: string;
@@ -13,21 +13,24 @@ interface Report {
   id: string; site_id: string; site_title: string; site_slug: string; reason: string;
   evidence: string; reporter: string; status: string; resolution: string; created_at: string;
 }
-interface Article {
-  id: string; slug: string; title: string; body: string; category: string;
-  cover_color: string; status: string; published_at: string | null; deleted_at: string | null;
-}
 
 const FUN_EMPTY = { slug: "", title: "", summary: "", url: "", category: "tools", cover_color: "#7C5CFF", sort_order: "", featured: false };
-const ART_EMPTY = { slug: "", title: "", body: "", category: "announcements", cover_color: "#7C5CFF", status: "draft" };
 const STATUS_LABEL: Record<string, string> = { pending: "待审核", approved: "已通过", rejected: "已驳回", changes_requested: "要求修改" };
 
-/** 趣站资讯：趣站 CRUD + 审核、举报处理、资讯文章 CRUD（三个页签）。 */
+type Tab = "fun" | "reports";
+
+/** 趣站资讯：趣分享 CRUD + 审核、举报处理（两个页签）。
+ * 文章管理已合并到 /admin/articles（文章 CMS，2026-11-28 合并）；
+ * 法律页新建入口说明见 /admin/articles（分类 legal 的文章发布后即为法律页）。 */
 export default function AdminSitesPage() {
-  const [tab, setTab] = useState<"fun" | "reports" | "articles">("fun");
+  // 支持总览 / 通知 / 导航以 ?tab=fun 深链进入对应子标签（懒初始化）。
+  const [tab, setTab] = useState<Tab>(() => {
+    if (typeof window === "undefined") return "fun";
+    const t = new URLSearchParams(window.location.search).get("tab");
+    return t === "fun" || t === "reports" ? t : "fun";
+  });
   const [fun, setFun] = useState<PageData<FunSite> | null>(null);
   const [reports, setReports] = useState<PageData<Report> | null>(null);
-  const [articles, setArticles] = useState<PageData<Article> | null>(null);
   const [q, setQ] = useState("");
   const [status, setStatus] = useState("");
   const [deleted, setDeleted] = useState(false);
@@ -35,13 +38,26 @@ export default function AdminSitesPage() {
   const [funForm, setFunForm] = useState(FUN_EMPTY);
   const [funEdit, setFunEdit] = useState<string | null>(null);
   const [showFunForm, setShowFunForm] = useState(false);
-  const [artForm, setArtForm] = useState(ART_EMPTY);
-  const [artEdit, setArtEdit] = useState<string | null>(null);
-  const [showArtForm, setShowArtForm] = useState(false);
-  const [artSelected, setArtSelected] = useState<string[]>([]);
   const [reviewNote, setReviewNote] = useState("");
   const [okMsg, setOkMsg] = useState("");
+  const [confirm, setConfirm] = useState<{ kind: "fun"; id: string; title: string; desc: string } | null>(null);
   const { err, setErr, run } = useErr();
+  // F2 G3：未保存离开提醒（趣站表单、审核备注）。
+  // 打开表单瞬间抓一次快照（新建=空表单，编辑=原值），之后与快照比对。
+  const useFormOrig = <T,>(show: boolean, form: T, empty: T) => {
+    const [orig, setOrig] = useState<T>(empty);
+    const prevShow = useRef(false);
+    useEffect(() => {
+      if (show && !prevShow.current) setOrig(form);
+      prevShow.current = show;
+    }, [show, form]);
+    return orig;
+  };
+  const funOrig = useFormOrig(showFunForm, funForm, FUN_EMPTY);
+  useDirtyGuard(
+    (showFunForm && JSON.stringify(funForm) !== JSON.stringify(funOrig)) ||
+    reviewNote.trim() !== "",
+  );
 
   const loadFun = useCallback(async () => {
     const sp = new URLSearchParams({ page: String(page), limit: "20" });
@@ -53,20 +69,11 @@ export default function AdminSitesPage() {
   const loadReports = useCallback(async () => {
     setReports(await api<PageData<Report>>(`/api/admin/fun-sites/reports?page=${page}&limit=20`));
   }, [page]);
-  const loadArticles = useCallback(async () => {
-    const sp = new URLSearchParams({ page: String(page), limit: "20" });
-    if (q) sp.set("q", q);
-    if (status) sp.set("status", status);
-    if (deleted) sp.set("deleted", "1");
-    setArticles(await api<PageData<Article>>(`/api/admin/articles?${sp}`));
-    setArtSelected([]);
-  }, [page, q, status, deleted]);
 
   useEffect(() => {
     if (tab === "fun") run(loadFun);
     if (tab === "reports") run(loadReports);
-    if (tab === "articles") run(loadArticles);
-  }, [tab, loadFun, loadReports, loadArticles, run]);
+  }, [tab, loadFun, loadReports, run]);
 
   async function submitFun(e: React.FormEvent) {
     e.preventDefault();
@@ -91,15 +98,6 @@ export default function AdminSitesPage() {
     });
   }
 
-  async function removeFun(s: FunSite) {
-    if (!window.confirm(`确定删除趣站「${s.title}」吗？将软删除，可恢复。`)) return;
-    await run(async () => {
-      await api(`/api/admin/fun-sites/${s.id}`, { method: "DELETE" });
-      setOkMsg("趣站已删除（软删除，可恢复）。");
-      await loadFun();
-    });
-  }
-
   async function handleReport(r: Report, statusNext: string) {
     await run(async () => {
       await api(`/api/admin/fun-sites/reports/${r.id}`, { method: "PATCH", body: JSON.stringify({ status: statusNext }) });
@@ -108,66 +106,72 @@ export default function AdminSitesPage() {
     });
   }
 
-  async function submitArt(e: React.FormEvent) {
-    e.preventDefault();
-    const saved = await run(async () => {
-      if (artEdit) return api(`/api/admin/articles/${artEdit}`, { method: "PATCH", body: JSON.stringify(artForm) });
-      return api("/api/admin/articles", { method: "POST", body: JSON.stringify(artForm) });
+  async function doConfirm() {
+    if (!confirm) return;
+    const c = confirm;
+    setConfirm(null);
+    await run(async () => {
+      await api(`/api/admin/fun-sites/${c.id}`, { method: "DELETE" });
+      setOkMsg("趣站已删除（软删除，可恢复）。");
+      await loadFun();
     });
-    if (!saved) return;
-    setOkMsg(artEdit ? "文章已更新。" : "文章已新增。");
-    setShowArtForm(false);
-    await loadArticles();
   }
 
-  async function batchArt(action: string) {
-    if (artSelected.length === 0) { setErr("请先勾选要批量操作的文章"); return; }
-    const r = await run(() => api<{ succeeded: number; failed: number }>("/api/admin/articles/batch", {
-      method: "POST", body: JSON.stringify({ ids: artSelected, action }),
-    }));
-    if (!r) return;
-    setOkMsg(`批量操作完成：成功 ${r.succeeded} 条，失败 ${r.failed} 条。`);
-    await loadArticles();
-  }
-
-  const tabs = [
-    { k: "fun" as const, label: "趣站" },
-    { k: "reports" as const, label: "举报处理" },
-    { k: "articles" as const, label: "资讯文章" },
-  ];
+  const formCard = "mt-6 grid gap-4 rounded-2xl border border-white/10 bg-[#0d1428] p-5 shadow-[0_8px_30px_rgba(2,6,23,0.45)] sm:grid-cols-2";
 
   return (
     <div>
-      <PageHead title="趣站资讯" intro="管理趣站分类、内容、投稿审核、评论举报与资讯文章发布。投稿必须经后台审核通过后才展示；资讯不编造新闻。" />
-      <div className="mt-4 flex gap-2">
-        {tabs.map((t) => (
-          <Btn key={t.k} kind={tab === t.k ? "primary" : "subtle"} onClick={() => { setTab(t.k); setPage(1); setQ(""); setStatus(""); setDeleted(false); }}>
-            {t.label}
-          </Btn>
-        ))}
+      <PageHead
+        title="趣站资讯"
+        intro="管理趣站分类、内容、投稿审核与评论举报。投稿必须经后台审核通过后才展示；资讯不编造新闻。文章管理已移至“文章 CMS”。"
+        source="D1 · /api/admin/fun-sites"
+      />
+      <div className="mt-5">
+        <Tabs<Tab>
+          value={tab}
+          onChange={(v) => { setTab(v); setPage(1); setQ(""); setStatus(""); setDeleted(false); }}
+          tabs={[
+            { value: "fun", label: "趣分享", count: fun?.total },
+            { value: "reports", label: "举报处理", count: reports?.total },
+          ]}
+        />
       </div>
       <Err text={err} />
       <Ok text={okMsg} />
 
       {tab === "fun" ? (
         <>
-          <div className="mt-6 flex flex-wrap items-end gap-3">
-            <div className="w-56"><Field label="搜索（标题/slug）" value={q} onChange={(v) => { setQ(v); setPage(1); }} /></div>
+          <Card className="mt-6 flex flex-wrap items-end gap-3 p-4">
+            <div className="w-full sm:w-64">
+              <label className="mb-1 block text-sm font-medium text-zinc-200">搜索（标题 / slug）</label>
+              <SearchInput value={q} onChange={(v) => { setQ(v); setPage(1); }} placeholder="搜索趣站标题或 slug…" />
+            </div>
             <div className="w-40">
               <SelectField label="审核状态" value={status} onChange={(v) => { setStatus(v); setPage(1); }}
                 options={[{ value: "", label: "全部" }, ...Object.entries(STATUS_LABEL).map(([value, label]) => ({ value, label }))]} />
             </div>
             <Check label="仅看已删除" checked={deleted} onChange={(v) => { setDeleted(v); setPage(1); }} />
             <Btn onClick={() => { setFunForm(FUN_EMPTY); setFunEdit(null); setShowFunForm(true); }}>+ 新增趣站</Btn>
-          </div>
+          </Card>
           {showFunForm ? (
-            <form onSubmit={submitFun} className="mt-6 grid gap-4 rounded-xl border border-zinc-800 bg-[#111a30] p-5 sm:grid-cols-2">
-              <h3 className="text-base font-semibold sm:col-span-2">{funEdit ? "编辑趣站" : "新增趣站"}</h3>
+            <form onSubmit={submitFun} className={formCard}>
+              <h3 className="text-base font-semibold text-white sm:col-span-2">{funEdit ? "编辑趣站" : "新增趣站"}</h3>
               <Field label="Slug" value={funForm.slug} onChange={(v) => setFunForm({ ...funForm, slug: v })} required />
               <Field label="标题" value={funForm.title} onChange={(v) => setFunForm({ ...funForm, title: v })} required />
-              <Field label="链接" value={funForm.url} onChange={(v) => setFunForm({ ...funForm, url: v })} placeholder="https://" required />
-              <Field label="分类" value={funForm.category} onChange={(v) => setFunForm({ ...funForm, category: v })} required />
-              <Field label="封面色" value={funForm.cover_color} onChange={(v) => setFunForm({ ...funForm, cover_color: v })} />
+              <Field
+                label="链接"
+                value={funForm.url}
+                onChange={(v) => setFunForm({ ...funForm, url: v })}
+                placeholder="https://"
+                required
+                error={funForm.url && !isHttpUrl(funForm.url) ? "须为 http(s) 开头的完整 URL。" : undefined}
+                hint="提交前会做重复网址与恶意链接检测。"
+              />
+              <Field label="分类" value={funForm.category} onChange={(v) => setFunForm({ ...funForm, category: v })} required hint="分类目前为自由文本（无独立分类维护表，见前后台对应表缺口）；填已有的分类名可归到同组。" />
+              <div>
+                <Field label="封面色" value={funForm.cover_color} onChange={(v) => setFunForm({ ...funForm, cover_color: v })} hint="填 #RRGGBB，或用右侧取色器选择。" />
+                <input type="color" aria-label="封面色取色器" value={/^#[0-9A-Fa-f]{6}$/.test(funForm.cover_color) ? funForm.cover_color : "#7C5CFF"} onChange={(e) => setFunForm({ ...funForm, cover_color: e.target.value })} className="mt-2 h-9 w-16 cursor-pointer rounded-lg border border-white/10 bg-[#050914]" />
+              </div>
               <Field label="排序" value={funForm.sort_order} onChange={(v) => setFunForm({ ...funForm, sort_order: v })} type="number" />
               <div className="sm:col-span-2"><Area label="简介" value={funForm.summary} onChange={(v) => setFunForm({ ...funForm, summary: v })} /></div>
               <Check label="精选" checked={funForm.featured} onChange={(v) => setFunForm({ ...funForm, featured: v })} />
@@ -180,13 +184,17 @@ export default function AdminSitesPage() {
           <div className="mt-4 max-w-md">
             <Field label="审核意见（驳回 / 要求修改时必填，写在点审核按钮前）" value={reviewNote} onChange={setReviewNote} placeholder="审核意见…" />
           </div>
-          <Section title={`趣站内容（共 ${fun?.total ?? 0} 条）`}>
+          <Section title={`趣站内容（共 ${fun?.total ?? 0} 条）`} desc="浏览 / 点赞为真实统计；接入真实统计前前台不展示 0 值。">
+            <div className="mb-4 rounded-xl border border-amber-400/30 bg-amber-400/10 px-4 py-3 text-sm text-amber-200">
+              注意：趣分享前台入口已下线（/sites 路由已删除，提交接口返回 410），本页仅作历史数据管理；新增的趣站不会在前台展示。产品去留由用户定夺。
+            </div>
             {fun && fun.items.length > 0 ? (
               <Table
                 headers={["标题", "分类", "审核状态", "浏览", "点赞", "来源", "操作"]}
                 rows={fun.items.map((s) => [
-                  s.title, s.category, <StatusPill key="st" text={STATUS_LABEL[s.status] ?? s.status} />,
-                  String(s.views), String(s.likes), s.source,
+                  <span key="t" className="font-medium">{s.title}{s.featured === 1 ? " ★" : ""}</span>,
+                  s.category, <StatusPill key="st" text={STATUS_LABEL[s.status] ?? s.status} />,
+                  String(s.views), String(s.likes), s.source || "—",
                   <span key="op" className="flex flex-wrap gap-2">
                     {s.deleted_at ? (
                       <Btn kind="subtle" onClick={() => run(async () => { await api(`/api/admin/fun-sites/${s.id}/restore`, { method: "POST" }); setOkMsg("趣站已恢复。"); await loadFun(); })}>恢复</Btn>
@@ -196,20 +204,20 @@ export default function AdminSitesPage() {
                         <Btn kind="subtle" onClick={() => review(s.id, "approve")}>通过</Btn>
                         <Btn kind="subtle" onClick={() => review(s.id, "changes_requested")}>要求修改</Btn>
                         <Btn kind="subtle" onClick={() => review(s.id, "reject")}>驳回</Btn>
-                        <Btn kind="danger" onClick={() => removeFun(s)}>删除</Btn>
+                        <Btn kind="danger" onClick={() => setConfirm({ kind: "fun", id: s.id, title: `删除趣站「${s.title}」？`, desc: "将软删除，可恢复。" })}>删除</Btn>
                       </>
                     )}
                   </span>,
                 ])}
               />
-            ) : <p className="bg-[#111a30] px-4 py-4 text-sm text-zinc-400">暂无趣站。</p>}
+            ) : <EmptyState title="暂无趣站" desc="当前筛选条件下没有趣站记录。" action={<Btn onClick={() => { setFunForm(FUN_EMPTY); setFunEdit(null); setShowFunForm(true); }}>+ 新增趣站</Btn>} />}
           </Section>
           {fun ? <Pager page={fun.page} pages={fun.pages} total={fun.total} onPage={setPage} /> : null}
         </>
       ) : null}
 
       {tab === "reports" ? (
-        <Section title={`举报列表（共 ${reports?.total ?? 0} 条）`}>
+        <Section title={`举报列表（共 ${reports?.total ?? 0} 条）`} desc="举报处理：处理中 / 已解决 / 驳回举报。">
           {reports && reports.items.length > 0 ? (
             <Table
               headers={["趣站", "举报原因", "举报人", "状态", "时间", "操作"]}
@@ -223,67 +231,19 @@ export default function AdminSitesPage() {
                 </span>,
               ])}
             />
-          ) : <p className="bg-[#111a30] px-4 py-4 text-sm text-zinc-400">暂无举报。</p>}
+          ) : <EmptyState title="暂无举报" desc="还没有收到举报。" />}
           {reports ? <Pager page={reports.page} pages={reports.pages} total={reports.total} onPage={setPage} /> : null}
         </Section>
       ) : null}
 
-      {tab === "articles" ? (
-        <>
-          <div className="mt-6 flex flex-wrap items-end gap-3">
-            <div className="w-56"><Field label="搜索（标题/slug）" value={q} onChange={(v) => { setQ(v); setPage(1); }} /></div>
-            <div className="w-40">
-              <SelectField label="状态" value={status} onChange={(v) => { setStatus(v); setPage(1); }}
-                options={[{ value: "", label: "全部" }, { value: "draft", label: "草稿" }, { value: "published", label: "已发布" }, { value: "archived", label: "已归档" }]} />
-            </div>
-            <Check label="仅看已删除" checked={deleted} onChange={(v) => { setDeleted(v); setPage(1); }} />
-            <Btn onClick={() => { setArtForm(ART_EMPTY); setArtEdit(null); setShowArtForm(true); }}>+ 新增文章</Btn>
-          </div>
-          {showArtForm ? (
-            <form onSubmit={submitArt} className="mt-6 grid gap-4 rounded-xl border border-zinc-800 bg-[#111a30] p-5 sm:grid-cols-2">
-              <h3 className="text-base font-semibold sm:col-span-2">{artEdit ? "编辑文章" : "新增文章"}</h3>
-              <Field label="Slug" value={artForm.slug} onChange={(v) => setArtForm({ ...artForm, slug: v })} required />
-              <Field label="标题" value={artForm.title} onChange={(v) => setArtForm({ ...artForm, title: v })} required />
-              <Field label="分类" value={artForm.category} onChange={(v) => setArtForm({ ...artForm, category: v })} />
-              <Field label="封面色" value={artForm.cover_color} onChange={(v) => setArtForm({ ...artForm, cover_color: v })} />
-              <SelectField label="状态" value={artForm.status} onChange={(v) => setArtForm({ ...artForm, status: v })}
-                options={[{ value: "draft", label: "草稿" }, { value: "published", label: "已发布" }, { value: "archived", label: "已归档" }]} />
-              <div className="sm:col-span-2"><Area label="正文" value={artForm.body} onChange={(v) => setArtForm({ ...artForm, body: v })} rows={6} /></div>
-              <div className="flex gap-2 sm:col-span-2">
-                <Btn type="submit">保存</Btn>
-                <Btn kind="ghost" onClick={() => setShowArtForm(false)}>取消</Btn>
-              </div>
-            </form>
-          ) : null}
-          <Section title={`资讯文章（共 ${articles?.total ?? 0} 篇）`}>
-            {articles && articles.items.length > 0 ? (
-              <Table
-                headers={["", "标题", "分类", "状态", "发布时间", "操作"]}
-                rows={articles.items.map((a) => [
-                  <input key="c" type="checkbox" checked={artSelected.includes(a.id)} onChange={(e) => setArtSelected((s) => e.target.checked ? [...s, a.id] : s.filter((x) => x !== a.id))} className="h-4 w-4 accent-sky-500" />,
-                  a.title, a.category, <StatusPill key="st" text={a.status} />, a.published_at ? a.published_at.slice(0, 10) : "—",
-                  <span key="op" className="flex flex-wrap gap-2">
-                    {a.deleted_at ? (
-                      <Btn kind="subtle" onClick={() => run(async () => { await api(`/api/admin/articles/${a.id}/restore`, { method: "POST" }); setOkMsg("文章已恢复。"); await loadArticles(); })}>恢复</Btn>
-                    ) : (
-                      <>
-                        <Btn kind="subtle" onClick={() => { setArtForm({ slug: a.slug, title: a.title, body: a.body, category: a.category, cover_color: a.cover_color, status: a.status }); setArtEdit(a.id); setShowArtForm(true); }}>编辑</Btn>
-                        <Btn kind="danger" onClick={() => run(async () => { if (!window.confirm(`确定删除文章「${a.title}」吗？将软删除，可恢复。`)) return; await api(`/api/admin/articles/${a.id}`, { method: "DELETE" }); setOkMsg("文章已删除。"); await loadArticles(); })}>删除</Btn>
-                      </>
-                    )}
-                  </span>,
-                ])}
-              />
-            ) : <p className="bg-[#111a30] px-4 py-4 text-sm text-zinc-400">暂无文章。</p>}
-          </Section>
-          <div className="mt-4 flex flex-wrap gap-2">
-            <Btn kind="subtle" onClick={() => batchArt("publish")}>批量发布（{artSelected.length}）</Btn>
-            <Btn kind="subtle" onClick={() => batchArt("archive")}>批量归档（{artSelected.length}）</Btn>
-            <Btn kind="subtle" onClick={() => batchArt("draft")}>批量转草稿（{artSelected.length}）</Btn>
-          </div>
-          {articles ? <Pager page={articles.page} pages={articles.pages} total={articles.total} onPage={setPage} /> : null}
-        </>
-      ) : null}
+      <ConfirmDialog
+        open={confirm !== null}
+        title={confirm?.title ?? ""}
+        desc={confirm?.desc}
+        confirmLabel="确认删除"
+        onConfirm={doConfirm}
+        onCancel={() => setConfirm(null)}
+      />
     </div>
   );
 }

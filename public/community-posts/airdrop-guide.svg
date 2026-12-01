@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="450" viewBox="0 0 800 450">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1c1440"/><stop offset="1" stop-color="#0b1128"/>
+    </linearGradient>
+    <linearGradient id="coin" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fde68a"/><stop offset="1" stop-color="#f59e0b"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="450" fill="url(#bg)"/>
+  <circle cx="120" cy="80" r="60" fill="#f59e0b" opacity="0.12"/><circle cx="690" cy="360" r="80" fill="#7C5CFF" opacity="0.12"/>
+  <path d="M400 60 C480 60 520 110 520 150 L280 150 C280 110 320 60 400 60 Z" fill="#fbbf24" opacity="0.9"/>
+  <path d="M400 150 L330 300 M400 150 L470 300 M400 150 L400 310" stroke="#fde68a" stroke-width="4"/>
+  <g>
+    <circle cx="330" cy="315" r="42" fill="url(#coin)"/><text x="330" y="330" text-anchor="middle" font-family="sans-serif" font-size="36" font-weight="bold" fill="#78350f">B</text>
+    <circle cx="400" cy="330" r="48" fill="url(#coin)"/><text x="400" y="346" text-anchor="middle" font-family="sans-serif" font-size="40" font-weight="bold" fill="#78350f">Ξ</text>
+    <circle cx="472" cy="315" r="42" fill="url(#coin)"/><text x="472" y="330" text-anchor="middle" font-family="sans-serif" font-size="36" font-weight="bold" fill="#78350f">S</text>
+  </g>
+  <text x="400" y="425" text-anchor="middle" font-family="sans-serif" font-size="24" font-weight="bold" fill="#e2e8f0">空投攻略 · 先查官方渠道再交互</text>
+</svg>

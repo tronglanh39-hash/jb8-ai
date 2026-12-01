@@ -15,7 +15,11 @@ import { getDb, newId } from "../d1";
 import { ChainError, type ChainId, type QueryType } from "./types";
 
 export const DEFAULT_RPC_URLS: Record<ChainId, string[]> = {
-  btc: ["https://blockstream.info/api"],
+  // BTC（B 轮 2026-11-28）：三源均为 Esplora 兼容 base，可直接进 fallback
+  // 列表。旧 5 链适配器（lib/blockchain/btc.ts）已废弃，线上走
+  // lib/chains/utxo.ts（同样三源 + Blockchair + blockchain.info），此处
+  // 仅与新链路保持一致。实测见 docs/BTC_SOURCES_B_ROUND.md。
+  btc: ["https://blockstream.info/api", "https://mempool.space/api", "https://btcscan.org/api"],
   eth: ["https://ethereum.publicnode.com", "https://rpc.ankr.com/eth"],
   tron: ["https://api.trongrid.io", "https://api.tronscan.org"],
   bsc: ["https://bsc-dataseed.binance.org", "https://bsc.publicnode.com"],

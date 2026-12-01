@@ -1,4 +1,4 @@
-import { guard, ok, fail, pageParams, pageResult, parseBody, asStr, asBool, isUniqueViolation, newId, nowIso, audit } from '../../_lib';
+import { guard, ok, fail, pageParams, pageResult, parseBody, asStr, asBool, isUniqueViolation, newId, nowIso, audit, revalidateHome} from '../../_lib';
 
 export const dynamic = "force-dynamic";
 
@@ -41,5 +41,6 @@ export async function POST(req: Request) {
     throw e;
   }
   await audit(db, user, "ad_slot.create", "ad_slots", id, null, { code }, req);
+  revalidateHome();
   return ok({ id, code, name: asStr(body.name), placement: asStr(body.placement), sizes: JSON.stringify(sizes), device, active: 1 }, 201);
 }

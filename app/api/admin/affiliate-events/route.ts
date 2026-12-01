@@ -27,5 +27,16 @@ export async function GET(req: Request) {
   const { results: byPlatform } = await g.db
     .prepare("SELECT platform_slug, event_type, COUNT(*) AS n FROM affiliate_events GROUP BY platform_slug, event_type ORDER BY n DESC LIMIT 50")
     .all<Record<string, unknown>>();
-  return ok({ ...pageResult(results, totalRow?.n ?? 0, page, limit), byPlatform });
+  // 结算汇总必须服务端全量聚合：前端只拿到当前页 20 条时，按页内汇总会算错总数。
+  // 与列表同一筛选口径（平台/类型），但不过滤状态本身。
+  const sumConds: string[] = [];
+  const sumArgs: unknown[] = [];
+  if (platform) { sumConds.push("platform_slug = ?"); sumArgs.push(platform); }
+  if (type) { sumConds.push("event_type = ?"); sumArgs.push(type); }
+  const sumWhere = sumConds.length ? `WHERE ${sumConds.join(" AND ")}` : "";
+  const { results: byStatus } = await g.db
+    .prepare(`SELECT status, COUNT(*) AS n, COALESCE(SUM(CAST(amount AS REAL)), 0) AS amount FROM affiliate_events ${sumWhere} GROUP BY status`)
+    .bind(...sumArgs)
+    .all<Record<string, unknown>>();
+  return ok({ ...pageResult(results, totalRow?.n ?? 0, page, limit), byPlatform, byStatus });
 }

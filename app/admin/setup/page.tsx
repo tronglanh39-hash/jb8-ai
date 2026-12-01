@@ -47,8 +47,8 @@ export default function AdminSetupPage() {
   if (loading) return <p className="text-sm text-zinc-400">正在检查是否需要首次建号…</p>;
   if (!needed) {
     return (
-      <div className="mx-auto max-w-md">
-        <h2 className="text-xl font-bold">首次建号已关闭</h2>
+      <div className="mx-auto max-w-md px-4">
+        <h2 className="text-2xl font-bold">首次建号已关闭</h2>
         <p className="mt-2 text-sm text-zinc-400">已有管理员账号，首次建号入口已关闭。如需新增管理员，请由超级管理员在“用户与登录”中创建。</p>
         <p className="mt-4 text-sm">
           <Link href="/admin/login" className="text-sky-400 underline">前往登录 →</Link>
@@ -57,10 +57,10 @@ export default function AdminSetupPage() {
     );
   }
   return (
-    <div className="mx-auto max-w-md">
-      <h2 className="text-xl font-bold">首次建号：创建超级管理员</h2>
+    <div className="mx-auto max-w-md px-4">
+      <h2 className="text-2xl font-bold">首次建号：创建超级管理员</h2>
       <p className="mt-1 text-sm text-zinc-400">仅在没有任何管理员账号时可用。密码至少 8 位，须同时包含字母与数字；不设默认密码。</p>
-      <form onSubmit={submit} className="mt-6 space-y-4 rounded-xl border border-zinc-800 bg-[#111a30] p-5">
+      <form onSubmit={submit} className="mt-6 space-y-4 rounded-xl border border-zinc-800 bg-[#111a30] p-5 sm:p-6">
         <Field label="邮箱" value={email} onChange={setEmail} type="email" required />
         <Field label="显示名称" value={name} onChange={setName} required />
         <Field label="密码" value={password} onChange={setPassword} type="password" required />

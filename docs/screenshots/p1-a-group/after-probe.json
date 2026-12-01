@@ -1,0 +1,126 @@
+{
+  "after-casino-en": {
+    "url": "/en/apps/casino",
+    "http": 200,
+    "bytes": 355311,
+    "title": "Crypto Casino | JB8.ai",
+    "metaDesc": "Crypto entertainment platforms",
+    "btns": [
+      "Search"
+    ],
+    "insufficientEn": 15,
+    "insufficientZh": 0,
+    "hasCompare": true,
+    "hasEmptyState": false,
+    "leaderboardText": "Click Leaderboard Top 10\nToday\nThis week\nThis month\n\nNo data yet\n\nRanked by deduplicated clicks (1 per visitor per platform per day). Default range: This week."
+  },
+  "after-casino-zh": {
+    "url": "/zh-CN/apps/casino",
+    "http": 200,
+    "bytes": 370997,
+    "title": "加密娱乐 | JB8.ai",
+    "metaDesc": "加密资产娱乐平台",
+    "btns": [
+      "搜索"
+    ],
+    "insufficientEn": 0,
+    "insufficientZh": 15,
+    "hasCompare": true,
+    "hasEmptyState": false,
+    "leaderboardText": "点击榜单 Top 10\n今日\n本周\n本月\n\n暂无数据\n\n按去重点击量统计（同一浏览者每天每平台计 1 次），默认范围：本周。"
+  },
+  "after-casino-zh-mobile": {
+    "url": "/zh-CN/apps/casino",
+    "http": 200,
+    "bytes": 525063,
+    "title": "加密娱乐 | JB8.ai",
+    "metaDesc": "加密资产娱乐平台",
+    "btns": [
+      "搜索"
+    ],
+    "insufficientEn": 0,
+    "insufficientZh": 15,
+    "hasCompare": true,
+    "hasEmptyState": false,
+    "leaderboardText": "点击榜单 Top 10\n收起\n今日\n本周\n本月\n\n暂无数据\n\n按去重点击量统计（同一浏览者每天每平台计 1 次），默认范围：本周。"
+  },
+  "after-stake-en": {
+    "url": "/en/platform/stake",
+    "http": 200,
+    "bytes": 274368,
+    "title": "Stake | JB8.ai",
+    "metaDesc": "A well-known crypto entertainment platform offering a variety of games and sports betting. Please follow local laws and age requirements.",
+    "btns": [
+      "Visit platform",
+      "Sign in"
+    ],
+    "insufficientEn": 1,
+    "insufficientZh": 0,
+    "hasCompare": false,
+    "hasEmptyState": false,
+    "leaderboardText": ""
+  },
+  "after-stake-zh": {
+    "url": "/zh-CN/platform/stake",
+    "http": 200,
+    "bytes": 290666,
+    "title": "Stake | JB8.ai",
+    "metaDesc": "知名的加密资产娱乐平台，提供多种游戏与体育竞猜服务，请遵守当地法律与年龄要求。",
+    "btns": [
+      "前往平台",
+      "Sign in"
+    ],
+    "insufficientEn": 0,
+    "insufficientZh": 1,
+    "hasCompare": false,
+    "hasEmptyState": false,
+    "leaderboardText": ""
+  },
+  "after-bcgame-en": {
+    "url": "/en/platform/bc-game",
+    "http": 200,
+    "bytes": 88046,
+    "title": "BC.GAME | JB8.ai",
+    "metaDesc": "An online entertainment platform supporting crypto assets, offering a variety of games and sports betting. Please follow local laws and age requirements.",
+    "btns": [
+      "Visit platform",
+      "Sign in"
+    ],
+    "insufficientEn": 1,
+    "insufficientZh": 0,
+    "hasCompare": false,
+    "hasEmptyState": false,
+    "leaderboardText": ""
+  },
+  "after-apps-en": {
+    "url": "/en/apps",
+    "http": 200,
+    "bytes": 256216,
+    "title": "Web3 App | JB8.ai",
+    "metaDesc": "Discover exchanges, decentralized apps and crypto entertainment platforms.",
+    "btns": [
+      "Search"
+    ],
+    "insufficientEn": 6,
+    "insufficientZh": 0,
+    "hasCompare": false,
+    "hasEmptyState": false,
+    "leaderboardText": "Click Leaderboard Top 10\nToday\nThis week\nThis month\n\nNo data yet\n\nRanked by deduplicated clicks (1 per visitor per platform per day). Default range: This week."
+  },
+  "after-casino-empty-en": {
+    "url": "/en/apps/casino?q=zzzznotfound",
+    "http": 200,
+    "bytes": 99464,
+    "title": "Crypto Casino | JB8.ai",
+    "metaDesc": "Crypto entertainment platforms",
+    "btns": [
+      "Search",
+      "Clear search & filters"
+    ],
+    "insufficientEn": 0,
+    "insufficientZh": 0,
+    "hasCompare": false,
+    "hasEmptyState": true,
+    "leaderboardText": ""
+  }
+}

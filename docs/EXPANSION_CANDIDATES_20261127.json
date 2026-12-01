@@ -1,0 +1,904 @@
+{
+ "candidates": [
+  {
+   "affiliate_program": {
+    "commission": "Up to 70% + 10% sub-affiliate; standard referral 40% (spot + futures), eligibility up to 1,080 days",
+    "entry_type": "public portal",
+    "http_status_20261127": 200,
+    "program_url": "https://affiliates.mexc.com",
+    "threshold": "None stated"
+   },
+   "affiliate_url_placeholder": "https://www.mexc.com?utm_source=jb8&utm_medium=affiliate&utm_campaign=platform-mexc",
+   "brand_color": "#1972E2",
+   "brand_color_verified": true,
+   "category": "cex",
+   "description": {
+    "en": "A global crypto exchange founded in 2018, offering spot and derivatives trading with a multilingual interface; its affiliate program pays up to 70% commission plus a 10% sub-affiliate reward.",
+    "zh-CN": "成立于 2018 年的全球化加密资产交易平台，提供现货、合约等交易服务，支持多语种界面；联盟计划返佣最高 70%，另有 10% 次级联盟奖励。"
+   },
+   "faq_q1": {
+    "en": [
+     "What is MEXC?",
+     "A global crypto exchange offering spot and derivatives trading with a multilingual interface."
+    ],
+    "zh-CN": [
+     "MEXC 是什么？",
+     "全球化加密资产交易平台，提供现货与衍生品等多种交易服务，支持多语种界面。"
+    ]
+   },
+   "featured": false,
+   "flags": [],
+   "logo_kind": "jb8",
+   "logo_path": "/platforms/mexc.svg",
+   "logo_source": "JB8.ai secondary design (official resources not obtainable: mexc.com blocks datacenter egress, homepage crawl exposes no logo file URL)",
+   "name": "MEXC",
+   "official_url": "https://www.mexc.com",
+   "rewards": {
+    "en": {
+     "body": "New-user pack of up to 10,000 USDT (2026, including 10–20 USDT instant rewards and a 20% permanent fee discount); the affiliate program pays up to 70% commission plus a 10% sub-affiliate reward. Task-based vouchers, not cash.",
+     "cta_label": "Claim reward",
+     "disclaimer": "Specific offers are subject to the official website.",
+     "source_url": "https://affiliates.mexc.com",
+     "terms": "Task-based rewards; complete the specified tasks to qualify. See the official website for full terms.",
+     "title": "MEXC New Player Bonus"
+    },
+    "zh-CN": {
+     "body": "新人礼包最高 10,000 USDT（2026 年，含 10–20 USDT 即时奖励与 20% 永久手续费折扣）；联盟计划返佣最高 70%，另有 10% 次级联盟奖励。任务制礼金券，非现金。",
+     "cta_label": "领取奖励",
+     "disclaimer": "具体优惠信息以官方网站为准。",
+     "source_url": "https://affiliates.mexc.com",
+     "terms": "任务制奖励，须完成指定任务；具体条款以官方网站为准。",
+     "title": "MEXC 新用户奖励"
+    }
+   },
+   "slug": "mexc",
+   "sort_order": 110,
+   "tagline": {
+    "en": "Global crypto exchange with deep spot and derivatives markets; new-user pack up to 10,000 USDT.",
+    "zh-CN": "全球化加密资产交易平台，现货与衍生品品类齐全，新人礼包最高 10,000 USDT。"
+   }
+  },
+  {
+   "affiliate_program": {
+    "commission": "Up to 60% (L1 30%/30% spot/futures, L8 50%/60%); tiers 40–50% by volume",
+    "entry_type": "application form inside the official guide",
+    "http_status_20261127": 200,
+    "program_url": "https://www.htx.com/support/24910822979208",
+    "threshold": "5,000+ social followers, or 500+ community members, or 2,000+ user base, or own website",
+    "warning": "Do NOT use https://www.htx.com/affiliate-to-list?invite_code=qqj68223 — it contains someone else's invite code."
+   },
+   "affiliate_url_placeholder": "https://www.htx.com?utm_source=jb8&utm_medium=affiliate&utm_campaign=platform-htx",
+   "brand_color": "#007FFF",
+   "brand_color_verified": true,
+   "category": "cex",
+   "description": {
+    "en": "A global crypto exchange formerly known as Huobi, rebranded to HTX in September 2023; its affiliate program has 8 tiers paying up to 60% commission.",
+    "zh-CN": "原火币（Huobi），2023 年 9 月更名为 HTX 的全球加密资产交易平台；联盟计划分 8 级，返佣最高 60%。"
+   },
+   "faq_q1": {
+    "en": [
+     "What is HTX?",
+     "A global crypto exchange, formerly Huobi, rebranded to HTX in September 2023, offering spot and futures trading."
+    ],
+    "zh-CN": [
+     "HTX 是什么？",
+     "原火币（Huobi）于 2023 年 9 月更名后的全球加密资产交易平台，提供现货与合约交易服务。"
+    ]
+   },
+   "featured": false,
+   "flags": [
+    "HTX current site accent colour not verified via homepage CSS (old Huobi blue #008CD6; #007FFF sampled from official PNG pixels)."
+   ],
+   "logo_kind": "jb8",
+   "logo_path": "/platforms/htx.svg",
+   "logo_source": "JB8.ai secondary design (official logo is PNG-only with black lettering, unreadable on dark background; no official SVG found)",
+   "name": "HTX",
+   "official_logo_png_url": "https://www.htx.com/v4/fed-www/uniframe/static/images/logo-en-lg-light.dd47cb9d.png",
+   "official_url": "https://www.htx.com",
+   "rewards": {
+    "en": {
+     "body": "Refer friends to win up to 1,500 USDT and 30% of their trading fees; the affiliate program has 8 tiers paying up to 60% commission.",
+     "cta_label": "Claim reward",
+     "disclaimer": "Specific offers are subject to the official website.",
+     "source_url": "https://www.htx.com/support/24910822979208",
+     "terms": "See the official website for full terms.",
+     "title": "HTX New Player Bonus"
+    },
+    "zh-CN": {
+     "body": "邀请好友最高可得 1,500 USDT 与 30% 手续费返佣；联盟计划分 8 级，返佣最高 60%。",
+     "cta_label": "领取奖励",
+     "disclaimer": "具体优惠信息以官方网站为准。",
+     "source_url": "https://www.htx.com/support/24910822979208",
+     "terms": "具体条款以官方网站为准。",
+     "title": "HTX 新用户奖励"
+    }
+   },
+   "slug": "htx",
+   "sort_order": 120,
+   "tagline": {
+    "en": "Established global crypto exchange (formerly Huobi); affiliate commissions up to 60%.",
+    "zh-CN": "老牌全球加密资产交易平台（原火币），现货与合约交易，联盟返佣最高 60%。"
+   }
+  },
+  {
+   "affiliate_program": {
+    "commission": "Up to 50% (spot 10–20%, futures 20–50%, copy 10–20%), daily settlement; official example: 40% referrer + 10% invitee rebate",
+    "entry_type": "public portal (affiliate.bingx.com no longer resolves)",
+    "http_status_20261127": 200,
+    "program_url": "https://www.bingx.com/en/global-partner",
+    "threshold": "None stated"
+   },
+   "affiliate_url_placeholder": "https://www.bingx.com?utm_source=jb8&utm_medium=affiliate&utm_campaign=platform-bingx",
+   "brand_color": "#0F5FFF",
+   "brand_color_verified": true,
+   "category": "cex",
+   "description": {
+    "en": "A global crypto exchange founded in 2018, known for copy trading and derivatives; its global partner program pays up to 50% commission with daily settlement.",
+    "zh-CN": "2018 年成立的全球加密资产交易平台，以跟单交易与合约交易见长；全球合作伙伴计划返佣最高 50%，每日结算。"
+   },
+   "faq_q1": {
+    "en": [
+     "What is BingX?",
+     "A global crypto exchange known for copy trading, offering spot and derivatives trading."
+    ],
+    "zh-CN": [
+     "BingX 是什么？",
+     "以跟单交易见长的全球加密资产交易平台，提供现货与合约交易服务。"
+    ]
+   },
+   "featured": false,
+   "flags": [
+    "Rewards discrepancy: affiliate-site 7,700 USDT vs official landing page 5,685+ USDT (2026-09-03). Per user decision the affiliate-site figure is used."
+   ],
+   "logo_kind": "jb8",
+   "logo_path": "/platforms/bingx.svg",
+   "logo_source": "JB8.ai secondary design (homepage HTML only exposes a 32x32 customer-service icon, not the brand logo)",
+   "name": "BingX",
+   "official_url": "https://www.bingx.com",
+   "rewards": {
+    "en": {
+     "body": "New-user pack of up to 7,700 USDT (affiliate-site figure) plus a 20% fee discount; the affiliate program pays up to 50% commission with daily settlement. The official referral landing page has shown 5,685+ USDT — the two figures differ.",
+     "cta_label": "Claim reward",
+     "disclaimer": "Specific offers are subject to the official website.",
+     "source_url": "https://www.bingx.com/en/global-partner",
+     "terms": "See the official website for full terms.",
+     "title": "BingX New Player Bonus"
+    },
+    "zh-CN": {
+     "body": "新人礼包最高 7,700 USDT（联盟站口径）+ 20% 手续费折扣；联盟计划返佣最高 50%，每日结算。官方推荐落地页曾显示 5,685+ USDT，两口径存在差异。",
+     "cta_label": "领取奖励",
+     "disclaimer": "具体优惠信息以官方网站为准。",
+     "source_url": "https://www.bingx.com/en/global-partner",
+     "terms": "具体条款以官方网站为准。",
+     "title": "BingX 新用户奖励"
+    }
+   },
+   "slug": "bingx",
+   "sort_order": 130,
+   "tagline": {
+    "en": "Global crypto exchange known for copy trading; affiliate commissions up to 50%.",
+    "zh-CN": "全球加密资产交易平台，以跟单交易见长，联盟返佣最高 50%。"
+   }
+  },
+  {
+   "affiliate_program": {
+    "commission": "Ambassador Silver 40% / Gold 45% / Diamond 50%, daily USDT settlement, permanent while status is maintained; standard referral 15–40% (VIP-tiered, 12-month window)",
+    "entry_type": "public application page",
+    "http_status_20261127": 200,
+    "program_url": "https://www.coinex.com/en/activity/ambassador",
+    "threshold": "Ambassador application reviewed by CoinEx"
+   },
+   "affiliate_url_placeholder": "https://www.coinex.com?utm_source=jb8&utm_medium=affiliate&utm_campaign=platform-coinex",
+   "brand_color": "#0EAD98",
+   "brand_color_verified": true,
+   "category": "cex",
+   "description": {
+    "en": "A global crypto exchange founded in 2017; its ambassador program has Silver/Gold/Diamond tiers paying 40%/45%/50% commission with daily USDT settlement.",
+    "zh-CN": "2017 年成立的全球加密资产交易平台；大使计划分银/金/钻石三档，返佣 40%/45%/50%，每日 USDT 结算。"
+   },
+   "faq_q1": {
+    "en": [
+     "What is CoinEx?",
+     "A global crypto exchange founded in 2017, offering spot and derivatives trading."
+    ],
+    "zh-CN": [
+     "CoinEx 是什么？",
+     "2017 年成立的全球加密资产交易平台，提供现货与衍生品交易服务。"
+    ]
+   },
+   "featured": false,
+   "flags": [
+    "Rewards discrepancy: 100 USDT (affiliate consensus + official GlobeNewswire release) vs 159 USDT (beincrypto citing the sign-up page)."
+   ],
+   "logo_kind": "official",
+   "logo_path": "/platforms/coinex.svg",
+   "logo_source": "CoinEx official white lockup SVG: https://www.coinex.com/_assets/img/logo-white.svg",
+   "name": "CoinEx",
+   "official_url": "https://www.coinex.com",
+   "rewards": {
+    "en": {
+     "body": "New-user rewards of up to 100 USDT plus a 20% fee discount; the ambassador program has Silver/Gold/Diamond tiers paying 40%/45%/50% with daily USDT settlement. Some sources cite 159 USDT — the figures differ.",
+     "cta_label": "Claim reward",
+     "disclaimer": "Specific offers are subject to the official website.",
+     "source_url": "https://www.coinex.com/en/activity/ambassador",
+     "terms": "See the official website for full terms.",
+     "title": "CoinEx New Player Bonus"
+    },
+    "zh-CN": {
+     "body": "新人奖励最高 100 USDT + 20% 手续费折扣；大使计划分银/金/钻石三档，返佣 40%/45%/50%，每日 USDT 结算。部分来源称 159 USDT，口径存在差异。",
+     "cta_label": "领取奖励",
+     "disclaimer": "具体优惠信息以官方网站为准。",
+     "source_url": "https://www.coinex.com/en/activity/ambassador",
+     "terms": "具体条款以官方网站为准。",
+     "title": "CoinEx 新用户奖励"
+    }
+   },
+   "slug": "coinex",
+   "sort_order": 140,
+   "tagline": {
+    "en": "Global crypto exchange; ambassador program pays 40–50% with daily USDT settlement.",
+    "zh-CN": "全球加密资产交易平台，大使计划返佣最高 50%，每日 USDT 结算。"
+   }
+  },
+  {
+   "affiliate_program": {
+    "commission": "Collaborator 30–60% by vePT holdings (700 vePT=30% … 1,000,000 vePT=60%) + 10% sub-affiliate; standard referral 15–25% (tiered, 2025-12-25)",
+    "entry_type": "application page — NEEDS browser re-check before go-live (curl follows a redirect to the homepage; browser fetch 2026-11-27 13:01 UTC also returned homepage content only; program existence verified via multiple affiliate sources)",
+    "http_status_20261127": "redirects to homepage",
+    "program_url": "https://www.phemex.com/affiliate-program",
+    "threshold": "vePT holdings tiers"
+   },
+   "affiliate_url_placeholder": "https://www.phemex.com?utm_source=jb8&utm_medium=affiliate&utm_campaign=platform-phemex",
+   "brand_color": "#59D9D9",
+   "brand_color_verified": true,
+   "category": "cex",
+   "description": {
+    "en": "A global crypto exchange founded in 2019 with 10M+ users and 100% proof of reserves; its collaborator program pays 30%–60% by vePT holdings plus a 10% sub-affiliate reward. It suffered a security incident in January 2025 with losses of about $85M.",
+    "zh-CN": "2019 年成立的全球加密资产交易平台，拥有 1,000 万以上用户与 100% 储备证明；合作者计划返佣 30%–60%（按 vePT 持有量分档），另有 10% 次级联盟奖励。2025 年 1 月曾发生约 8,500 万美元安全事件。"
+   },
+   "faq_q1": {
+    "en": [
+     "What is Phemex?",
+     "A global crypto exchange founded in 2019, offering spot and derivatives trading to 10M+ users."
+    ],
+    "zh-CN": [
+     "Phemex 是什么？",
+     "2019 年成立的全球加密资产交易平台，提供现货与合约交易服务，拥有 1,000 万以上用户。"
+    ]
+   },
+   "featured": false,
+   "flags": [
+    "Affiliate application entry needs a browser re-check before go-live (page redirects to homepage).",
+    "Risk note: January 2025 security breach (~$85M losses) recorded in the description."
+   ],
+   "logo_kind": "official",
+   "logo_path": "/platforms/phemex.svg",
+   "logo_source": "Phemex official new lockup SVG (Nov 2025 two-candle mark, gradient #87EC26→#59D9D9): https://static.phemex.com/s/home/logo/logo-black-newhome-v3.svg — card uses only the official gradient mark; wordmark re-typeset in white because the official lockup lettering is black (unreadable on dark background)",
+   "name": "Phemex",
+   "official_url": "https://www.phemex.com",
+   "rewards": {
+    "en": {
+     "body": "Standard welcome of up to 15,000 USDT (Rewards Hub mystery boxes: 5,000 for newcomers + 10,000 in challenges); the collaborator program pays 30%–60% plus a 10% sub-affiliate reward. Packages vary by referral code; some are $4,800.",
+     "cta_label": "Claim reward",
+     "disclaimer": "Specific offers are subject to the official website.",
+     "source_url": "https://www.phemex.com/affiliate-program",
+     "terms": "See the official website for full terms.",
+     "title": "Phemex New Player Bonus"
+    },
+    "zh-CN": {
+     "body": "标准迎新最高 15,000 USDT（Rewards Hub 神秘盒：新人 5,000 + 挑战 10,000）；合作者计划返佣 30%–60% + 10% 次级联盟。不同推荐码礼包不同，部分为 4,800 美元。",
+     "cta_label": "领取奖励",
+     "disclaimer": "具体优惠信息以官方网站为准。",
+     "source_url": "https://www.phemex.com/affiliate-program",
+     "terms": "具体条款以官方网站为准。",
+     "title": "Phemex 新用户奖励"
+    }
+   },
+   "slug": "phemex",
+   "sort_order": 150,
+   "tagline": {
+    "en": "Global crypto exchange founded in 2019; collaborator commissions up to 60%.",
+    "zh-CN": "全球加密资产交易平台，2019 年成立，合约与现货交易，合作者返佣最高 60%。"
+   }
+  },
+  {
+   "affiliate_program": {
+    "commission": "30% base / 40% (>$1M trailing-30d referred volume) / 50% (>$10M) of taker fees, lifetime, instant on-chain USDC payouts; $10,000 cap per referral per 30 days",
+    "entry_type": "wallet self-serve",
+    "faq_url": "https://help.dydx.trade/en/articles/240149-affiliate-program-faq",
+    "http_status_20261127": 200,
+    "program_url": "https://dydx.trade/referrals",
+    "restrictions": "Not available in US/Canada/restricted jurisdictions",
+    "threshold": "Eligibility volume disputed: $10 (earlier record) vs $10,000 (canborsa / cipher-intelligence, checked 2026-09-24)"
+   },
+   "affiliate_url_placeholder": "https://dydx.trade?utm_source=jb8&utm_medium=affiliate&utm_campaign=platform-dydx",
+   "brand_color": "#6966FF",
+   "brand_color_verified": true,
+   "category": "dex",
+   "description": {
+    "en": "A decentralized perpetuals exchange; its referral program pays 30%–50% of referred taker fees for life, settled instantly in on-chain USDC; unavailable in the US, Canada and other restricted jurisdictions.",
+    "zh-CN": "去中心化永续合约交易平台；推荐计划按被推荐人 taker 费 30%–50% 分成，终身有效，链上 USDC 即时结算；美国/加拿大等受限地区不可用。"
+   },
+   "faq_q1": {
+    "en": [
+     "What is dYdX?",
+     "A decentralized perpetuals exchange with on-chain settlement and a referral program."
+    ],
+    "zh-CN": [
+     "dYdX 是什么？",
+     "去中心化永续合约交易平台，交易在链上结算，支持推荐分成。"
+    ]
+   },
+   "featured": false,
+   "flags": [
+    "Eligibility discrepancy: $10 vs $10,000 volume to unlock.",
+    "Volume declined sharply in 2026 (~$74M 24h on 2026-09-24); team focus moved to Arcus. Surge program ended June 2026."
+   ],
+   "logo_kind": "official",
+   "logo_path": "/platforms/dydx.svg",
+   "logo_source": "dYdX official mark SVG (light version for dark backgrounds): https://dydx.trade/logos/",
+   "name": "dYdX",
+   "official_url": "https://dydx.trade",
+   "rewards": {
+    "en": {
+     "body": "No cash welcome bonus; referees start at fee tier 3 and can save up to $550 on fees; referrers earn 30%–50% of referees' taker fees for life, settled instantly in on-chain USDC, capped at $10,000 per referee per 30 days. Unavailable in the US, Canada and other restricted jurisdictions.",
+     "cta_label": "Claim reward",
+     "disclaimer": "Specific offers are subject to the official website.",
+     "source_url": "https://dydx.trade/referrals",
+     "terms": "See the official website for full terms.",
+     "title": "dYdX Referral Rewards"
+    },
+    "zh-CN": {
+     "body": "无现金迎新奖金；被推荐人起步享受第 3 档费率，最高可省 550 美元手续费；推荐人按被推荐人 taker 费 30%–50% 分成，终身有效，链上 USDC 即时结算，单人 30 天上限 10,000 美元。美国/加拿大等受限地区不可用。",
+     "cta_label": "领取奖励",
+     "disclaimer": "具体优惠信息以官方网站为准。",
+     "source_url": "https://dydx.trade/referrals",
+     "terms": "具体条款以官方网站为准。",
+     "title": "dYdX 推荐奖励"
+    }
+   },
+   "slug": "dydx",
+   "sort_order": 100,
+   "tagline": {
+    "en": "Decentralized perpetuals exchange; referral commissions paid instantly in on-chain USDC.",
+    "zh-CN": "去中心化永续合约交易平台，链上 USDC 即时结算推荐分成。"
+   }
+  },
+  {
+   "affiliate_program": {
+    "commission": "Referrer sets fee up to 1% of swap; Jupiter's cut differs by integration generation (2.5% of referral fees legacy / 20% of integrator fee in v2 order API)",
+    "entry_type": "wallet self-serve",
+    "http_status_20261127": 200,
+    "program_url": "https://referral.jup.ag",
+    "threshold": "None (wallet self-serve Referral Account)",
+    "warning": "Do NOT conflate with the getjupiter.com Affiliate Program T&Cs (10% of eligible net sales, first-time purchases) — that covers Jupiter's store, not the swap referral. The '30/3/2 tiers' claim comes from a third-party blog (setproduct.com), not official — not used."
+   },
+   "affiliate_url_placeholder": "https://jup.ag?utm_source=jb8&utm_medium=affiliate&utm_campaign=platform-jupiter",
+   "brand_color": "#C7F284",
+   "brand_color_verified": true,
+   "category": "dex",
+   "description": {
+    "en": "A decentralized exchange aggregator on Solana; its on-chain referral program is opened self-serve from a wallet, with the referrer setting up to 1% of swap fees; a Jupiter Card referral program also exists.",
+    "zh-CN": "Solana 生态去中心化交易聚合器；链上推荐计划由钱包自助开通，推荐人自设最高 1% 兑换费分成；另有 Jupiter 卡推荐奖励。"
+   },
+   "faq_q1": {
+    "en": [
+     "What is Jupiter?",
+     "A decentralized exchange aggregator on Solana that pools liquidity across DEXs for better swap prices."
+    ],
+    "zh-CN": [
+     "Jupiter 是什么？",
+     "Solana 生态的去中心化交易聚合器，聚合多个 DEX 的流动性以获得更优兑换价格。"
+    ]
+   },
+   "featured": false,
+   "flags": [
+    "Referral-cut discrepancy: Jupiter takes 2.5% of referral fees (legacy) vs 20% of integrator fee (v2 order API) — both recorded.",
+    "Card referral terms (docs.jup.ag): referrer $10 when friend spends $50 within 30 days of KYC; friend $20 USDC after spending $1,000 within 30 days of card activation; 4% cashback up to $200/month with 2+ qualifying referrals."
+   ],
+   "logo_kind": "official",
+   "logo_path": "/platforms/jupiter.svg",
+   "logo_source": "Jupiter official Brand Kit (logowithtext-dark.svg): https://github.com/jup-ag/docs/blob/main/static/files/brand-kit/jupiter-brand-kit.zip",
+   "name": "Jupiter",
+   "official_url": "https://jup.ag",
+   "rewards": {
+    "en": {
+     "body": "Swap referrals: referrers set up to 1% of swap fees, opened self-serve from a wallet; no cash welcome bonus on swaps. Jupiter Card referrals: friends earn 20 USDC after spending $1,000, referrers earn 10 USDC; card spending earns 2% cashback up to $100 per month.",
+     "cta_label": "Claim reward",
+     "disclaimer": "Specific offers are subject to the official website.",
+     "source_url": "https://referral.jup.ag",
+     "terms": "See the official website for full terms.",
+     "title": "Jupiter Referral Rewards"
+    },
+    "zh-CN": {
+     "body": "兑换推荐：推荐人自设最高 1% 兑换费分成，钱包自助开通，无新人现金奖金；Jupiter 卡推荐：好友消费满 1,000 美元得 20 USDC，推荐人得 10 USDC；持卡消费 2% 返现，每月最高 100 美元。",
+     "cta_label": "领取奖励",
+     "disclaimer": "具体优惠信息以官方网站为准。",
+     "source_url": "https://referral.jup.ag",
+     "terms": "具体条款以官方网站为准。",
+     "title": "Jupiter 推荐奖励"
+    }
+   },
+   "slug": "jupiter",
+   "sort_order": 110,
+   "tagline": {
+    "en": "Solana DEX aggregator; on-chain referral program opened self-serve from your wallet.",
+    "zh-CN": "Solana 生态去中心化交易聚合器，链上推荐计划钱包自助开通。"
+   }
+  },
+  {
+   "affiliate_program": {
+    "commission": "Referrer 10% Bronze / 20% Silver (15+ active referrals) / 30% Gold (50+ referrals) of referred users' gross fees, paid weekly; referee 10% fee rebate weekly",
+    "entry_type": "in-app referral (program live since 2026-07-28)",
+    "http_status_20261127": 200,
+    "program_url": "https://lighter.xyz",
+    "threshold": "15+ active referrals for Silver, 50+ for Gold; code is permanent and cannot be added/changed after sign-up"
+   },
+   "affiliate_url_placeholder": "https://lighter.xyz?utm_source=jb8&utm_medium=affiliate&utm_campaign=platform-lighter",
+   "brand_color": "#0099FF",
+   "brand_color_verified": true,
+   "category": "dex",
+   "description": {
+    "en": "A zero-knowledge perpetuals and spot DEX on its own Layer 2, live on mainnet since October 1, 2025; its referral program launched July 28, 2026, paying up to 30% of referred users' gross fees.",
+    "zh-CN": "基于自研二层网络的零知识证明永续与现货去中心化交易平台，2025 年 10 月主网上线；推荐计划 2026 年 7 月 28 日上线，分成最高 30%。"
+   },
+   "faq_q1": {
+    "en": [
+     "What is Lighter?",
+     "A zero-knowledge perpetuals and spot DEX running on its own Layer 2 network."
+    ],
+    "zh-CN": [
+     "Lighter 是什么？",
+     "基于自研二层网络的零知识证明永续与现货去中心化交易平台。"
+    ]
+   },
+   "featured": false,
+   "flags": [
+    "Payout asset disputed: USDC (exchange-compare / canborsa) vs LIT (cipher-intelligence, checked 2026-11-18).",
+    "First-week Premium free was removed November 2026; Standard accounts trade at 0% fees, so rewards only arise from paid/Premium types."
+   ],
+   "logo_kind": "official",
+   "logo_path": "/platforms/lighter.svg",
+   "logo_source": "Lighter official white mark SVG: https://lighter.xyz/media/logo-mark.svg",
+   "name": "Lighter",
+   "official_url": "https://lighter.xyz",
+   "rewards": {
+    "en": {
+     "body": "No cash welcome bonus; referrers earn 10% (Bronze) / 20% (Silver) / 30% (Gold) of referred users' gross fees, paid weekly; referees get a 10% fee rebate. Standard accounts trade at 0% fees, so rewards only arise from paid/Premium account types.",
+     "cta_label": "Claim reward",
+     "disclaimer": "Specific offers are subject to the official website.",
+     "source_url": "https://lighter.xyz",
+     "terms": "See the official website for full terms.",
+     "title": "Lighter Referral Rewards"
+    },
+    "zh-CN": {
+     "body": "无现金迎新奖金；推荐人按被推荐人总手续费 10%（铜）/ 20%（银）/ 30%（金）分成，按周结算；被推荐人享 10% 手续费返还。标准账户 0% 手续费，奖励仅来自付费/Premium 类型。",
+     "cta_label": "领取奖励",
+     "disclaimer": "具体优惠信息以官方网站为准。",
+     "source_url": "https://lighter.xyz",
+     "terms": "具体条款以官方网站为准。",
+     "title": "Lighter 推荐奖励"
+    }
+   },
+   "slug": "lighter",
+   "sort_order": 120,
+   "tagline": {
+    "en": "ZK-rollup perpetuals and spot DEX on its own L2; referral commissions up to 30%.",
+    "zh-CN": "零知识证明二层永续与现货去中心化交易平台，推荐分成最高 30%。"
+   }
+  },
+  {
+   "affiliate_program": {
+    "commission": "Season 2: up to 25% of referred taker fees + up to 25% XP bonus; tiers VIP 1–4 (10%/15%/20%/25%); referee 10% taker fee discount; sub-affiliate 10% (1 level); base referral 10% XP / referee 5% XP bonus, $10k referred volume to qualify",
+    "entry_type": "Google Form application",
+    "http_status_20261127": 200,
+    "program_url": "https://forms.gle/T4UKjinSefnVgiJx8",
+    "threshold": "10K social following (plus $1M personal volume for higher tiers; $100M/$500M/$1.5B referred volume for VIP 2–4)"
+   },
+   "affiliate_url_placeholder": "https://paradex.trade?utm_source=jb8&utm_medium=affiliate&utm_campaign=platform-paradex",
+   "brand_color": "#CC38FF",
+   "brand_color_verified": true,
+   "category": "dex",
+   "description": {
+    "en": "A perpetuals DEX in the Starknet ecosystem, live since 2023; its Season 2 affiliate program pays up to 25% of referred taker fees plus up to a 25% XP bonus.",
+    "zh-CN": "Starknet 生态永续合约去中心化交易平台，2023 年上线；第二季联盟计划最高 25% taker 费分成 + 最高 25% XP 加成。"
+   },
+   "faq_q1": {
+    "en": [
+     "What is Paradex?",
+     "A perpetuals DEX in the Starknet ecosystem, live since 2023."
+    ],
+    "zh-CN": [
+     "Paradex 是什么？",
+     "Starknet 生态的永续合约去中心化交易平台，2023 年上线。"
+    ]
+   },
+   "featured": false,
+   "flags": [
+    "TAP program (1.0% of fully diluted token supply pool, 2025-10-08 – 2026-04-21) has ENDED.",
+    "Media Kit terms for coordinator judgment: 'Don't use in your own products and services', 'Don't alter or change the logo files in any way', 'Don't distribute to third parties without Paradex consent'."
+   ],
+   "logo_kind": "jb8",
+   "logo_path": "/platforms/paradex.svg",
+   "logo_source": "JB8.ai secondary design (Paradex Media Kit terms forbid use in own products and services, so the official file is not used directly; brand purple #CC38FF per official brand identity)",
+   "name": "Paradex",
+   "official_url": "https://paradex.trade",
+   "rewards": {
+    "en": {
+     "body": "No cash welcome bonus; the Season 2 affiliate program pays up to 25% of referred taker fees plus up to a 25% XP bonus; referees get a 5% XP bonus and a 5% taker fee discount.",
+     "cta_label": "Claim reward",
+     "disclaimer": "Specific offers are subject to the official website.",
+     "source_url": "https://paradex.trade",
+     "terms": "See the official website for full terms.",
+     "title": "Paradex Referral Rewards"
+    },
+    "zh-CN": {
+     "body": "无现金迎新奖金；第二季联盟计划最高 25% 被推荐人 taker 费分成 + 最高 25% XP 加成；被推荐人享 5% XP 加成 + 5% taker 费折扣。",
+     "cta_label": "领取奖励",
+     "disclaimer": "具体优惠信息以官方网站为准。",
+     "source_url": "https://paradex.trade",
+     "terms": "具体条款以官方网站为准。",
+     "title": "Paradex 推荐奖励"
+    }
+   },
+   "slug": "paradex",
+   "sort_order": 130,
+   "tagline": {
+    "en": "Perpetuals DEX on Starknet; Season 2 affiliate program pays up to 25%.",
+    "zh-CN": "Starknet 生态永续合约去中心化交易平台，第二季联盟计划最高 25%。"
+   }
+  },
+  {
+   "affiliate_program": {
+    "commission": "Two distinct programs — (a) in-account refer-a-friend: 2.5% of house edge base, up to 10% with 5 active referred accounts; (b) professional Duelbits Partners: RevShare 20–40% + 5% sub-affiliate, $200 min payout, monthly BTC/ETH, no negative carryover",
+    "contact": "affiliates@duelbits.com (professional program)",
+    "entry_type": "in-account referral + email contact for professional program",
+    "http_status_20261127": 403,
+    "program_url": "https://duelbits.io/en/referralprogram",
+    "threshold": "5 active referred accounts for the 10% refer-a-friend rate",
+    "warning": "Do not mix the two rates. Refer-a-friend terms say the referrer 'cannot be a professional affiliate with promotional assets'. The professional program URL was not captured verbatim; the verified referralprogram page is used as program_url with this note."
+   },
+   "affiliate_url_placeholder": "https://duelbits.io?utm_source=jb8&utm_medium=affiliate&utm_campaign=platform-duelbits",
+   "brand_color": "#33C16C",
+   "brand_color_verified": true,
+   "category": "casino",
+   "description": {
+    "en": "A crypto casino and sportsbook offering 4,000–5,000+ games; its refer-a-friend program and professional Duelbits Partners program (RevShare 20%–40%) run in parallel.",
+    "zh-CN": "加密娱乐场与体育博彩平台，提供 4,000–5,000+ 游戏；推荐计划与专业合作伙伴计划并行，专业计划 RevShare 20%–40%。"
+   },
+   "faq_q1": {
+    "en": [
+     "What is Duelbits?",
+     "A crypto casino and sportsbook with 4,000–5,000+ games and multi-crypto payments."
+    ],
+    "zh-CN": [
+     "Duelbits 是什么？",
+     "加密娱乐场与体育博彩平台，提供 4,000–5,000+ 游戏，支持多种加密货币存取。"
+    ]
+   },
+   "featured": false,
+   "flags": [
+    "Restricted in US/UK/AU and many EU countries.",
+    "Free-spin threshold variance: $200/$500/$1,000 vs $50/$250/$500 — this file uses the CCN version ($50/$250/$500, $20 min deposit)."
+   ],
+   "logo_kind": "jb8",
+   "logo_path": "/platforms/duelbits.svg",
+   "logo_source": "JB8.ai secondary design (official resources not obtainable: duelbits.io blocks datacenter egress, homepage crawl exposes no logo file URL)",
+   "name": "Duelbits",
+   "official_url": "https://duelbits.io",
+   "rewards": {
+    "en": {
+     "body": "Rookie Rush: 500 free spins (staged wagering, $20 minimum deposit) plus $100 in free bets (100% sports deposit match, 5x wagering) and up to 50% rakeback (Ace's Rewards). Sources differ on the staged free-spin thresholds; this page uses the $50/$250/$500 version.",
+     "cta_label": "Claim reward",
+     "disclaimer": "Specific offers are subject to the official website.",
+     "source_url": "https://duelbits.io/en/referralprogram",
+     "terms": "See the official website for full terms.",
+     "title": "Duelbits New Player Bonus"
+    },
+    "zh-CN": {
+     "body": "Rookie Rush 500 次免费旋转（分阶段下注，最低存款 20 美元）+ 100 美元免费投注（100% 体育首存匹配，5 倍流水）+ 最高 50% 返水（Ace's Rewards）。免费旋转分阶段门槛各来源说法不一，本站采用 $50/$250/$500 版本。",
+     "cta_label": "领取奖励",
+     "disclaimer": "具体优惠信息以官方网站为准。",
+     "source_url": "https://duelbits.io/en/referralprogram",
+     "terms": "具体条款以官方网站为准。",
+     "title": "Duelbits 新用户奖励"
+    }
+   },
+   "slug": "duelbits",
+   "sort_order": 120,
+   "tagline": {
+    "en": "Crypto casino and sportsbook with 5,000+ games; referral and partner programs run in parallel.",
+    "zh-CN": "加密娱乐场与体育博彩平台，5,000+ 游戏，推荐与合作伙伴计划并行。"
+   }
+  },
+  {
+   "affiliate_program": {
+    "commission": "In-account referral 10% of house edge on referred wagers, up to 10 custom codes, lifetime; Partnership Program tiers 10% base / 20% Promising / up to 60% or custom for Esteemed, RevShare/CPA on request, payouts on request",
+    "entry_type": "in-account referral or negotiated partnership (no public affiliate signup form found)",
+    "http_status_20261127": 451,
+    "program_url": "https://rollbit.com",
+    "threshold": "Partnership tiers by negotiation"
+   },
+   "affiliate_url_placeholder": "https://rollbit.com?utm_source=jb8&utm_medium=affiliate&utm_campaign=platform-rollbit",
+   "brand_color": "#FFD100",
+   "brand_color_verified": false,
+   "category": "casino",
+   "description": {
+    "en": "A crypto casino and trading platform with 10,000+ casino games and futures up to 1000x leverage; its in-account referral pays 10% of the house edge on referred wagers.",
+    "zh-CN": "加密娱乐场与交易平台，提供 10,000+ 娱乐场游戏与最高 1000 倍杠杆期货；站内推荐返佣为被推荐人下注 house edge 的 10%。"
+   },
+   "faq_q1": {
+    "en": [
+     "What is Rollbit?",
+     "A crypto casino and trading platform with 10,000+ casino games and futures up to 1000x leverage."
+    ],
+    "zh-CN": [
+     "Rollbit 是什么？",
+     "加密娱乐场与交易平台，提供 10,000+ 娱乐场游戏与最高 1000 倍杠杆期货。"
+    ]
+   },
+   "featured": false,
+   "flags": [
+    "Brand colour hex UNVERIFIED: #FFD100 is a placeholder — official site returns 451 from this egress, Wayback has no archived logo asset, Brandfetch has no Rollbit page, no authoritative hex found in search. Extract the true value from the official logo asset before go-live.",
+    "Rakeback discrepancy: 15% first 24h vs 10% Rakeboost (some sources).",
+    "License changed September 2026 from Curaçao (expired/revoked) to Anjouan ALSI-042308006-FII; KYC Level 1 required before deposit; no US/UK/AU/IN/DE."
+   ],
+   "logo_kind": "jb8",
+   "logo_path": "/platforms/rollbit.svg",
+   "logo_source": "JB8.ai secondary design (official logo SVG confirmed at https://rollbit.com/static/rollbit-logo-glow-Btqk-iqM.svg but not downloadable: curl 451 geo-block, browser cannot extract SVG text)",
+   "name": "Rollbit",
+   "official_logo_svg_url": "https://rollbit.com/static/rollbit-logo-glow-Btqk-iqM.svg",
+   "official_url": "https://rollbit.com",
+   "rewards": {
+    "en": {
+     "body": "No welcome bonus; 15% rakeback for the first 24 hours after registration (some sources say 10% Rakeboost — unverified), then 5% ongoing rakeback; in-account referrals pay 10% of the house edge on referred wagers.",
+     "cta_label": "Claim reward",
+     "disclaimer": "Specific offers are subject to the official website.",
+     "source_url": "https://rollbit.com",
+     "terms": "See the official website for full terms.",
+     "title": "Rollbit Rakeback Rewards"
+    },
+    "zh-CN": {
+     "body": "无迎新奖金；注册后首 24 小时 15% 返水（部分来源称 10% Rakeboost，口径待核），之后 5% 持续返水；站内推荐返佣为被推荐人下注 house edge 的 10%。",
+     "cta_label": "领取奖励",
+     "disclaimer": "具体优惠信息以官方网站为准。",
+     "source_url": "https://rollbit.com",
+     "terms": "具体条款以官方网站为准。",
+     "title": "Rollbit 返水奖励"
+    }
+   },
+   "slug": "rollbit",
+   "sort_order": 130,
+   "tagline": {
+    "en": "Crypto casino and 1000x leverage trading; referral pays 10% of the house edge.",
+    "zh-CN": "加密娱乐场与 1000 倍杠杆交易平台，推荐返佣为 house edge 的 10%。"
+   }
+  },
+  {
+   "affiliate_program": {
+    "commission": "Flat 40% net RevShare, no negative carryover, monthly payouts, €100 minimum; in-account referral 10–20% of house edge; custom CPA/hybrid negotiable with a manager",
+    "entry_type": "public application page",
+    "http_status_20261127": 200,
+    "program_url": "https://gamdom.com/affiliates",
+    "threshold": "€100 minimum payout"
+   },
+   "affiliate_url_placeholder": "https://gamdom.com?utm_source=jb8&utm_medium=affiliate&utm_campaign=platform-gamdom",
+   "brand_color": "#00FF77",
+   "brand_color_verified": true,
+   "category": "casino",
+   "description": {
+    "en": "A crypto casino; its affiliate program pays a flat 40% net revenue share with no negative carryover and monthly payouts; in-account referrals pay 10%–20% of the house edge.",
+    "zh-CN": "加密娱乐场平台；联盟计划固定 40% 净收益分成，无负结转，按月结算；站内推荐返佣为 house edge 的 10%–20%。"
+   },
+   "faq_q1": {
+    "en": [
+     "What is Gamdom?",
+     "A crypto casino offering slots, live casino and original games."
+    ],
+    "zh-CN": [
+     "Gamdom 是什么？",
+     "加密娱乐场平台，提供老虎机、真人娱乐场与原创游戏等多种玩法。"
+    ]
+   },
+   "featured": false,
+   "flags": [
+    "Conflicting third-party figure: affcaptain lists 25% revshare / 10% wagershare — the 40% figure (multiple affiliate directories, Oct–Nov 2026) is used with this note.",
+    "cryptotips headline 'Deposit $1,500, get $1,500' conflicts with its own body (no matched deposit) — not used; 15% rakeback is the verified offer."
+   ],
+   "logo_kind": "official",
+   "logo_path": "/platforms/gamdom.svg",
+   "logo_source": "Gamdom official lockup SVG: https://gamdom.com/static/img/logo.svg (greens #00FF77 / #01D363 verified from the asset)",
+   "name": "Gamdom",
+   "official_url": "https://gamdom.com",
+   "rewards": {
+    "en": {
+     "body": "15% rakeback for the first 7 days after registration (activate within 6 hours of signing up; no wagering requirement on rakeback); the affiliate program pays a flat 40% net revenue share with no negative carryover.",
+     "cta_label": "Claim reward",
+     "disclaimer": "Specific offers are subject to the official website.",
+     "source_url": "https://gamdom.com/affiliates",
+     "terms": "See the official website for full terms.",
+     "title": "Gamdom New Player Bonus"
+    },
+    "zh-CN": {
+     "body": "注册后 7 天内 15% 返水（须在注册后 6 小时内激活，返水无流水要求）；联盟计划固定 40% 净收益分成，无负结转。",
+     "cta_label": "领取奖励",
+     "disclaimer": "具体优惠信息以官方网站为准。",
+     "source_url": "https://gamdom.com/affiliates",
+     "terms": "具体条款以官方网站为准。",
+     "title": "Gamdom 新用户奖励"
+    }
+   },
+   "slug": "gamdom",
+   "sort_order": 140,
+   "tagline": {
+    "en": "Crypto casino; affiliate program pays a flat 40% net revenue share with no negative carryover.",
+    "zh-CN": "加密娱乐场平台，联盟计划固定 40% 净收益分成，无负结转。"
+   }
+  },
+  {
+   "affiliate_program": {
+    "commission": "RevShare up to 35% for Sportsbet.io (tiers by FTD: 25–35%), min payout 100 USDT, monthly, two-tier sub-affiliate; negative carryover YES (igamingaffiliateprograms)",
+    "entry_type": "via Partners.io",
+    "http_status_20261127": 200,
+    "program_url": "https://partners.io/en/",
+    "terms_url": "https://sportsbet.io/about/affiliate-terms-and-conditions",
+    "threshold": "100 USDT minimum payout",
+    "warning": "Do NOT conflate with AskGamblers 'Sportsbet Partners' (partners.sportsbet.io, up to 45%) — a DIFFERENT program (Sportsbet Casino)."
+   },
+   "affiliate_url_placeholder": "https://sportsbet.io?utm_source=jb8&utm_medium=affiliate&utm_campaign=platform-sportsbet",
+   "brand_color": "#49B356",
+   "brand_color_verified": true,
+   "category": "casino",
+   "description": {
+    "en": "A crypto sportsbook and casino operated by Yolo Group, founded in 2016; its affiliate program runs via Partners.io with RevShare up to 35%.",
+    "zh-CN": "Yolo Group 旗下加密体育博彩与娱乐场平台，2016 年成立；联盟计划经 Partners.io 运营，RevShare 最高 35%。"
+   },
+   "faq_q1": {
+    "en": [
+     "What is Sportsbet.io?",
+     "A crypto sportsbook and casino operated by Yolo Group, founded in 2016."
+    ],
+    "zh-CN": [
+     "Sportsbet.io 是什么？",
+     "Yolo Group 旗下的加密体育博彩与娱乐场平台，2016 年成立。"
+    ]
+   },
+   "featured": false,
+   "flags": [
+    "Sports wagering discrepancy: 10x vs 25x (sources differ); casino 40x. Offer for selected depositors only; deposit locked during wagering.",
+    "Closed India accounts September 8, 2025; 46 restricted countries; Curaçao licence OGL/2023/110/0072 (mBet Solutions N.V.)."
+   ],
+   "logo_kind": "jb8",
+   "logo_path": "/platforms/sportsbet.svg",
+   "logo_source": "JB8.ai secondary design (official resources not obtainable: sportsbet.io blocks datacenter egress, crawl exposes no logo file URL)",
+   "name": "Sportsbet.io",
+   "official_url": "https://sportsbet.io",
+   "rewards": {
+    "en": {
+     "body": "100% first-deposit match up to 300 USDT (sports or casino; 10 USDT minimum deposit; sports wagering 10x–25x depending on the source, casino 40x; valid 7 days; selected depositors only).",
+     "cta_label": "Claim reward",
+     "disclaimer": "Specific offers are subject to the official website.",
+     "source_url": "https://partners.io/en/",
+     "terms": "See the official website for full terms.",
+     "title": "Sportsbet.io New Player Bonus"
+    },
+    "zh-CN": {
+     "body": "100% 首存匹配最高 300 USDT（体育或娱乐场；最低存款 10 USDT；体育流水 10x–25x 各来源说法不一，娱乐场 40x；7 天有效；仅部分存款用户）。",
+     "cta_label": "领取奖励",
+     "disclaimer": "具体优惠信息以官方网站为准。",
+     "source_url": "https://partners.io/en/",
+     "terms": "具体条款以官方网站为准。",
+     "title": "Sportsbet.io 新用户奖励"
+    }
+   },
+   "slug": "sportsbet",
+   "sort_order": 150,
+   "tagline": {
+    "en": "Crypto sportsbook and casino founded in 2016; affiliate RevShare up to 35%.",
+    "zh-CN": "加密体育博彩与娱乐场平台，2016 年成立，联盟返佣最高 35%。"
+   }
+  },
+  {
+   "affiliate_program": {
+    "commission": "RevShare up to 70% (month 1: 70%, month 2: 60%, month 3: 50%, then 25–55%), no negative carryover, sub-affiliate 5%, min payout 0.005 BTC, monthly by the 5th, CPA/hybrid on request",
+    "entry_type": "public application page",
+    "http_status_20261127": 200,
+    "program_url": "https://fortunejackpartners.com",
+    "threshold": "0.005 BTC minimum payout"
+   },
+   "affiliate_url_placeholder": "https://fortunejack.com?utm_source=jb8&utm_medium=affiliate&utm_campaign=platform-fortunejack",
+   "brand_color": "#D9A441",
+   "brand_color_verified": false,
+   "category": "casino",
+   "description": {
+    "en": "A long-running Bitcoin casino and sportsbook founded in 2014; its partner program pays RevShare up to 70% in the first month with no negative carryover.",
+    "zh-CN": "2014 年成立的老牌比特币娱乐场与体育博彩平台；合作伙伴计划 RevShare 最高 70%（首月），无负结转。"
+   },
+   "faq_q1": {
+    "en": [
+     "What is FortuneJack?",
+     "A long-running Bitcoin casino and sportsbook founded in 2014."
+    ],
+    "zh-CN": [
+     "FortuneJack 是什么？",
+     "2014 年成立的老牌比特币娱乐场与体育博彩平台。"
+    ]
+   },
+   "featured": false,
+   "flags": [
+    "Brand colour hex UNVERIFIED: #D9A441 is a placeholder — official site blocks datacenter egress, Wayback has no archived logo asset, Brandfetch has no FortuneJack page; only 'yellowish gold' is confirmed (gosubetting). Extract the true value from the official logo asset before go-live.",
+    "Conflicting welcome variant: online.casino cites a 500% cash match up to $10,000 + 380 spins (35x bonus+deposit, max withdrawal $3,800) — not used; the free-spins version has three-source consensus (cryptomaniaks tested directly + ccn + cryptocasinos).",
+    "Operator PlayWave SRL, Anjouan licence ALSI-202411021-FI1; est. 2014; AffPapa awards 2026."
+   ],
+   "logo_kind": "jb8",
+   "logo_path": "/platforms/fortunejack.svg",
+   "logo_source": "JB8.ai secondary design (official resources not obtainable: fortunejack.com and fortunejackpartners.com HTML expose no logo file URL)",
+   "name": "FortuneJack",
+   "official_url": "https://fortunejack.com",
+   "rewards": {
+    "en": {
+     "body": "Casino: 500% across 4 missions as free spins, up to 5,000 total (100%/150%/100%/150%, 10x wagering, $20 minimum, 14 days); sports: 100% free bet up to $200 (3x wagering).",
+     "cta_label": "Claim reward",
+     "disclaimer": "Specific offers are subject to the official website.",
+     "source_url": "https://fortunejackpartners.com",
+     "terms": "See the official website for full terms.",
+     "title": "FortuneJack New Player Bonus"
+    },
+    "zh-CN": {
+     "body": "娱乐场 500% 分 4 项任务免费旋转共最高 5,000 次（100%/150%/100%/150%，10 倍流水，最低 20 美元，14 天）；体育 100% 免费投注最高 200 美元（3 倍流水）。",
+     "cta_label": "领取奖励",
+     "disclaimer": "具体优惠信息以官方网站为准。",
+     "source_url": "https://fortunejackpartners.com",
+     "terms": "具体条款以官方网站为准。",
+     "title": "FortuneJack 新用户奖励"
+    }
+   },
+   "slug": "fortunejack",
+   "sort_order": 160,
+   "tagline": {
+    "en": "Bitcoin casino and sportsbook founded in 2014; partner RevShare up to 70% in month one.",
+    "zh-CN": "老牌比特币娱乐场与体育博彩平台，2014 年成立，合作伙伴返佣最高 70%。"
+   }
+  }
+ ],
+ "meta": {
+  "counts": {
+   "casino": 5,
+   "cex": 5,
+   "dex": 4,
+   "total": 14
+  },
+  "logo_policy": "Official first (2026-11-27 20:39/20:40): use official Brand Kit / officially published logo resources where obtainable and verified; otherwise a JB8.ai secondary design consistent with the official brand identity. logo_kind is recorded honestly (official/jb8); a secondary design is never labelled official.",
+  "note": "APPLIED 2026-11-27 by G group after coordinator confirmation (migration-010..014 + seeds applied to remote D1; Paradex logo_kind changed official -> jb8 per Media Kit terms). SQL companion: database/seed-expansion-candidates-20261127.sql. Human-readable record: docs/EXPANSION_CANDIDATES_20261127.md. Trust is NOT in this list (user decision 2026-11-27 20:40: keep Aster, do not add Trust). GMGN is removed (migration-010) and absent here. Rewards figures follow affiliate-site versions per user decision, with the single-line disclaimer 'Specific offers are subject to the official website.' Only zh-CN + en FAQ/rewards content is provided; the other 7 locales must be translated by a human, not machine-translated.",
+  "status": "delivery-only",
+  "title": "JB8.ai expansion candidates — verified 2026-11-27",
+  "verified_at": "2026-11-27",
+  "verified_by": "expansion-research-20261127"
+ },
+ "rejected": [
+  {
+   "category": "cex",
+   "name": "BitMart",
+   "reason": "Shutdown confirmed: official Zendesk notice 2026-07-26 (also TradingView / PYMNTS / CoinMarketCap / BeInCrypto) — new registrations, deposits and new orders suspended 2026-07-26 01:30 UTC; all spot/futures trading ends 2026-08-26 01:00 UTC; operations formally cease 2027-01-31 15:59 UTC.",
+   "slug": "bitmart"
+  },
+  {
+   "category": "dex",
+   "name": "Drift Protocol",
+   "reason": "April 1, 2026 hack drained ~$285M (largest DeFi exploit of 2026, DPRK-linked). Rebranded to Velocity DEX (announced July 1, 2026; relaunched September 29, 2026 at velocity.exchange). As of November 26, 2026 trading had resumed but new account creation and deposits were still suspended. DRIFT token down ~99.5% from ATH. Old referral program (35% per official docs, updated 2026-02-27) no longer applies to a live product. Do NOT attribute Bitget's 6,200 USDT welcome pack to Drift.",
+   "slug": "drift"
+  },
+  {
+   "category": "dex",
+   "name": "Vertex Protocol",
+   "reason": "Shutdown announced on the official site (cached 2025-09-22, fetched 2026-11-27): 'Vertex Joins the Ink Foundation & The Shutdown Sequence' — DEX operations sunset across nine EVM deployments in four phases beginning July 8, 2025 14:00 UTC; VRTX token sunset with a 1% INK-supply airdrop for holders; users advised to close positions and withdraw by July 14, 2025 14:00 UTC. Curl returns 404 for vertexprotocol.com and app.vertexprotocol.com; near-zero VRTX price/TVL corroborates shutdown. Referral program dead; no public welcome bonus ever found; brand colour unverifiable.",
+   "slug": "vertex"
+  },
+  {
+   "category": "dex",
+   "name": "Trust Wallet",
+   "reason": "EXCLUDED by user decision 2026-11-27 20:40 (final): Chain DEX #10 stays Aster, Trust is NOT added.",
+   "slug": "trust"
+  }
+ ]
+}

@@ -1,4 +1,4 @@
-import { guard, ok, fail, parseBody, asStr, nowIso, audit } from '../../_lib';
+import { guard, ok, fail, parseBody, asStr, nowIso, audit, revalidateHome} from '../../_lib';
 
 export const dynamic = "force-dynamic";
 
@@ -22,5 +22,6 @@ export async function POST(req: Request) {
     await audit(db, user, `platform.batch_${action}`, "platforms", id, row, { active }, req);
     results.push({ id, ok: true });
   }
+  revalidateHome();
   return ok({ action, results, succeeded: results.filter((r) => r.ok).length, failed: results.filter((r) => !r.ok).length });
 }

@@ -33,16 +33,58 @@ def call(sql):
         return json.loads(r.read().decode())
 
 
+def split_sql(text: str):
+    """Split SQL text into statements on ';' outside string literals.
+
+    The old naive ``text.split(';')`` broke on semicolons inside string
+    literals (e.g. French copy uses " ; " as punctuation, and reward /
+    guide bodies contain ';'). This splitter tracks single-quoted (and
+    double-quoted) literals, where '' is an escaped quote, and only
+    splits on ';' outside them.
+    """
+    stmts = []
+    buf = []
+    quote = None  # "'" or '"' while inside a literal, else None
+    i = 0
+    while i < len(text):
+        ch = text[i]
+        if quote is not None:
+            buf.append(ch)
+            if ch == quote:
+                if i + 1 < len(text) and text[i + 1] == quote:
+                    buf.append(text[i + 1])
+                    i += 2
+                    continue
+                quote = None
+            i += 1
+            continue
+        if ch in ("'", '"'):
+            quote = ch
+            buf.append(ch)
+        elif ch == ";":
+            stmt = "".join(buf).strip()
+            if stmt:
+                stmts.append(stmt)
+            buf = []
+        else:
+            buf.append(ch)
+        i += 1
+    tail = "".join(buf).strip()
+    if tail:
+        stmts.append(tail)
+    return stmts
+
+
 def main():
     path = sys.argv[1]
     text = open(path, encoding="utf-8").read()
-    # Strip -- comments and split on semicolons.
+    # Strip -- comments and split on semicolons (outside string literals).
     lines = []
     for line in text.splitlines():
         if line.strip().startswith("--"):
             continue
         lines.append(line)
-    stmts = [s.strip() for s in "\n".join(lines).split(";") if s.strip()]
+    stmts = split_sql("\n".join(lines))
     print(f"{len(stmts)} statements")
     for i, stmt in enumerate(stmts, 1):
         for attempt in range(4):

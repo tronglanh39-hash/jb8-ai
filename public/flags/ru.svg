@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" role="img" aria-label="俄罗斯国旗">
+  <!-- 俄罗斯三色旗：白/蓝/红横三条，与 gb.svg 同风格（40×40 方形画布，手绘，非商标）。 -->
+  <rect width="40" height="13.34" fill="#FFFFFF"/>
+  <rect y="13.33" width="40" height="13.34" fill="#0039A6"/>
+  <rect y="26.66" width="40" height="13.34" fill="#D52B1E"/>
+</svg>

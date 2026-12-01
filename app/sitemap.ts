@@ -1,32 +1,29 @@
 import type { MetadataRoute } from "next";
-import { getArticles, getPlatforms, getSites } from "@/lib/content";
+import { getPlatforms } from "@/lib/content";
 import { LOCALES, SITE_URL } from "@/app/[locale]/layout";
+import { pageAlternates } from "@/lib/seo";
 
-// Sitemap：9 语言首页 + 3 分类 + 全部平台 + 趣站 + 资讯（均按语言展开），
-// 每条 URL 带全语言 hreflang alternates 与 canonical（自身）。
-// 平台 / 趣站 / 资讯 slug 从 D1（lib/content.ts）实时读，无 D1 绑定时
-// 回退静态种子；vi 已下线，不再收录（/vi 由 proxy 301 到 /zh-CN）。
+// Sitemap（V3.8）：9 语言首页 + Web3 App 总览及 4 个类目 + 趣社区 +
+// 全部平台详情（均按语言展开），每条 URL 带全语言 hreflang alternates 与 canonical（自身）。
+// 旧路由已下线，不再收录：/category/**（→ /apps）、/sites/**（→ /community）、
+// /news/**（→ /community，由 C 组 301）。
+// 平台 slug 从 D1（lib/content.ts）实时读，无 D1 绑定时回退静态种子；
+// vi 已下线，不再收录。
 
 export const dynamic = "force-dynamic";
 
 function alternatesFor(path: string): Record<string, string> {
-  const languages: Record<string, string> = {};
-  for (const locale of LOCALES) {
-    languages[locale] = `${SITE_URL}/${locale}${path}`;
-  }
-  return languages;
+  // P0-1：补 x-default（/en），与 lib/seo.ts pageAlternates 同口径。
+  return pageAlternates("en", path).languages;
 }
+
+const APP_CATEGORIES = ["cex", "dex", "casino", "fun-web"] as const;
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const entries: MetadataRoute.Sitemap = [];
   const now = new Date();
 
-  const [platforms, sites, articles] = await Promise.all([
-    getPlatforms("zh-CN"),
-    getSites("zh-CN"),
-    getArticles("zh-CN"),
-  ]);
-  const types = ["cex", "dex", "casino"];
+  const platforms = await getPlatforms("zh-CN");
 
   for (const locale of LOCALES) {
     entries.push({
@@ -36,13 +33,43 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 1,
       alternates: { languages: alternatesFor("") },
     });
-    for (const type of types) {
+    entries.push({
+      url: `${SITE_URL}/${locale}/apps`,
+      lastModified: now,
+      changeFrequency: "daily",
+      priority: 0.9,
+      alternates: { languages: alternatesFor("/apps") },
+    });
+    for (const type of APP_CATEGORIES) {
       entries.push({
-        url: `${SITE_URL}/${locale}/category/${type}`,
+        url: `${SITE_URL}/${locale}/apps/${type}`,
         lastModified: now,
         changeFrequency: "weekly",
         priority: 0.8,
-        alternates: { languages: alternatesFor(`/category/${type}`) },
+        alternates: { languages: alternatesFor(`/apps/${type}`) },
+      });
+    }
+    entries.push({
+      url: `${SITE_URL}/${locale}/community`,
+      lastModified: now,
+      changeFrequency: "daily",
+      priority: 0.8,
+      alternates: { languages: alternatesFor("/community") },
+    });
+    // 专题文章（2026-11-28 专题轮；2026-11-30 加三篇新 Top-5）：十语言展开，带全语言 hreflang。
+    const TOP5_ARTICLE_SLUGS = [
+      "top-5-asian-online-casinos-2026",
+      "top-5-crypto-casinos-2026",
+      "top-5-crypto-exchanges-2026",
+      "top-5-adult-video-sites-2026",
+    ];
+    for (const slug of TOP5_ARTICLE_SLUGS) {
+      entries.push({
+        url: `${SITE_URL}/${locale}/articles/${slug}`,
+        lastModified: now,
+        changeFrequency: "weekly",
+        priority: 0.8,
+        alternates: { languages: alternatesFor(`/articles/${slug}`) },
       });
     }
     for (const p of platforms) {
@@ -52,38 +79,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         changeFrequency: "weekly",
         priority: 0.7,
         alternates: { languages: alternatesFor(`/platform/${p.slug}`) },
-      });
-    }
-    entries.push({
-      url: `${SITE_URL}/${locale}/sites`,
-      lastModified: now,
-      changeFrequency: "daily",
-      priority: 0.7,
-      alternates: { languages: alternatesFor("/sites") },
-    });
-    for (const s of sites) {
-      entries.push({
-        url: `${SITE_URL}/${locale}/sites/${s.slug}`,
-        lastModified: now,
-        changeFrequency: "weekly",
-        priority: 0.6,
-        alternates: { languages: alternatesFor(`/sites/${s.slug}`) },
-      });
-    }
-    entries.push({
-      url: `${SITE_URL}/${locale}/news`,
-      lastModified: now,
-      changeFrequency: "daily",
-      priority: 0.7,
-      alternates: { languages: alternatesFor("/news") },
-    });
-    for (const n of articles) {
-      entries.push({
-        url: `${SITE_URL}/${locale}/news/${n.slug}`,
-        lastModified: now,
-        changeFrequency: "weekly",
-        priority: 0.6,
-        alternates: { languages: alternatesFor(`/news/${n.slug}`) },
       });
     }
   }

@@ -1,0 +1,74 @@
+[
+  {
+    "name": "en-home",
+    "url": "http://localhost:3100/en",
+    "width": 1440,
+    "height": 900,
+    "fullPage": false,
+    "http": 200,
+    "bytes": 131438
+  },
+  {
+    "name": "en-community",
+    "url": "http://localhost:3100/en/community",
+    "width": 1440,
+    "height": 900,
+    "fullPage": false,
+    "http": 200,
+    "bytes": 100706
+  },
+  {
+    "name": "en-apps",
+    "url": "http://localhost:3100/en/apps",
+    "width": 1440,
+    "height": 900,
+    "fullPage": false,
+    "http": 200,
+    "bytes": 121162
+  },
+  {
+    "name": "en-platform-bc-game",
+    "url": "http://localhost:3100/en/platform/bc-game",
+    "width": 1440,
+    "height": 900,
+    "fullPage": false,
+    "http": 200,
+    "bytes": 86461
+  },
+  {
+    "name": "en-platform-binance",
+    "url": "http://localhost:3100/en/platform/binance",
+    "width": 1440,
+    "height": 900,
+    "fullPage": false,
+    "http": 200,
+    "bytes": 83167
+  },
+  {
+    "name": "en-explorer-result",
+    "url": "http://localhost:3100/en/explorer/result?q=1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa",
+    "width": 1440,
+    "height": 900,
+    "fullPage": false,
+    "http": 200,
+    "bytes": 122728
+  },
+  {
+    "name": "zh-home",
+    "url": "http://localhost:3100/zh-CN",
+    "width": 1440,
+    "height": 900,
+    "fullPage": false,
+    "http": 200,
+    "bytes": 133762
+  },
+  {
+    "name": "zh-platform-bc-game",
+    "url": "http://localhost:3100/zh-CN/platform/bc-game",
+    "width": 1440,
+    "height": 900,
+    "fullPage": false,
+    "http": 200,
+    "bytes": 112307
+  }
+]

@@ -1,0 +1,79 @@
+{
+  "slug": "how-to-use-jb8-blockchain-explorer",
+  "category": "tutorial",
+  "locale": "zh-CN",
+  "seo_title": "JB8.ai区块链浏览器教程：查交易哈希、钱包地址与区块高度 | JB8.ai",
+  "meta_description": "新手教程：用JB8.ai多链区块链浏览器查询交易哈希、钱包地址、区块高度与Token合约，支持BTC、ETH、TRON、BSC与Solana，附创世地址与Vitalik地址示例。",
+  "keywords": [
+    "区块链浏览器",
+    "查询交易哈希",
+    "钱包地址查询",
+    "JB8.ai教程",
+    "链上查询"
+  ],
+  "longtail": [
+    "怎么查交易哈希",
+    "钱包地址怎么查余额",
+    "区块链浏览器怎么用",
+    "JB8.ai浏览器教程"
+  ],
+  "search_intent": "教程型：学会用JB8.ai浏览器查询链上信息",
+  "h1": "JB8.ai区块链浏览器新手教程：查交易哈希、钱包地址与区块高度",
+  "author": "JB8.ai 内容运营组",
+  "publish_at": "2026-11-28T14:00:00+08:00",
+  "image_alt": "原创信息图：JB8.ai区块链浏览器查询四步流程图，非官方宣传图",
+  "risk_disclosure": "链上查询结果为公开链上数据；请勿向任何人透露助记词与私钥，浏览器查询不需要连接钱包。",
+  "affiliate_disclosure": "",
+  "platform_card_slug": "",
+  "body_markdown": "**适用读者**：第一次查链上记录的新手。本文只写JB8.ai浏览器实际有的功能（以2026年11月28日核实的页面为准），没有的功能不写。\n\n## JB8.ai浏览器能查什么\n\nJB8.ai多链区块链浏览器支持BTC、ETH、TRON、BSC与Solana。输入钱包地址、交易哈希/签名、区块高度或Token合约地址，系统自动识别链与查询类型；同一格式地址存在歧义时（如ETH与BSC地址格式相同），由你手动选择链。\n\n页面明确说明：全部结果为实时链上数据，每条结果均标注数据来源与更新时间，不使用模拟数据。\n\n## 各链支持情况（以页面为准）\n\n| 链 | 说明 | 数据源 | Token支持 |\n|---|---|---|---|\n| Bitcoin（BTC） | 地址余额、交易、区块高度查询 | Blockstream | 无 |\n| Ethereum（ETH） | 地址余额、交易、区块与ERC-20 Token查询 | Ethereum public RPC | 部分 |\n| TRON（TRX） | TRX余额、交易、区块与TRC-20 Token查询 | TronGrid | 完整 |\n| BNB Smart Chain | 地址、交易、区块与Token查询（页面摘要） | 待核实具体数据源 | 待核实 |\n| Solana | 地址、交易查询（页面摘要） | 待核实具体数据源 | 待核实 |\n\n未接通的链不会出现在选择器里；页面不展示的链，本文不声称支持。\n\n## 操作步骤\n\n### 第1步：打开浏览器页\n\n打开JB8.ai区块链浏览器页（/zh-CN/explorer）。页面按链分块展示，每块有最新区块号与“试一试”示例入口。\n\n### 第2步：粘贴你要查的内容\n\n在搜索框粘贴以下任一种内容：\n\n- **钱包地址**：如比特币地址、以太坊地址；\n- **交易哈希/签名**：一笔转账的交易哈希；\n- **区块高度**：如比特币区块高度数字；\n- **Token合约地址**：某个代币的合约地址。\n\n### 第3步：确认链（有歧义时）\n\n系统自动识别查询类型；如果地址格式在多条链上都可能存在，页面会提示你选择链。选错链可能查不到结果或看到另一条链上的同格式地址，请按实际转账的链选择。\n\n### 第4步：读懂结果\n\n- **钱包地址结果**：显示余额、交易记录，可按币种筛选、分页查看交易；有可靠报价时显示总估值，无报价时显示“暂无报价”。\n- **交易哈希结果**：显示该笔交易的状态、金额、手续费与确认情况。\n- **区块高度结果**：显示该区块的基本信息。\n- **Token合约结果**：打开代币详情页，显示名称、符号、标准、合约地址、总供应量，持有人数量在数据源提供时显示。\n\n## 新手示例（页面自带的“试一试”）\n\n- 比特币：试一试“比特币创世地址”（页面示例入口）。\n- 以太坊：试一试“示例：Vitalik地址”（页面示例入口）。\n- 波场：试一试“示例：Binance热钱包地址”（页面示例入口）。\n\n点示例入口即可看到真实查询结果，适合第一次练手；不要把示例地址当成你自己的地址使用。\n\n## 浏览器不能做什么（重要）\n\n页面明确说明：本浏览器只做你主动发起的查询，**不提供转账、交易、钱包连接、钱包监控、余额提醒或交易监听**。任何自称“JB8.ai浏览器客服”要求你连接钱包、授权或转账的，都是诈骗。JB8.ai绝不会以任何名义索要助记词与私钥。\n\n## 常见问题\n\n- **查不到结果**：先确认链是否选对、哈希/地址是否复制完整、是否在正确的网络上；刚广播的交易需要等待确认。\n- **余额与钱包显示不一致**：以链上实时数据与数据源标注为准；不同数据源对同一指标的统计口径可能不同（如创世 coinbase 的处理），以页面注释为准。\n- **没有报价**：行情由多源引擎提供（CoinGecko / CoinPaprika / Kraken / CoinLore / Binance），按实际命中来源显示，无报价时显示“暂无报价”，属正常情况。\n\n\n## 事实核验清单\n\n- 浏览器支持BTC、ETH、TRON、BSC与Solana；输入地址/交易哈希/区块高度/Token合约，自动识别类型，歧义时手动选链 — 来源：https://jb8-ai.tronglanh39.workers.dev/zh-CN/explorer（核实日期：2026-11-28）\n- BTC数据源Blockstream；ETH为Ethereum public RPC；TRON为TronGrid；结果为实时链上数据并标注来源与更新时间 — 来源：https://jb8-ai.tronglanh39.workers.dev/zh-CN/explorer（核实日期：2026-11-28）\n- 浏览器不提供转账、交易、钱包连接、钱包监控、余额提醒或交易监听 — 来源：https://jb8-ai.tronglanh39.workers.dev/zh-CN/explorer（核实日期：2026-11-28）\n- 页面示例：比特币创世地址、Vitalik地址、Binance热钱包地址 — 来源：https://jb8-ai.tronglanh39.workers.dev/zh-CN/explorer（核实日期：2026-11-28）\n",
+  "faq": [
+    {
+      "q": "JB8.ai浏览器支持哪些链？",
+      "a": "页面展示支持BTC、ETH、TRON、BSC与Solana。未接通的链不会出现在选择器里。"
+    },
+    {
+      "q": "能查交易哈希吗？",
+      "a": "可以。粘贴交易哈希/签名即可查询，系统自动识别查询类型。"
+    },
+    {
+      "q": "查钱包地址需要连接钱包吗？",
+      "a": "不需要。查询是公开链上数据检索，不提供钱包连接、转账与监控功能。"
+    },
+    {
+      "q": "为什么有的地址查不到？",
+      "a": "可能原因：链选错了、地址复制不完整、交易尚未确认，或该地址不在所选链上。请逐项核对。"
+    },
+    {
+      "q": "浏览器会显示我的资产估值吗？",
+      "a": "钱包地址结果在有可靠报价时显示总估值；无报价时显示“暂无报价”。"
+    }
+  ],
+  "internal_links": [
+    {
+      "text": "JB8.ai 区块链浏览器",
+      "url": "https://jb8-ai.tronglanh39.workers.dev/zh-CN/explorer"
+    },
+    {
+      "text": "JB8.ai 首页",
+      "url": "https://jb8-ai.tronglanh39.workers.dev/zh-CN"
+    },
+    {
+      "text": "Binance 平台详情",
+      "url": "https://jb8-ai.tronglanh39.workers.dev/zh-CN/platform/binance"
+    }
+  ],
+  "external_sources": [
+    {
+      "title": "JB8.ai 区块链浏览器（zh-CN）",
+      "url": "https://jb8-ai.tronglanh39.workers.dev/zh-CN/explorer"
+    },
+    {
+      "title": "JB8.ai 首页",
+      "url": "https://jb8-ai.tronglanh39.workers.dev/zh-CN"
+    }
+  ],
+  "image": {
+    "src": "/docs/drafts/assets/how-to-use-jb8-blockchain-explorer.svg",
+    "alt": "原创信息图：JB8.ai区块链浏览器查询四步流程图，非官方宣传图"
+  }
+}

@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" role="img" aria-label="韩国国旗">
+  <!-- B 组 2026-11-25 重做：方形画布；太极居中，四卦内收至圆内（旧版 3:2 图的边角卦象会被圆形裁切）。 -->
+  <rect width="40" height="40" fill="#FFFFFF"/>
+  <defs>
+    <g id="tri-solid">
+      <rect x="-3" y="-2.3" width="6" height="1.1" fill="#000000"/>
+      <rect x="-3" y="-0.55" width="6" height="1.1" fill="#000000"/>
+      <rect x="-3" y="1.2" width="6" height="1.1" fill="#000000"/>
+    </g>
+    <g id="tri-mid-broken">
+      <rect x="-3" y="-2.3" width="6" height="1.1" fill="#000000"/>
+      <rect x="-3" y="-0.55" width="2.6" height="1.1" fill="#000000"/>
+      <rect x="0.4" y="-0.55" width="2.6" height="1.1" fill="#000000"/>
+      <rect x="-3" y="1.2" width="6" height="1.1" fill="#000000"/>
+    </g>
+    <g id="tri-mid-solid">
+      <rect x="-3" y="-2.3" width="2.6" height="1.1" fill="#000000"/>
+      <rect x="0.4" y="-2.3" width="2.6" height="1.1" fill="#000000"/>
+      <rect x="-3" y="-0.55" width="6" height="1.1" fill="#000000"/>
+      <rect x="-3" y="1.2" width="2.6" height="1.1" fill="#000000"/>
+      <rect x="0.4" y="1.2" width="2.6" height="1.1" fill="#000000"/>
+    </g>
+    <g id="tri-broken">
+      <rect x="-3" y="-2.3" width="2.6" height="1.1" fill="#000000"/>
+      <rect x="0.4" y="-2.3" width="2.6" height="1.1" fill="#000000"/>
+      <rect x="-3" y="-0.55" width="2.6" height="1.1" fill="#000000"/>
+      <rect x="0.4" y="-0.55" width="2.6" height="1.1" fill="#000000"/>
+      <rect x="-3" y="1.2" width="2.6" height="1.1" fill="#000000"/>
+      <rect x="0.4" y="1.2" width="2.6" height="1.1" fill="#000000"/>
+    </g>
+  </defs>
+  <use href="#tri-solid" transform="translate(9 9)"/>
+  <use href="#tri-mid-broken" transform="translate(31 9)"/>
+  <use href="#tri-mid-solid" transform="translate(9 31)"/>
+  <use href="#tri-broken" transform="translate(31 31)"/>
+  <path d="M13.5,20 A6.5,6.5 0 0,1 26.5,20 A3.25,3.25 0 0,1 20,20 A3.25,3.25 0 0,0 13.5,20 Z" fill="#CD2E3A"/>
+  <path d="M13.5,20 A6.5,6.5 0 0,0 26.5,20 A3.25,3.25 0 0,0 20,20 A3.25,3.25 0 0,1 13.5,20 Z" fill="#0047A0"/>
+</svg>

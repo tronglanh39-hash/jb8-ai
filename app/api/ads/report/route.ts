@@ -5,6 +5,7 @@
  * 无 D1 绑定时回落内存统计（recordedFrom: "memory"，uniqueUsers 为 0）。
  */
 import { NextResponse } from "next/server";
+import { apiFail } from "@/lib/api-errors";
 import { adReportToCsv, getAdReport } from "@/lib/ads";
 import { requireAdmin } from "@/lib/auth";
 import { getDb } from "@/lib/d1";
@@ -14,7 +15,7 @@ export const dynamic = "force-dynamic";
 export async function GET(request: Request) {
   const auth = await requireAdmin("ads");
   if ("error" in auth) {
-    return NextResponse.json({ ok: false, error: auth.error }, { status: auth.status });
+    return apiFail(auth.status === 401 ? "UNAUTHENTICATED" : "FORBIDDEN", auth.error, auth.status);
   }
   const url = new URL(request.url);
   const from = url.searchParams.get("from") ?? undefined;
@@ -24,10 +25,10 @@ export async function GET(request: Request) {
   const format = url.searchParams.get("format") ?? "";
   const dateRe = /^\d{4}-\d{2}-\d{2}$/;
   if ((from && !dateRe.test(from)) || (to && !dateRe.test(to))) {
-    return NextResponse.json({ ok: false, error: "from/to 须为 YYYY-MM-DD" }, { status: 400 });
+    return apiFail("INVALID_DATE_RANGE", "from/to 须为 YYYY-MM-DD", 400);
   }
-  if (slot && !["A", "B", "C", "D", "E"].includes(slot)) {
-    return NextResponse.json({ ok: false, error: "slot 须为 A–E 之一" }, { status: 400 });
+  if (slot && !["A", "B", "C", "D", "E", "F"].includes(slot)) {
+    return apiFail("INVALID_SLOT", "slot 须为 A–F 之一", 400);
   }
   const report = await getAdReport(getDb(), { from, to, slot, campaign });
   if (format === "csv") {

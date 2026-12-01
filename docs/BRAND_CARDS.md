@@ -1,6 +1,6 @@
 # JB8.ai — 平台品牌牌总览
 
-按用户 2026-11-25 决定：31 家平台品牌牌为 JB8.ai 直接二次设计，无需等待官方授权 Logo，授权不再是上线阻塞项。设计系统见 `docs/BRAND.md`，商标核验见 `docs/TRADEMARK.md`。平台名称与商标归各自权利人所有。
+按用户 2026-11-25 决定：29 家平台品牌牌为 JB8.ai 直接二次设计，无需等待官方授权 Logo，授权不再是上线阻塞项。GMGN 已于 2026-11-27 按用户决定下线，其品牌牌文件 `gmgn.svg` 保留备查，不计入在营平台。设计系统见 `docs/BRAND.md`，商标核验见 `docs/TRADEMARK.md`。平台名称与商标归各自权利人所有。
 
 统一规格：480×160 SVG；深蓝黑底 + 低饱和紫/冰蓝点缀；首字母/缩写字母标 + 平台全名文字字标 + 品牌主色点缀；统一圆角容器、统一字重、统一尺寸；不复制官方图形商标。
 
@@ -17,11 +17,10 @@
 | Gate.io | CEX | `#2354E6` | `gate-io.svg` | G |
 | Cwallet（1000X） | CEX | `#8B7CFF` | `cwallet.svg` | C |
 | 1inch | Chain DEX | `#2F8AF1` | `1inch.svg` | 1 |
-| PancakeSwap | Chain DEX | `#1FC7D4` | `pancakeswap.svg` | P |
+| Pancake | Chain DEX | `#FFA158` | `pancakeswap.png` | P |
 | GMX | Chain DEX | `#5B6CFF` | `gmx.svg` | G |
 | Uniswap | Chain DEX | `#FF007A` | `uniswap.svg` | U |
 | Hyperliquid | Chain DEX | `#00D18F` | `hyperliquid.svg` | H |
-| GMGN | Chain DEX | `#FFC800` | `gmgn.svg` | G |
 | TokenPocket | Chain DEX | `#29A3E5` | `tokenpocket.svg` | T |
 | imToken | Chain DEX | `#11C4D3` | `imtoken.svg` | i |
 | MetaMask | Chain DEX | `#F6851B` | `metamask.svg` | M |
@@ -37,6 +36,8 @@
 | Cloudbet | Crypto Casino | `#FFB800` | `cloudbet.svg` | C |
 | Dexsport | Crypto Casino | `#2E9BFF` | `dexsport.svg` | D |
 | Roobet | Crypto Casino | `#FFCE00` | `roobet.svg` | R |
+
+> 注：Pancake 一行不再是 JB8.ai 二次设计，改走官方新锁形 PNG（`public/platforms/pancakeswap.png`）；旧 SVG 见 `docs/archive/pancakeswap-jb8-secondary-20261129.svg`。
 
 ## JB8.ai 自有品牌资产
 

@@ -80,9 +80,10 @@ function rpcOptions(timeoutMs: number) {
 async function solRpc<T>(
   method: string,
   params: unknown[],
+  options?: { maxAttempts?: number },
 ): Promise<{ result: T | null; url: string; tried: number }> {
   const { urls, timeoutMs } = await resolveRpcUrls("solana");
-  return rpcPostFallback<T>(urls, method, params, rpcOptions(timeoutMs));
+  return rpcPostFallback<T>(urls, method, params, { ...rpcOptions(timeoutMs), maxAttempts: options?.maxAttempts });
 }
 
 /** 命中非首选节点时在 notes 里如实标注实际命中的节点（只写 host，不含密钥）。 */
@@ -219,12 +220,12 @@ export async function getToken(): Promise<never> {
   });
 }
 
-export async function getBlock(slot: number | string): Promise<BlockInfo> {
+export async function getBlock(slot: number | string, options?: { maxAttempts?: number }): Promise<BlockInfo> {
   const fetchedAt = new Date().toISOString();
   const { result: block, url, tried } = await solRpc<SolanaBlock>("getBlock", [
     Number(slot),
     { encoding: "json", transactionDetails: "signatures", maxSupportedTransactionVersion: 0, rewards: false },
-  ]);
+  ], options);
   if (!block) {
     throw new ChainError(`未找到该 Solana 区块（slot）：${slot}`, {
       code: "NOT_FOUND",

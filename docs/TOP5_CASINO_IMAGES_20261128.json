@@ -1,0 +1,50 @@
+{
+  "sponsor_images": [
+    {
+      "brand": "M88",
+      "caption": "2022 年 8 月，AC 米兰与 M88 Mansion 宣布合作：M88 Mansion 成为红黑军团亚洲区扑克与赌场合作伙伴（2022–2024 年，合作已结束）。图片来源：AC Milan 官网。",
+      "image_url": "/articles/top5-casinos-2026/m88-sponsorship.png",
+      "license_status": "official（官方转载：用户 2026-11-28 决定免授权流程，附来源链接）",
+      "source_url": "https://www.acmilan.com/en/news/articles/sponsor/2022-08-01/ac-milan-welcomes-m88-mansion-as-regional-partner-in-asia",
+      "resolution": "1420×800",
+      "direct_url": "https://assets-eu-01.kc-usercontent.com/006f7528-416b-01e4-8ef2-ab6ab3f4e177/4d646ee8-6858-4aed-892c-fd78ffcb4666/2020.08.01-interna-CU-Mansion88.png"
+    },
+    {
+      "brand": "BK8",
+      "caption": "2026 年 1 月 31 日吉隆坡发布会：BK8 Gresini Racing MotoGP 车队发布 2026 赛季“Pure Essence”涂装。BK8 News 为车队 2025–2026 两赛季冠名赞助商，图中为车手 Álex Márquez（#73）与杜卡迪 Desmosedici 赛车。图片来源：Gresini Racing 官网。",
+      "image_url": "/articles/top5-casinos-2026/bk8-sponsorship.jpg",
+      "license_status": "official（官方转载：用户 2026-11-28 决定免授权流程，附来源链接）",
+      "source_url": "https://www.gresiniracing.com/en/bk8-gresini-racing-motogp-pure-essence/",
+      "resolution": "1024×683",
+      "direct_url": "https://www.gresiniracing.com/wp-content/uploads/2026/01/GresiniRacing_MotoGP_2026-26-1024x683.jpg"
+    },
+    {
+      "brand": "FUN88",
+      "caption": "2021 年 11 月，热刺与 FUN88 举行官方合作续约仪式。FUN88 于 2012–2024 年担任热刺亚洲及拉美地区官方投注合作伙伴。画面中 getir、AIA 等第三方赞助标志属实拍原有内容。图片来源：托特纳姆热刺官网。",
+      "image_url": "/articles/top5-casinos-2026/fun88-sponsorship.jpg",
+      "license_status": "official（官方转载：用户 2026-11-28 决定免授权流程，附来源链接）",
+      "source_url": "https://www.tottenhamhotspur.com/news/991419/club-extends-partnership-with-fun88",
+      "resolution": "1648×992",
+      "direct_url": "https://resources.thfc.pulselive.com/photo-migration/migration/e0736913-58c6-421c-838c-d7049c6af5de/fun88_2.jpg"
+    },
+    {
+      "brand": "平博（Pinnacle）",
+      "caption": "Pinnacle Cup V（2023 年）官方赛事视觉——公告横幅，非比赛实况照片。Pinnacle 自 2010 年起开展电竞投注，并自办旗舰 CS:GO 系列赛事 Pinnacle Cup。图片来源：Pinnacle 官网新闻稿。",
+      "image_url": "/articles/top5-casinos-2026/pinnacle-sponsorship.jpg",
+      "license_status": "official（官方转载：用户 2026-11-28 决定免授权流程，附来源链接）",
+      "source_url": "https://www.pinnacle.com/en/corporate/press/press-release/pinnacle-cup-v-csgo-launch",
+      "resolution": "1024×512",
+      "direct_url": "https://www.pinnacle.com/Cms_Data/Contents/Guest/Media/press-release/pinnacle-cup/PINNACLE-CUP-V-announcement-image.jpg"
+    },
+    {
+      "brand": "MK体育",
+      "caption": "2025–26 赛季阿拉维斯主场球衣（Puma）：蓝白竖纹，胸前主赞助商 MK体育 NEWS。MK TIYU NEWS 以体育新闻品牌名义出任俱乐部球衣胸前主赞助商，属俱乐部级赞助，非西甲联盟赞助。图片来源：Football Kit Archive（原图来自俱乐部官方商店）。",
+      "image_url": "/articles/top5-casinos-2026/mk-sponsorship.jpg",
+      "license_status": "official（官方转载：用户 2026-11-28 决定免授权流程，附来源链接）",
+      "source_url": "https://www.footballkitarchive.com/deportivo-alaves-2025-26-home-kit-385026/",
+      "resolution": "699×800",
+      "direct_url": "https://www.footballkitarchive.com/cdn/2025/07/02/0A9VWQsqpjFXA5P/deportivo-alaves-2025-26-home-kit.jpg"
+    }
+  ],
+  "note_20261128_rewrite": "改写轮 2026-11-28：九语言 MK 图片说明已删除“其与 MK体育博彩平台的关联未获证实”从句（各语言译文见 docs/drafts/top5-asian-casinos-2026*.json 的 sponsor_images）；五张赞助图在页面上的位置改为品牌章节内、介绍段落之后、收尾段落之前（原资料卡位置），不再是章节末尾的独立“赞助图片区”。"
+}

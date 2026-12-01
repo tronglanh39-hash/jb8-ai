@@ -1,0 +1,907 @@
+#!/usr/bin/env python3
+"""Build top5-asian-casinos-2026.<locale>.json from the localized .md body + META below.
+Run: python3 docs/drafts/build_top5_translations.py
+Checks: SEO lengths (validateSeo limits), FAQ==7, no /platform/bk8,
+'888' occurrences reported with context, CJK residue scan, verification-marker counts.
+"""
+import json
+import re
+import sys
+from pathlib import Path
+
+DRAFTS = Path(__file__).resolve().parent
+BASE = "https://jb8-ai.tronglanh39.workers.dev"
+
+BRAND_LINKS = {
+    "m88": "https://www.m88.io/",
+    "bk8": "https://bk8.io/",
+    "fun88": "https://global.fun88.com/",
+    "pinnacle": "https://www.pinnacle.com/",
+}
+
+
+# 48 external source URLs, in the same order as the zh-CN source JSON.
+EXTERNAL_URLS = [
+    "https://www.m88.io/terms-of-use",
+    "https://help.m88.com/tutorials/deposit/cny-payment-gateway.en-US.asp",
+    "https://help.m88.com/tutorials/deposit/idr-payment-gateway.en-US.asp",
+    "https://www.m88linkmy1.com/contact",
+    "https://affiliatesm88.com/m88-esports/",
+    "https://blog.xyes.com/review/en/sportsbook/m88-review",
+    "https://slotcatalog.com/en/casino/M88",
+    "https://gaffg.com/affiliate-program/m88-partners/",
+    "https://danhbai.asia/en/casino/m88/",
+    "https://casinobonus2.co/m88-casino",
+    "https://bk8.io/",
+    "https://www.bk8sports.com/en",
+    "https://www.gresiniracing.com/en/bk8-news-is-the-new-title-sponsor-of-gresini-racing-motogp-lets-get-started/",
+    "https://www.gresiniracing.com/en/bk8-gresini-racing-motogp-pure-essence/",
+    "https://corporate.bwfbadminton.com/news-single/2025/04/21/bwf-announces-official-betting-partnership-with-bk8-for-major-championships/",
+    "https://bwfthomasubercups.bwfbadminton.com/news-single/2026/04/22/bwf-announces-bk8-news-as-presenting-partner-of-the-bwf-thomas-uber-cup-finals-2026/",
+    "https://corporate.bwfbadminton.com/commercial-partners/",
+    "https://vietnamnews.vn/media-outreach/1657032/bk8-partners-with-the-badminton-world-federation-bwf-as-the-official-sponsor-for-the-hsbc-bwf-world-tour-finals-2024.html",
+    "https://www.masons-accountants.com/sponsorships/",
+    "https://www.blackjackinfo.com/casino/bk8-casino/",
+    "https://www.incryptocoin.com/bk8-complete-guide-to-the-online-casino-sportsbook/",
+    "https://global.fun88.com/sponsorship/",
+    "https://global.fun88.com/withdrawal/",
+    "https://global.fun88.com/fun88-thailand/",
+    "https://en.wikipedia.org/wiki/FUN88",
+    "https://www.gamingintelligence.com/uncategorised/2680-fun88-operations-launched-from-isle-of-man/?amp=1",
+    "https://www.globenewswire.com/news-release/2022/06/28/2470252/0/en/FUN88-Launched-its-Official-Agent-FUN888-TV-in-Thailand.html",
+    "https://sbcnews.co.uk/marketing/2021/07/08/fun88-links-with-daren-sammy-to-strengthen-sports-marketing/",
+    "https://insidersport.com/2021/07/08/fun88-breaks-new-boundaries-with-daren-sammy-ambassadorship/",
+    "https://wwrating.com/en/brands/fun88/",
+    "https://www.pinnacle.com/en/future/termsandconditions/anjouan",
+    "https://www.pinnacle.com/en/",
+    "https://betting-insider.com/en/betting/best-bookmakers/pinnacle/",
+    "https://bo5.gg/esports-betting/pinnacle/",
+    "https://casinoreviewsglobal.com/casinos/pinnacle/owner/",
+    "https://esportbet.com/reviews/pinnacle/",
+    "https://csgobetting.com/review/pinnacle-sports/",
+    "https://www.sbo.net/reviews/pinacle888/",
+    "https://www.gamblerspick.com/online-casinos/pinnacle-casino-review-r347/",
+    "https://www.footballkitarchive.com/deportivo-alaves-2025-26-third-kit/",
+    "https://en.wikipedia.org/wiki/2025-26_La_Liga",
+    "https://en.wikipedia.org/wiki/2026-27_La_Liga",
+    "https://www.footballbusinessnews.com/la-liga-shirt-sponsors-2026-27-all-20-clubs/",
+    "https://www.instagram.com/p/DUiWRVHDCdV/",
+    "https://www.facebook.com/deportivoalaves/posts/pfbid0QF9bY6F735WBCdXP6ob4eEEY5aT9NPmU9nEZgJNAbKVh2Ko9JD448NFMLdm8YSnhl",
+    "https://app.igregulator.io/brands/mk2027.com",
+    "https://shsye.org/casino-mk-online-82/",
+    "https://www.scam-detector.com/validator/sportsmk-com-review/",
+]
+
+META = {}
+
+META["en"] = {
+    "seo_title": "Top 5 Asian Online Casinos 2026: M88, BK8, FUN88, Pinnacle, MK Sports",
+    "meta_description": "2026 review of Asia's five biggest online casino brands — M88, BK8, FUN88, Pinnacle and MK Sports — covering sponsorships, licences, payments and market trends.",
+    "keywords": ["best Asian online casinos 2026", "Asia online casino review", "M88 review", "BK8 review", "FUN88 review", "Pinnacle review", "MK Sports", "Alaves shirt sponsor", "Asian sports betting", "crypto casino Asia"],
+    "longtail": ["M88 licence which one", "BK8 Gresini sponsorship", "FUN88 Iniesta ambassador", "is Pinnacle888 Pinnacle", "MK Sports Alaves sponsorship", "which Asian online casino has Chinese", "BK8 crypto supported", "FUN88 withdrawal methods"],
+    "search_intent": "Review intent: compare the sponsorships, licences, currencies and payments of Asia's five biggest online entertainment brands in 2026, and verify the items marked to be verified",
+    "h1": "Top 5 Asian Online Casinos 2026: Brand Strength, Sports Sponsorships and Market Review",
+    "subtitle": "From LaLiga shirts to the MotoGP grid — five brands' sponsorship maps, payment transparency and the licence questions still unanswered",
+    "author": "JB8.ai Content Team",
+    "editor": "JB8.ai Content Team",
+    "image_alt": "Header image placeholder: five-brand sponsorship theme header; image set to be supplied separately, rights to be confirmed",
+    "risk_disclosure": "18+. Gambling can be addictive and you can lose money. Play rationally and within your means; minors and residents of regions where gambling is prohibited must not take part. This article is not a recommendation to play. Bonus details are subject to the official website.",
+    "affiliate_disclosure": "The brand links in this article are currently public official links (BK8 uses the bk8.io international site; the other four brands use official public links and are not linked to any on-site detail page); they may later be replaced with affiliate links. Visiting a brand through such a link may earn JB8.ai a commission, at no effect on your cost or on this article's conclusions. Bonus details are subject to the official website.",
+    "internal_links": [
+        {"text": "JB8.ai home", "url": f"{BASE}/en"},
+        {"text": "JB8.ai blockchain explorer", "url": f"{BASE}/en/explorer"},
+    ],
+    "faq": [
+        {"q": "Are these five online casinos legal? Can I play from where I live?",
+         "a": "There is no single answer. The five differ in operator and licence status: BK8's Anjouan licence is supported by the brand site's footer text; M88, FUN88 and Pinnacle have conflicting sources on operator or licence; MK Sports' licence is entirely to be verified. Most official terms list prohibited territories (for example, Pinnacle's exclusion list covers about 40 jurisdictions including China), and \u201cbeing able to open the website\u201d is not the same as \u201coperating legally where you are\u201d. People under 18 and residents of regions where gambling is prohibited must not take part; confirm your local laws first, then check the official terms in real time yourself."},
+        {"q": "Is \u201cPinnacle888\u201d the same as Pinnacle?",
+         "a": "Still to be verified \u2014 the two must not be treated as the same. No page on pinnacle.com contains \u201c888\u201d or \u201cPinnacle888\u201d; \u201cPinnacle888\u201d appears only on third-party review sites, and one of them gives a 1996 founding year that contradicts the widely accepted 1998, while another gives an operator inconsistent with the current official terms. No official announcement, regulatory register or brand page confirms the two are the same brand. This article uses \u201cPinnacle\u201d throughout and drops \u201c888\u201d."},
+        {"q": "Did MK Sports really sponsor LaLiga?",
+         "a": "The wording needs to be precise: MK TIYU NEWS is the main shirt sponsor of LaLiga club Deportivo Alav\u00e9s (2025\u201326 season, continuing into 2026\u201327) \u2014 a club-level sponsorship, not a LaLiga-level one. It cannot be written as a \u201cLaLiga sponsor\u201d or \u201cofficial LaLiga sponsor\u201d. Also, the MK TIYU NEWS on the shirt is a sports news brand, while MK Sports is an online betting platform for Asian markets; any equity or operating link between them is unconfirmed, so it cannot be written directly as \u201cMK Sports sponsored Alav\u00e9s\u201d. No club official press release has been found, and the contract length and amount are to be verified."},
+        {"q": "Which of the five have sponsorships still running?",
+         "a": "As verified on 28 November 2026: currently active are BK8 (Gresini MotoGP title deal 2025\u20132026, BWF Major Championships partnership through 2026), FUN88 (Iniesta ambassador, 2026 to present) and MK TIYU NEWS (Alav\u00e9s main shirt sponsorship continuing into the 2026\u201327 season); ended are all of M88's past sponsorships (LaLiga, AC Milan and others) and FUN88's Tottenham and Newcastle deals; Pinnacle has no traditional club or league sponsorship \u2014 its sponsorship history is mainly in esports. Sponsorship status follows official announcements."},
+        {"q": "Do all five support crypto?",
+         "a": "Four clearly do; one is to be verified. M88 supports BTC/ETH/USDT/USDC (official guides); BK8 supports USDT/ETH/LTC/BTC/USDC; FUN88's official guide explicitly mentions USDT-TRC20, with BTC/ETH to be verified; Pinnacle supports BTC/LTC/USDT; MK Sports' currency and payment information is all official information to be verified. The specific coins and settlement networks shown by the official cashier in real time apply; depositing through an unsupported network may lead to loss of funds."},
+        {"q": "Why does the same brand show different operators and licence numbers?",
+         "a": "Possible reasons include domain migration, a change of operator, or different companies operating different markets \u2014 but this article found no public register search result to decide the question, so it does not speculate. M88 shows different operators and licence numbers on m88.io and m88.com; Pinnacle's international site, Malta site and Cura\u00e7ao register likewise involve different entities; FUN88's operator is also stated in two ways in third-party sources. Before depositing, readers should open the official terms page themselves and check the company name, licence number and domain against the relevant register."},
+        {"q": "Will the brand links in this article later become affiliate links?",
+         "a": "Possibly, and this article discloses it honestly: the brand links in this article are currently public official links (BK8 uses the bk8.io international site; BK8 does not link to a JB8.ai on-site detail page that has been taken down; the other four brands are not currently listed as platforms, so official public links are used throughout); they may later be replaced with affiliate links. Bonus details are subject to the official website. A change in the nature of the links does not affect this article's fact-checking conclusions; readers should go by the official site's live pages."},
+    ],
+    "external_titles": [
+        "M88.io Terms of Use (operator, licence, prohibited territories, crypto definitions)",
+        "M88 Help Centre: CNY deposit guide",
+        "M88 Help Centre: IDR deposit guide",
+        "M88 mirror site contact page (Tanoa / IGL-04/2021 footer; list of past sponsorships)",
+        "M88 esports sponsorship page (list of past sponsorships)",
+        "Third-party confirmation (m88.com / Tanoa / IGL-04/2021)",
+        "Third-party confirmation (Mountain Breeze / IGL25/2013 older account; founded in 2007 claim)",
+        "Language and target-market summary",
+        "Language and currency summary",
+        "Currency and deposit/withdrawal summary",
+        "BK8 international crypto site homepage",
+        "BK8 main brand site (regional entries, crypto, Mettlemind Tech Ltd. / ALSI-202504032-FI2 footer)",
+        "Gresini Racing team official: BK8 News 2025\u20132026 title sponsorship (2025-02-24)",
+        "Gresini Racing team official: 2026 season Kuala Lumpur launch (2026-02-01)",
+        "BWF official: BK8 as Official Betting Partner of Major Championships, through 2026 (2025-04-21)",
+        "BWF official: BK8 News as Presenting Partner of the 2026 Thomas & Uber Cup Finals (2026-04-22)",
+        "BWF official commercial partners list (including BK8, updated to 2026-07-31)",
+        "2024-06-06 press release: official sponsor of the BWF World Tour Finals",
+        "Sponsorship register summary (Gresini, BWF, Aston Martin, football history; checked 2026-10-20)",
+        "Third-party confirmation (8 languages, currencies, Mettlemind / ALSI-202504032-FI2)",
+        "Anjouan register citation (issued 2025-04-29, expires 2027-04-28, associated domains include bk8.io)",
+        "FUN88 official sponsorship page (Iniesta 2026\u2013Present, Newcastle 2017\u20132025, Tottenham 2012\u20132024, CPL 2020, Sammy 2021 and others)",
+        "FUN88 official withdrawal guide (Vietnam/Thailand bank transfer + USDT-TRC20)",
+        "FUN88 official Thailand site (bank transfer, TrueMoney, USDT, debit card)",
+        "Wikipedia: FUN88 (founded June 2008; Tottenham/Newcastle/Burnley; UK TGP Europe white label)",
+        "Early report (Welton Holdings, Isle of Man licence July 2009, First Cagayan)",
+        "Press release (founded 2008, Welton Holdings, OG Global Access Limited as operator, Isle of Man + PAGCOR)",
+        "Daren Sammy ambassador + CPL Official Partner (2021-07-08)",
+        "Daren Sammy ambassador report (2021-07-08)",
+        "Fiat/crypto/language/payment summary; Kamchiya Technology Limited claim (conflicting source)",
+        "Pinnacle official Terms v1.4 (Balder Media Ltd, Anjouan ALSI-202412052-FI2, excluded-regions list, account currencies)",
+        "Pinnacle official homepage",
+        "Third-party confirmation (Balder/Anjouan; MGA/Ontario/Sweden licences; 18 payment methods)",
+        "Third-party confirmation (Balder/Ragnarok dual entities; Cura\u00e7ao register dispute; Sweden closure)",
+        "Third-party confirmation (Balder registration number, Anjouan register citation)",
+        "Esports history (first esports bet 2010, StarCraft II; language and currency summary)",
+        "Esports history (first bet 2010, 1 million bets, Team Empire sponsorship)",
+        "Third-party source for the \u201cPinnacle888\u201d claim (not sole evidence)",
+        "Third-party source for the \u201cPinnacle 888 / Magnet Forces\u201d claim (older account)",
+        "Football Kit Archive: 2025\u201326 third shirt (Puma, sponsor MK TIYU NEWS, released 2025-07-18)",
+        "2025\u201326 LaLiga season sponsorship table (Alav\u00e9s \u2014 Puma \u2014 MK TIYU NEWS)",
+        "2026\u201327 LaLiga season sponsorship table (Alav\u00e9s \u2014 Macron \u2014 MK TIYU News, sponsorship continues)",
+        "2026/27 LaLiga shirt sponsor list for all 20 clubs (Alav\u00e9s \u2014 MK TIYU News \u2014 Sports news)",
+        "Club official Instagram: 2026-02-09 shirt release post",
+        "Club official Facebook shirt release post",
+        "Register search site (this page is about mk2027.com, not sportsmk.com \u2014 do not mix the two)",
+        "Low-quality third-party source for the \u201cMiddle Kang BV / Cura\u00e7ao\u201d claim (not sole evidence)",
+        "Third-party citation for the sportsmk.com domain registration on 2021-01-04",
+    ],
+    "marker": "to be verified",
+    "conflict_marker_text": "conflicting sources",
+}
+
+
+
+# 赞助图片（2026-11-28 补齐；站内路径；caption 按语言本地化；
+# license_status 均为 official：官方渠道图片，用户决定免授权流程，附来源链接。
+# 与 docs/drafts/top5-asian-casinos-2026.<locale>.json 的 sponsor_images 一致。）
+SPONSOR_IMAGES = {'zh-TW': [{'brand': 'm88', 'image_url': '/articles/top5-casinos-2026/m88-sponsorship.png', 'caption': '2022 年 8 月，AC 米蘭與 M88 Mansion 宣布合作：M88 Mansion 成為紅黑軍團亞洲區撲克與賭場合作伙伴（2022–2024 年，合作已結束）。圖片來源：AC Milan 官網。', 'source_url': 'https://www.acmilan.com/en/news/articles/sponsor/2022-08-01/ac-milan-welcomes-m88-mansion-as-regional-partner-in-asia', 'license_status': 'official'}, {'brand': 'bk8', 'image_url': '/articles/top5-casinos-2026/bk8-sponsorship.jpg', 'caption': '2026 年 1 月 31 日吉隆坡發佈會：BK8 Gresini Racing MotoGP 車隊發佈 2026 賽季「Pure Essence」塗裝。BK8 News 為車隊 2025–2026 兩賽季冠名贊助商，圖中為車手 Álex Márquez（#73）與杜卡迪 Desmosedici 賽車。圖片來源：Gresini Racing 官網。', 'source_url': 'https://www.gresiniracing.com/en/bk8-gresini-racing-motogp-pure-essence/', 'license_status': 'official'}, {'brand': 'fun88', 'image_url': '/articles/top5-casinos-2026/fun88-sponsorship.jpg', 'caption': '2021 年 11 月，熱刺與 FUN88 舉行官方合作續約儀式。FUN88 於 2012–2024 年擔任熱刺亞洲及拉美地區官方投注合作伙伴。畫面中 getir、AIA 等第三方贊助標誌屬實拍原有內容。圖片來源：托特納姆熱刺官網。', 'source_url': 'https://www.tottenhamhotspur.com/news/991419/club-extends-partnership-with-fun88', 'license_status': 'official'}, {'brand': 'pinnacle', 'image_url': '/articles/top5-casinos-2026/pinnacle-sponsorship.jpg', 'caption': 'Pinnacle Cup V（2023 年）官方賽事視覺——公告橫幅，非比賽實況照片。Pinnacle 自 2010 年起開展電競投注，並自辦旗艦 CS:GO 系列賽事 Pinnacle Cup。圖片來源：Pinnacle 官網新聞稿。', 'source_url': 'https://www.pinnacle.com/en/corporate/press/press-release/pinnacle-cup-v-csgo-launch', 'license_status': 'official'}, {'brand': 'mk', 'image_url': '/articles/top5-casinos-2026/mk-sponsorship.jpg', 'caption': '2025–26 賽季阿拉維斯主場球衣（Puma）：藍白豎紋，胸前主贊助商 MK體育 NEWS。MK TIYU NEWS 以體育新聞品牌名義出任俱樂部球衣胸前主贊助商，屬俱樂部級贊助，非西甲聯盟贊助；其與 MK體育博彩平台的關聯未獲證實。圖片來源：Football Kit Archive（原圖來自俱樂部官方商店）。', 'source_url': 'https://www.footballkitarchive.com/deportivo-alaves-2025-26-home-kit-385026/', 'license_status': 'official'}], 'en': [{'brand': 'm88', 'image_url': '/articles/top5-casinos-2026/m88-sponsorship.png', 'caption': "In August 2022, AC Milan and M88 Mansion announced their partnership: M88 Mansion became the Rossoneri's Regional Poker and Casino Partner in Asia (2022–2024; the partnership has ended). Image source: AC Milan official website.", 'source_url': 'https://www.acmilan.com/en/news/articles/sponsor/2022-08-01/ac-milan-welcomes-m88-mansion-as-regional-partner-in-asia', 'license_status': 'official'}, {'brand': 'bk8', 'image_url': '/articles/top5-casinos-2026/bk8-sponsorship.jpg', 'caption': "At the launch in Kuala Lumpur on 31 January 2026, the BK8 Gresini Racing MotoGP team unveiled its 2026 'Pure Essence' livery. BK8 News is the team's title sponsor for the 2025–2026 seasons; pictured is rider Álex Márquez (#73) with the Ducati Desmosedici. Image source: Gresini Racing official website.", 'source_url': 'https://www.gresiniracing.com/en/bk8-gresini-racing-motogp-pure-essence/', 'license_status': 'official'}, {'brand': 'fun88', 'image_url': '/articles/top5-casinos-2026/fun88-sponsorship.jpg', 'caption': "In November 2021, Tottenham Hotspur and FUN88 held their official partnership renewal ceremony. FUN88 was the club's Official Betting Partner for Asia and Latin America from 2012 to 2024. Third-party sponsor marks such as getir and AIA visible in the photo are part of the original image. Image source: Tottenham Hotspur official website.", 'source_url': 'https://www.tottenhamhotspur.com/news/991419/club-extends-partnership-with-fun88', 'license_status': 'official'}, {'brand': 'pinnacle', 'image_url': '/articles/top5-casinos-2026/pinnacle-sponsorship.jpg', 'caption': 'Official event artwork for Pinnacle Cup V (2023) — an announcement banner, not a live match photo. Pinnacle has offered esports betting since 2010 and runs its flagship CS:GO tournament series, the Pinnacle Cup. Image source: Pinnacle official press release.', 'source_url': 'https://www.pinnacle.com/en/corporate/press/press-release/pinnacle-cup-v-csgo-launch', 'license_status': 'official'}, {'brand': 'mk', 'image_url': '/articles/top5-casinos-2026/mk-sponsorship.jpg', 'caption': "Deportivo Alavés 2025–26 home shirt (Puma): blue-and-white stripes with MK体育 NEWS (MK TIYU NEWS) as the front-of-shirt sponsor. MK TIYU NEWS sponsors the shirt in its capacity as a sports-news brand — a club-level deal, not a LaLiga partnership; no verified link to the MK Sports betting platform. Image source: Football Kit Archive (original image from the club's official store).", 'source_url': 'https://www.footballkitarchive.com/deportivo-alaves-2025-26-home-kit-385026/', 'license_status': 'official'}], 'ko': [{'brand': 'm88', 'image_url': '/articles/top5-casinos-2026/m88-sponsorship.png', 'caption': '2022년 8월, AC 밀란과 M88 Mansion이 파트너십을 발표했다. M88 Mansion은 AC 밀란의 아시아 지역 포커·카지노 파트너가 되었다(2022–2024년, 파트너십 종료). 이미지 출처: AC 밀란 공식 웹사이트.', 'source_url': 'https://www.acmilan.com/en/news/articles/sponsor/2022-08-01/ac-milan-welcomes-m88-mansion-as-regional-partner-in-asia', 'license_status': 'official'}, {'brand': 'bk8', 'image_url': '/articles/top5-casinos-2026/bk8-sponsorship.jpg', 'caption': "2026년 1월 31일 쿠알라룸푸르 발표회에서 BK8 Gresini Racing MotoGP 팀이 2026 시즌 'Pure Essence' 리버리를 공개했다. BK8 News는 2025–2026 두 시즌 팀의 타이틀 스폰서이며, 사진 속 인물은 라이더 Álex Márquez(#73)와 두카티 Desmosedici다. 이미지 출처: Gresini Racing 공식 웹사이트.", 'source_url': 'https://www.gresiniracing.com/en/bk8-gresini-racing-motogp-pure-essence/', 'license_status': 'official'}, {'brand': 'fun88', 'image_url': '/articles/top5-casinos-2026/fun88-sponsorship.jpg', 'caption': '2021년 11월, 토트넘 홋스퍼와 FUN88이 공식 파트너십 갱신식을 열었다. FUN88은 2012–2024년 토트넘의 아시아 및 라틴아메리카 공식 베팅 파트너였다. 사진 속 getir, AIA 등 제3자 스폰서 마크는 원본 사진에 포함된 내용이다. 이미지 출처: 토트넘 홋스퍼 공식 웹사이트.', 'source_url': 'https://www.tottenhamhotspur.com/news/991419/club-extends-partnership-with-fun88', 'license_status': 'official'}, {'brand': 'pinnacle', 'image_url': '/articles/top5-casinos-2026/pinnacle-sponsorship.jpg', 'caption': 'Pinnacle Cup V(2023년) 공식 대회 비주얼 — 발표용 배너이며, 실제 경기 사진이 아니다. Pinnacle은 2010년부터 e스포츠 베팅을 제공해 왔으며, 대표 CS:GO 대회 시리즈 Pinnacle Cup을 직접 주최한다. 이미지 출처: Pinnacle 공식 보도자료.', 'source_url': 'https://www.pinnacle.com/en/corporate/press/press-release/pinnacle-cup-v-csgo-launch', 'license_status': 'official'}, {'brand': 'mk', 'image_url': '/articles/top5-casinos-2026/mk-sponsorship.jpg', 'caption': '데포르티보 알라베스 2025–26 시즌 홈 유니폼(Puma): 파랑-흰색 줄무늬, 가슴 스폰서는 MK体育 NEWS(MK TIYU NEWS). MK TIYU NEWS는 스포츠 뉴스 브랜드 자격으로 클럽 유니폼 가슴 스폰서를 맡은 클럽 차원의 스폰서십이며, 라리가 리그 스폰서십이 아니다. MK Sports 베팅 플랫폼과의 연관성은 확인되지 않았다. 이미지 출처: Football Kit Archive(원본 이미지는 클럽 공식 스토어 제공).', 'source_url': 'https://www.footballkitarchive.com/deportivo-alaves-2025-26-home-kit-385026/', 'license_status': 'official'}], 'ja': [{'brand': 'm88', 'image_url': '/articles/top5-casinos-2026/m88-sponsorship.png', 'caption': '2022年8月、ACミランとM88 Mansionが提携を発表。M88 Mansionはロッソネリのアジア地域ポーカー・カジノパートナーとなった（2022～2024年、提携は終了）。画像出典：ACミラン公式サイト。', 'source_url': 'https://www.acmilan.com/en/news/articles/sponsor/2022-08-01/ac-milan-welcomes-m88-mansion-as-regional-partner-in-asia', 'license_status': 'official'}, {'brand': 'bk8', 'image_url': '/articles/top5-casinos-2026/bk8-sponsorship.jpg', 'caption': '2026年1月31日、クアラルンプールでの発表会でBK8 Gresini Racing MotoGPチームが2026年シーズンの「Pure Essence」カラーリングを公開。BK8 Newsは2025～2026年の2シーズンにわたるチームのタイトルスポンサー。写真はライダーのÁlex Márquez（#73）とドゥカティ・デスモセディチ。画像出典：Gresini Racing公式サイト。', 'source_url': 'https://www.gresiniracing.com/en/bk8-gresini-racing-motogp-pure-essence/', 'license_status': 'official'}, {'brand': 'fun88', 'image_url': '/articles/top5-casinos-2026/fun88-sponsorship.jpg', 'caption': '2021年11月、トッテナム・ホットスパーとFUN88が公式パートナーシップ更新式典を開催。FUN88は2012～2024年にクラブのアジア・ラテンアメリカ地域公式ベッティングパートナーを務めた。写真に写るgetir、AIAなどの第三者スポンサーロゴは撮影時のオリジナルに含まれるもの。画像出典：トッテナム・ホットスパー公式サイト。', 'source_url': 'https://www.tottenhamhotspur.com/news/991419/club-extends-partnership-with-fun88', 'license_status': 'official'}, {'brand': 'pinnacle', 'image_url': '/articles/top5-casinos-2026/pinnacle-sponsorship.jpg', 'caption': 'Pinnacle Cup V（2023年）の公式大会ビジュアル——告知バナーであり、試合の実況写真ではない。Pinnacleは2010年からeスポーツベッティングを提供し、旗艦CS:GO大会シリーズ「Pinnacle Cup」を自ら主催している。画像出典：Pinnacle公式プレスリリース。', 'source_url': 'https://www.pinnacle.com/en/corporate/press/press-release/pinnacle-cup-v-csgo-launch', 'license_status': 'official'}, {'brand': 'mk', 'image_url': '/articles/top5-casinos-2026/mk-sponsorship.jpg', 'caption': 'デポルティボ・アラベス2025–26シーズンのホームユニフォーム（Puma）：青白のストライプ、胸スポンサーはMK体育 NEWS（MK TIYU NEWS）。MK TIYU NEWSはスポーツニュースブランドとしてクラブの胸スポンサーを務めるクラブ単位の契約であり、ラ・リーガのリーグスポンサーではない。MK Sportsベッティングプラットフォームとの関連は未確認。画像出典：Football Kit Archive（元画像はクラブ公式ストア提供）。', 'source_url': 'https://www.footballkitarchive.com/deportivo-alaves-2025-26-home-kit-385026/', 'license_status': 'official'}], 'ar': [{'brand': 'm88', 'image_url': '/articles/top5-casinos-2026/m88-sponsorship.png', 'caption': 'في أغسطس 2022، أعلن إيه سي ميلان وM88 Mansion عن شراكتهما: أصبحت M88 Mansion شريك البوكر والكازينو الإقليمي للروسونيري في آسيا (2022–2024، وقد انتهت الشراكة). مصدر الصورة: الموقع الرسمي لنادي إيه سي ميلان.', 'source_url': 'https://www.acmilan.com/en/news/articles/sponsor/2022-08-01/ac-milan-welcomes-m88-mansion-as-regional-partner-in-asia', 'license_status': 'official'}, {'brand': 'bk8', 'image_url': '/articles/top5-casinos-2026/bk8-sponsorship.jpg', 'caption': 'في حفل كوالالمبور في 31 يناير 2026، كشف فريق BK8 Gresini Racing MotoGP عن ألوان موسم 2026 «Pure Essence». وتُعد BK8 News الراعي الرئيسي للفريق لموسمي 2025–2026؛ ويظهر في الصورة المتسابق Álex Márquez (رقم 73) مع دراجة دوكاتي Desmosedici. مصدر الصورة: الموقع الرسمي لفريق Gresini Racing.', 'source_url': 'https://www.gresiniracing.com/en/bk8-gresini-racing-motogp-pure-essence/', 'license_status': 'official'}, {'brand': 'fun88', 'image_url': '/articles/top5-casinos-2026/fun88-sponsorship.jpg', 'caption': 'في نوفمبر 2021، أقام توتنهام هوتسبير وFUN88 حفل تجديد الشراكة الرسمية. وكانت FUN88 الشريك الرسمي للمراهنات للنادي في آسيا وأمريكا اللاتينية خلال الفترة 2012–2024. وشعارات الرعاة الآخرين الظاهرة في الصورة، مثل getir وAIA، جزء من الصورة الأصلية. مصدر الصورة: الموقع الرسمي لنادي توتنهام هوتسبير.', 'source_url': 'https://www.tottenhamhotspur.com/news/991419/club-extends-partnership-with-fun88', 'license_status': 'official'}, {'brand': 'pinnacle', 'image_url': '/articles/top5-casinos-2026/pinnacle-sponsorship.jpg', 'caption': 'الصورة الرسمية لبطولة Pinnacle Cup V (2023) — لافتة إعلانية، وليست صورة من مباراة فعلية. وتقدم Pinnacle مراهنات الرياضات الإلكترونية منذ عام 2010، وتنظم سلسلة بطولات CS:GO الرائدة الخاصة بها، Pinnacle Cup. مصدر الصورة: البيان الصحفي الرسمي لشركة Pinnacle.', 'source_url': 'https://www.pinnacle.com/en/corporate/press/press-release/pinnacle-cup-v-csgo-launch', 'license_status': 'official'}, {'brand': 'mk', 'image_url': '/articles/top5-casinos-2026/mk-sponsorship.jpg', 'caption': 'قميص ديبورتيفو ألافيس الأساسي لموسم 2025–26 (Puma): خطوط زرقاء وبيضاء، والراعي على الصدر هو MK体育 NEWS (MK TIYU NEWS). وترعى MK TIYU NEWS القميص بصفتها علامة إخبارية رياضية — وهي رعاية على مستوى النادي، وليست شراكة مع رابطة الدوري الإسباني؛ ولم يتم التحقق من أي ارتباط بمنصة MK Sports للمراهنات. مصدر الصورة: Football Kit Archive (الصورة الأصلية من المتجر الرسمي للنادي).', 'source_url': 'https://www.footballkitarchive.com/deportivo-alaves-2025-26-home-kit-385026/', 'license_status': 'official'}], 'th': [{'brand': 'm88', 'image_url': '/articles/top5-casinos-2026/m88-sponsorship.png', 'caption': 'เดือนสิงหาคม 2022 เอซี มิลาน และ M88 Mansion ประกาศความร่วมมือ โดย M88 Mansion เป็นพันธมิตรโป๊กเกอร์และคาสิโนประจำภูมิภาคเอเชียของรอสโซเนรี (ปี 2022–2024 ความร่วมมือสิ้นสุดแล้ว) ที่มาของภาพ: เว็บไซต์ทางการของเอซี มิลาน', 'source_url': 'https://www.acmilan.com/en/news/articles/sponsor/2022-08-01/ac-milan-welcomes-m88-mansion-as-regional-partner-in-asia', 'license_status': 'official'}, {'brand': 'bk8', 'image_url': '/articles/top5-casinos-2026/bk8-sponsorship.jpg', 'caption': "ในงานเปิดตัวที่กัวลาลัมเปอร์ วันที่ 31 มกราคม 2026 ทีม BK8 Gresini Racing MotoGP เปิดตัวลายรถแข่ง 'Pure Essence' ฤดูกาล 2026 โดย BK8 News เป็นผู้สนับสนุนหลักของทีมในฤดูกาล 2025–2026 ในภาพคือนักแข่ง Álex Márquez (หมายเลข 73) กับรถ Ducati Desmosedici ที่มาของภาพ: เว็บไซต์ทางการของ Gresini Racing", 'source_url': 'https://www.gresiniracing.com/en/bk8-gresini-racing-motogp-pure-essence/', 'license_status': 'official'}, {'brand': 'fun88', 'image_url': '/articles/top5-casinos-2026/fun88-sponsorship.jpg', 'caption': 'เดือนพฤศจิกายน 2021 ท็อตแนม ฮ็อตสเปอร์ และ FUN88 จัดพิธีต่ออายุความร่วมมืออย่างเป็นทางการ โดย FUN88 เป็นพันธมิตรการเดิมพันอย่างเป็นทางการของสโมสรในเอเชียและละตินอเมริกาช่วงปี 2012–2024 โลโก้ผู้สนับสนุนอื่น เช่น getir และ AIA ที่ปรากฏในภาพเป็นส่วนหนึ่งของภาพต้นฉบับ ที่มาของภาพ: เว็บไซต์ทางการของท็อตแนม ฮ็อตสเปอร์', 'source_url': 'https://www.tottenhamhotspur.com/news/991419/club-extends-partnership-with-fun88', 'license_status': 'official'}, {'brand': 'pinnacle', 'image_url': '/articles/top5-casinos-2026/pinnacle-sponsorship.jpg', 'caption': 'ภาพประชาสัมพันธ์อย่างเป็นทางการของ Pinnacle Cup V (ปี 2023) ซึ่งเป็นแบนเนอร์ประกาศ ไม่ใช่ภาพการแข่งขันจริง Pinnacle ให้บริการเดิมพันอีสปอร์ตตั้งแต่ปี 2010 และจัดการแข่งขัน CS:GO ระดับเรือธงของตนเองคือ Pinnacle Cup ที่มาของภาพ: ข่าวประชาสัมพันธ์อย่างเป็นทางการของ Pinnacle', 'source_url': 'https://www.pinnacle.com/en/corporate/press/press-release/pinnacle-cup-v-csgo-launch', 'license_status': 'official'}, {'brand': 'mk', 'image_url': '/articles/top5-casinos-2026/mk-sponsorship.jpg', 'caption': 'เสื้อเหย้าฤดูกาล 2025–26 ของเดปอร์ติโบ อลาเบส (Puma): ลายทางสีน้ำเงิน-ขาว โดยมี MK体育 NEWS (MK TIYU NEWS) เป็นผู้สนับสนุนหน้าอกเสื้อ MK TIYU NEWS เป็นผู้สนับสนุนเสื้อในฐานะแบรนด์ข่าวกีฬา ซึ่งเป็นการสนับสนุนระดับสโมสร ไม่ใช่การเป็นพันธมิตรกับลาลีกา และยังไม่ได้รับการยืนยันว่ามีความเชื่อมโยงกับแพลตฟอร์มเดิมพัน MK Sports ที่มาของภาพ: Football Kit Archive (ภาพต้นฉบับจากร้านค้าทางการของสโมสร)', 'source_url': 'https://www.footballkitarchive.com/deportivo-alaves-2025-26-home-kit-385026/', 'license_status': 'official'}], 'es': [{'brand': 'm88', 'image_url': '/articles/top5-casinos-2026/m88-sponsorship.png', 'caption': 'En agosto de 2022, el AC Milan y M88 Mansion anunciaron su alianza: M88 Mansion se convirtió en socio regional de póquer y casino de los rossoneri en Asia (2022–2024; la alianza ya finalizó). Fuente de la imagen: sitio web oficial del AC Milan.', 'source_url': 'https://www.acmilan.com/en/news/articles/sponsor/2022-08-01/ac-milan-welcomes-m88-mansion-as-regional-partner-in-asia', 'license_status': 'official'}, {'brand': 'bk8', 'image_url': '/articles/top5-casinos-2026/bk8-sponsorship.jpg', 'caption': 'En la presentación de Kuala Lumpur del 31 de enero de 2026, el equipo BK8 Gresini Racing MotoGP reveló la decoración «Pure Essence» de la temporada 2026. BK8 News es el patrocinador principal del equipo durante las temporadas 2025–2026; en la foto, el piloto Álex Márquez (n.º 73) con la Ducati Desmosedici. Fuente de la imagen: sitio web oficial de Gresini Racing.', 'source_url': 'https://www.gresiniracing.com/en/bk8-gresini-racing-motogp-pure-essence/', 'license_status': 'official'}, {'brand': 'fun88', 'image_url': '/articles/top5-casinos-2026/fun88-sponsorship.jpg', 'caption': 'En noviembre de 2021, el Tottenham Hotspur y FUN88 celebraron la ceremonia oficial de renovación de su alianza. FUN88 fue socio oficial de apuestas del club para Asia y Latinoamérica entre 2012 y 2024. Los logotipos de otros patrocinadores visibles en la foto, como getir y AIA, forman parte de la imagen original. Fuente de la imagen: sitio web oficial del Tottenham Hotspur.', 'source_url': 'https://www.tottenhamhotspur.com/news/991419/club-extends-partnership-with-fun88', 'license_status': 'official'}, {'brand': 'pinnacle', 'image_url': '/articles/top5-casinos-2026/pinnacle-sponsorship.jpg', 'caption': 'Imagen oficial del torneo Pinnacle Cup V (2023): un cartel de anuncio, no una foto de un partido en directo. Pinnacle ofrece apuestas de esports desde 2010 y organiza su serie insignia de torneos de CS:GO, la Pinnacle Cup. Fuente de la imagen: comunicado de prensa oficial de Pinnacle.', 'source_url': 'https://www.pinnacle.com/en/corporate/press/press-release/pinnacle-cup-v-csgo-launch', 'license_status': 'official'}, {'brand': 'mk', 'image_url': '/articles/top5-casinos-2026/mk-sponsorship.jpg', 'caption': 'Camiseta local del Deportivo Alavés 2025–26 (Puma): rayas azules y blancas con MK体育 NEWS (MK TIYU NEWS) como patrocinador principal del pecho. MK TIYU NEWS patrocina la camiseta como marca de noticias deportivas: es un acuerdo a nivel de club, no una alianza con LaLiga, y no se ha verificado ningún vínculo con la plataforma de apuestas MK Sports. Fuente de la imagen: Football Kit Archive (imagen original de la tienda oficial del club).', 'source_url': 'https://www.footballkitarchive.com/deportivo-alaves-2025-26-home-kit-385026/', 'license_status': 'official'}], 'fr': [{'brand': 'm88', 'image_url': '/articles/top5-casinos-2026/m88-sponsorship.png', 'caption': "En août 2022, l'AC Milan et M88 Mansion ont annoncé leur partenariat : M88 Mansion est devenu partenaire régional poker et casino des Rossoneri en Asie (2022–2024 ; le partenariat est terminé). Source de l'image : site officiel de l'AC Milan.", 'source_url': 'https://www.acmilan.com/en/news/articles/sponsor/2022-08-01/ac-milan-welcomes-m88-mansion-as-regional-partner-in-asia', 'license_status': 'official'}, {'brand': 'bk8', 'image_url': '/articles/top5-casinos-2026/bk8-sponsorship.jpg', 'caption': "Lors de la présentation de Kuala Lumpur, le 31 janvier 2026, l'équipe BK8 Gresini Racing MotoGP a dévoilé la livrée « Pure Essence » de la saison 2026. BK8 News est le sponsor titre de l'équipe pour les saisons 2025–2026 ; sur la photo, le pilote Álex Márquez (n° 73) avec la Ducati Desmosedici. Source de l'image : site officiel de Gresini Racing.", 'source_url': 'https://www.gresiniracing.com/en/bk8-gresini-racing-motogp-pure-essence/', 'license_status': 'official'}, {'brand': 'fun88', 'image_url': '/articles/top5-casinos-2026/fun88-sponsorship.jpg', 'caption': "En novembre 2021, Tottenham Hotspur et FUN88 ont organisé la cérémonie officielle de renouvellement de leur partenariat. FUN88 a été le partenaire officiel de paris du club pour l'Asie et l'Amérique latine de 2012 à 2024. Les logos d'autres sponsors visibles sur la photo, comme getir et AIA, font partie de l'image d'origine. Source de l'image : site officiel de Tottenham Hotspur.", 'source_url': 'https://www.tottenhamhotspur.com/news/991419/club-extends-partnership-with-fun88', 'license_status': 'official'}, {'brand': 'pinnacle', 'image_url': '/articles/top5-casinos-2026/pinnacle-sponsorship.jpg', 'caption': "Visuel officiel du tournoi Pinnacle Cup V (2023) : une bannière d'annonce, et non une photo de match en direct. Pinnacle propose des paris sur l'esport depuis 2010 et organise sa série phare de tournois CS:GO, la Pinnacle Cup. Source de l'image : communiqué de presse officiel de Pinnacle.", 'source_url': 'https://www.pinnacle.com/en/corporate/press/press-release/pinnacle-cup-v-csgo-launch', 'license_status': 'official'}, {'brand': 'mk', 'image_url': '/articles/top5-casinos-2026/mk-sponsorship.jpg', 'caption': "Maillot domicile du Deportivo Alavés 2025–26 (Puma) : rayures bleues et blanches, avec MK体育 NEWS (MK TIYU NEWS) comme sponsor principal sur la poitrine. MK TIYU NEWS parraine le maillot en tant que marque d'information sportive : il s'agit d'un accord au niveau du club, et non d'un partenariat avec LaLiga, et aucun lien avec la plateforme de paris MK Sports n'a été vérifié. Source de l'image : Football Kit Archive (image originale de la boutique officielle du club).", 'source_url': 'https://www.footballkitarchive.com/deportivo-alaves-2025-26-home-kit-385026/', 'license_status': 'official'}]}
+
+CJK_RE = re.compile(r"[\u4e00-\u9fff]")
+
+
+def read_body(locale: str) -> str:
+    p = DRAFTS / f"top5-asian-casinos-2026.{locale}.md"
+    text = p.read_text(encoding="utf-8")
+    parts = text.split("---\n", 2)
+    if len(parts) < 3:
+        raise ValueError(f"{p}: front matter not found")
+    body = parts[2].lstrip("\n")
+    return body
+
+
+def build(locale: str) -> dict:
+    m = META[locale]
+    body = read_body(locale)
+    if len(m["external_titles"]) != 48:
+        raise ValueError(f"{locale}: external_titles={len(m['external_titles'])}, want 48")
+    doc = {
+        "slug": "top-5-asian-online-casinos-2026",
+        "category": "casino-review",
+        "locale": locale,
+        "seo_title": m["seo_title"],
+        "meta_description": m["meta_description"],
+        "keywords": m["keywords"],
+        "longtail": m["longtail"],
+        "search_intent": m["search_intent"],
+        "h1": m["h1"],
+        "subtitle": m["subtitle"],
+        "author": m["author"],
+        "editor": m["editor"],
+        "publish_at": "2026-11-28T13:00:00+08:00",
+        "image": {"src": "", "alt": m["image_alt"]},
+        "risk_disclosure": m["risk_disclosure"],
+        "affiliate_disclosure": m["affiliate_disclosure"],
+        "platform_card_slug": "",
+        "brand_links": BRAND_LINKS,
+        "related_articles": [],
+        "update_log": [],
+        "sponsor_images": SPONSOR_IMAGES[locale],
+        "body_markdown": body,
+        "faq": m["faq"],
+        "internal_links": m["internal_links"],
+        "external_sources": [
+            {"title": t, "url": u} for t, u in zip(m["external_titles"], EXTERNAL_URLS)
+        ],
+    }
+    return doc
+
+
+def check(locale: str, doc: dict, errs: list) -> dict:
+    m = META[locale]
+    body = doc["body_markdown"]
+    report = {"locale": locale, "body_chars": len(body)}
+    if len(doc["seo_title"]) > 70:
+        errs.append(f"{locale}: seo_title {len(doc['seo_title'])} chars > 70")
+    if len(doc["meta_description"]) > 160:
+        errs.append(f"{locale}: meta_description {len(doc['meta_description'])} chars > 160")
+    if not (1 <= len(doc["keywords"]) <= 10):
+        errs.append(f"{locale}: keywords={len(doc['keywords'])}")
+    if len(doc["longtail"]) > 10:
+        errs.append(f"{locale}: longtail={len(doc['longtail'])}")
+    if len(doc["subtitle"]) > 200:
+        errs.append(f"{locale}: subtitle {len(doc['subtitle'])} chars > 200")
+    if len(doc["faq"]) != 7:
+        errs.append(f"{locale}: faq={len(doc['faq'])}, want 7")
+    dump = json.dumps(doc, ensure_ascii=False)
+    if "/platform/bk8" in dump:
+        errs.append(f"{locale}: contains /platform/bk8")
+    if "bk8.com" in dump and "bk8.io" not in dump:
+        errs.append(f"{locale}: bk8.com without bk8.io")
+    # bk8.com must never appear as a link (only bk8.io); the fact card may still
+    # name bk8.com / bk8.co as domains listed under the same Anjouan register entry.
+    for bad in ["bk8.com/", "www.bk8.com", "https://bk8.com", "http://bk8.com"]:
+        if bad in dump:
+            errs.append(f"{locale}: contains forbidden {bad}")
+    marker = m["marker"]
+    report["marker_count"] = body.count(marker) + sum(
+        f["a"].count(marker) + f["q"].count(marker) for f in doc["faq"]
+    )
+    cmt = m.get("conflict_marker_text")
+    report["conflict_marker"] = body.count(cmt) if cmt else None
+    # 888 occurrences with context (allowed only in Pinnacle verification note + FAQ,
+    # plus verbatim source URLs: sbo.net pinacle888, FUN888-TV press release URL).
+    occ = [mm.start() for mm in re.finditer(r"888", body)]
+    report["888_in_body"] = len(occ)
+    for i in occ:
+        ctx = body[max(0, i - 60): i + 60].replace("\n", " ")
+        print(f"  [888] {locale}: ...{ctx}...")
+    faq888 = sum(f["q"].count("888") + f["a"].count("888") for f in doc["faq"])
+    report["888_in_faq"] = faq888
+    # CJK residue (skip zh-TW and ja where CJK is legitimate).
+    # 例外：球衣胸前印字 "MK体育 NEWS" 是实物原文，各语言图片说明中均须保留中文原样，不计入残留。
+    cjk_dump = dump.replace("MK体育", "")
+    if locale not in ("zh-TW", "ja"):
+        cjk = CJK_RE.findall(cjk_dump)
+        report["cjk_chars"] = len(cjk)
+        if cjk:
+            errs.append(f"{locale}: {len(cjk)} CJK chars remain, e.g. {''.join(cjk[:10])}")
+    else:
+        report["cjk_chars"] = len(CJK_RE.findall(cjk_dump))
+    # required sections present
+    for needle in m.get("section_markers", []):
+        if needle not in body:
+            errs.append(f"{locale}: missing section marker {needle!r}")
+    return report
+
+
+def main() -> None:
+    errs: list = []
+    reports = []
+    for locale in META:
+        doc = build(locale)
+        out = DRAFTS / f"top5-asian-casinos-2026.{locale}.json"
+        out.write_text(json.dumps(doc, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        print(f"wrote {out.name} ({len(json.dumps(doc, ensure_ascii=False))} chars)")
+        reports.append(check(locale, doc, errs))
+    print(json.dumps(reports, ensure_ascii=False, indent=2))
+    if errs:
+        print("ERRORS:")
+        for e in errs:
+            print(" -", e)
+        sys.exit(1)
+    print("ALL CHECKS PASSED")
+
+
+META["zh-TW"] = {
+    "seo_title": "2026年亞洲五大線上賭場評測：M88、BK8、FUN88、平博與MK體育",
+    "meta_description": "深入評測2026年亞洲五大線上娛樂品牌，解析M88、BK8、FUN88、平博與MK體育的品牌發展、體育贊助、支援地區、貨幣與市場趨勢。",
+    "keywords": ["2026年亞洲線上賭場", "亞洲線上賭場評測", "M88", "BK8", "FUN88", "平博", "Pinnacle", "MK體育", "阿拉維斯贊助", "亞洲體育博彩"],
+    "longtail": ["M88牌照是哪一個", "BK8贊助Gresini", "FUN88伊涅斯塔大使", "平博888是Pinnacle嗎", "MK體育阿拉維斯贊助", "2026亞洲線上賭場哪家有中文", "BK8支援哪些加密貨幣", "FUN88提款方式"],
+    "search_intent": "評測型：比較2026年亞洲五大線上娛樂品牌的贊助、牌照、貨幣與支付，核實待核實事項",
+    "h1": "2026年亞洲五大線上賭場：品牌實力、體育贊助與市場評測",
+    "subtitle": "從西甲球衣到MotoGP賽道——五家品牌的贊助版圖、支付透明度與仍未解開的牌照疑問",
+    "author": "JB8.ai 內容營運組",
+    "editor": "JB8.ai 內容營運組",
+    "image_alt": "頭圖占位：五品牌贊助主題頭圖，圖片組另行提供，授權待確認",
+    "risk_disclosure": "18+。賭博可能成癮並導致財產損失，請理性參與、量力而行；未成年人與禁賭地區居民不得參與。本文不構成任何參與建議，具體優惠資訊以官方網站為準。",
+    "affiliate_disclosure": "本文品牌官網連結現為公開官方連結（BK8 用 bk8.io 國際站；其餘四家統一用官網公開連結，不連結到不存在的平台詳情頁）；後續可能更換為推廣連結，透過連結開啟品牌，JB8.ai 可能獲得佣金，不影響你的費用與本文結論。具體優惠資訊以官方網站為準。",
+    "internal_links": [
+        {"text": "JB8.ai 首頁", "url": f"{BASE}/zh-TW"},
+        {"text": "JB8.ai 區塊鏈瀏覽器", "url": f"{BASE}/zh-TW/explorer"},
+    ],
+    "faq": [
+        {"q": "這五家線上賭場合法嗎？我所在的地區可以參與嗎？",
+         "a": "沒有統一答案。五家的營運主體與牌照狀況各不相同：BK8 的 Anjouan 牌照有品牌站頁尾原文；M88、FUN88 與平博的營運方或牌照存在來源衝突；MK體育的牌照完全待核實。各家官網條款普遍列出禁止地區（例如平博的禁入清單包含中國在內的約 40 個司法管轄區），且「可開啟網站」不等於「在當地合法經營」。18 歲以下人士與禁賭地區居民不得參與；請先確認所在地法律，再自行核對官網即時條款。"},
+        {"q": "「平博888」就是 Pinnacle 嗎？",
+         "a": "仍需核實，不得混為一談。pinnacle.com 官網任何頁面均未出現「888」或「Pinnacle888」；「Pinnacle888／平博888」只出現在第三方評測站，且其中一家給出的 1996 年創立說法與公認的 1998 年矛盾，另一家給出的營運主體與當前官網條款也不一致。無任何官方公告、監管登記冊或品牌方頁面證實二者為同一品牌。本文統一使用「平博（Pinnacle）」，刪除「888」。"},
+        {"q": "MK體育真的贊助了西甲嗎？",
+         "a": "表述需要精確：MK TIYU NEWS 是西甲阿拉維斯俱樂部的球衣胸前主贊助商（2025–26 賽季，延續至 2026–27 賽季），這是俱樂部級贊助，不是西甲聯盟級贊助。不能寫成「西甲贊助商」或「LaLiga 官方贊助商」。同時，球衣上的 MK TIYU NEWS 是體育新聞品牌，MK體育是面向亞洲市場的線上博彩平台，二者之間的股權或營運關聯未獲證實，不能直接寫「MK體育贊助了阿拉維斯」。俱樂部官方新聞稿尚未找到，簽約年限與金額均待核實。"},
+        {"q": "五家之中，哪家的體育贊助目前還在進行？",
+         "a": "截至 2026 年 11 月 28 日核實：進行中的有 BK8（Gresini MotoGP 冠名 2025–2026、BWF 主要錦標賽合作至 2026 年）、FUN88（伊涅斯塔大使 2026 年至今）與 MK TIYU NEWS（阿拉維斯球衣主贊助延續至 2026–27 賽季）；已結束的有 M88 的全部既往贊助（LaLiga、AC 米蘭等）與 FUN88 的熱刺、紐卡合作；平博沒有傳統俱樂部或聯賽贊助，其贊助史主要在電競領域。贊助狀態以官方公告為準，本文不寫「當前合作」以外的推斷。"},
+        {"q": "五家都支援加密貨幣嗎？",
+         "a": "四家明確支援，一家待核實。M88 支援 BTC／ETH／USDT／USDC（官網教學）；BK8 支援 USDT／ETH／LTC／BTC／USDC；FUN88 的官網指南明確寫了 USDT-TRC20，BTC／ETH 待核實；平博支援 BTC／LTC／USDT；MK體育的貨幣與支付資訊全部為官方資料待核實。具體幣種與結算網路以官網收銀台即時顯示為準，透過不支援的網路儲值可能導致資金損失。"},
+        {"q": "為什麼同一品牌會出現不同的營運公司和牌照號？",
+         "a": "可能的原因包括網域遷移、營運主體變更或不同市場由不同公司營運——但本文未找到監管登記冊的公開查詢結果來裁定，因此不作推測。M88 在 m88.io 與 m88.com 上顯示不同的營運方與牌照號；平博的國際站、馬耳他站與庫拉索登記之間也存在不同實體；FUN88 的營運方在第三方資料中同樣有兩種說法。讀者在存款前，應親自開啟官網條款頁，並到對應登記冊核對公司名、牌照號與網域是否一致。"},
+        {"q": "文章裡的品牌官網連結以後會變成推廣連結嗎？",
+         "a": "有可能，本文如實揭露：文章內品牌官網連結現為公開官方連結（BK8 用 bk8.io 國際站；BK8 不連結到 JB8.ai 站內已下架的詳情頁；其餘四家目前未收錄為平台，統一用官網公開連結）；後續可能更換為推廣連結。具體優惠資訊以官方網站為準。連結性質的變化不影響本文的事實核實結論，讀者應以官網即時頁面為準。"},
+    ],
+    "external_titles": [
+        "M88.io 條款頁（營運方、牌照、禁止地區、加密貨幣定義）",
+        "M88 幫助中心：CNY 儲值教學",
+        "M88 幫助中心：IDR 儲值教學",
+        "M88 鏡像站聯絡頁（Tanoa／IGL-04/2021 頁尾；既往贊助列表）",
+        "M88 電競贊助頁（既往贊助列表）",
+        "第三方覆核（m88.com／Tanoa／IGL-04/2021）",
+        "第三方覆核（Mountain Breeze／IGL25/2013 舊口徑；成立於 2007 年說法）",
+        "語言與目標市場彙總",
+        "語言與貨幣彙總",
+        "貨幣與存取款方式彙總",
+        "BK8 國際加密站首頁",
+        "BK8 品牌總站（地區入口、加密貨幣、Mettlemind Tech Ltd.／ALSI-202504032-FI2 頁尾）",
+        "Gresini Racing 車隊官方：BK8 News 2025–2026 冠名贊助（2025-02-24）",
+        "Gresini Racing 車隊官方：2026 賽季吉隆坡發布會（2026-02-01）",
+        "BWF 官方：BK8 為主要錦標賽官方投注贊助夥伴，至 2026 年（2025-04-21）",
+        "BWF 官方：BK8 News 為 2026 湯優盃決賽 Presenting Partner（2026-04-22）",
+        "BWF 官方商業夥伴名單（含 BK8，更新至 2026-07-31）",
+        "2024-06-06 通稿：BWF 年終總決賽官方贊助商",
+        "贊助登記彙總（Gresini、BWF、阿斯頓·馬丁、足球歷史合作；2026-10-20 核查）",
+        "第三方覆核（語言 8 種、貨幣、Mettlemind／ALSI-202504032-FI2）",
+        "Anjouan 登記冊引述（簽發 2025-04-29、到期 2027-04-28、關聯網域含 bk8.io）",
+        "FUN88 官網贊助頁（Iniesta 2026–Present、紐卡 2017–2025、熱刺 2012–2024、CPL 2020、Sammy 2021 等）",
+        "FUN88 官網提款指南（越南／泰國銀行轉帳＋USDT-TRC20）",
+        "FUN88 官網泰國站（銀行轉帳、TrueMoney、USDT、借記卡）",
+        "維基百科 FUN88（創立 2008 年 6 月；熱刺／紐卡／伯恩利；英國 TGP Europe 白標）",
+        "早期報導（Welton Holdings、馬恩島牌照 2009 年 7 月、First Cagayan）",
+        "通稿（創立 2008 年、Welton Holdings、OG Global Access Limited 營運、馬恩島＋PAGCOR）",
+        "Daren Sammy 大使＋CPL 官方夥伴（2021-07-08）",
+        "Daren Sammy 大使報導（2021-07-08）",
+        "法幣／加密貨幣／語言／支付方式彙總；Kamchiya Technology Limited 說法（衝突來源）",
+        "Pinnacle 官網條款 v1.4（Balder Media Ltd、Anjouan ALSI-202412052-FI2、禁入地區清單、帳戶貨幣）",
+        "Pinnacle 官網首頁",
+        "第三方覆核（Balder／Anjouan；MGA／安大略／瑞典牌照；支付方式 18 項）",
+        "第三方覆核（Balder／Ragnarok 雙實體；庫拉索登記冊爭議；瑞典停運）",
+        "第三方覆核（Balder 註冊號、Anjouan 登記冊引述）",
+        "電競史（2010 年首筆電競投注 StarCraft II；語言與貨幣彙總）",
+        "電競史（2010 年首注、100 萬筆、Team Empire 贊助）",
+        "「Pinnacle888」說法的第三方來源（不可作唯一證據）",
+        "「Pinnacle 888／Magnet Forces」說法的第三方來源（舊口徑）",
+        "Football Kit Archive：2025–26 第三球衣（Puma、贊助商 MK體育 NEWS、發布於 2025-07-18）",
+        "2025–26 La Liga 賽季贊助表（Alavés — Puma — MK TIYU NEWS）",
+        "2026–27 La Liga 賽季贊助表（Alavés — Macron — MK TIYU News，贊助延續）",
+        "2026/27 西甲 20 隊球衣主贊助清單（Alavés — MK TIYU News — Sports news）",
+        "俱樂部官方 Instagram：2026-02-09 球衣發布帖",
+        "俱樂部官方 Facebook 球衣發布帖",
+        "登記冊查詢站（該頁講的是 mk2027.com，不是 sportsmk.com，不得混用）",
+        "「Middle Kang BV／庫拉索」說法的低品質第三方來源（不可作唯一證據）",
+        "sportsmk.com 網域註冊 2021-01-04 的第三方引述",
+    ],
+    "marker": "待核實",
+    "conflict_marker_text": "來源衝突",
+}
+
+META["ko"] = {
+    "seo_title": "2026 아시아 5대 온라인 카지노 리뷰: M88·BK8·FUN88·피나클·MK스포츠",
+    "meta_description": "2026년 아시아 5대 온라인 엔터테인먼트 브랜드 M88, BK8, FUN88, 피나클, MK스포츠의 브랜드 역사, 스포츠 스폰서십, 지원 지역, 통화, 시장 트렌드를 심층 리뷰합니다.",
+    "keywords": ["2026 아시아 온라인 카지노", "아시아 온라인 카지노 리뷰", "M88", "BK8", "FUN88", "피나클", "Pinnacle", "MK스포츠", "알라베스 스폰서", "아시아 스포츠 베팅"],
+    "longtail": ["M88 라이선스 어디", "BK8 그레시니 스폰서", "FUN88 이니에스타 앰버서더", "피나클888 피나클 맞나", "MK스포츠 알라베스 스폰서", "2026 아시아 온라인 카지노 한국어 지원", "BK8 지원 암호화폐", "FUN88 출금 방법"],
+    "search_intent": "리뷰형: 2026년 아시아 5대 온라인 엔터테인먼트 브랜드의 스폰서십, 라이선스, 통화, 결제를 비교하고 미확인 사항을 확인합니다",
+    "h1": "2026 아시아 5대 온라인 카지노: 브랜드 파워, 스포츠 스폰서십, 시장 리뷰",
+    "subtitle": "라리가 유니폼에서 MotoGP 서킷까지 — 다섯 브랜드의 스폰서십 지도, 결제 투명성, 그리고 아직 풀리지 않은 라이선스 의문",
+    "author": "JB8.ai 콘텐츠팀",
+    "editor": "JB8.ai 콘텐츠팀",
+    "image_alt": "헤더 이미지 자리: 다섯 브랜드 스폰서십 테마 헤더. 이미지 세트는 별도 제공 예정이며, 권리 확인이 필요합니다",
+    "risk_disclosure": "18세 이상. 도박은 중독성이 있으며 재산 손실을 초래할 수 있습니다. 이성적으로, 감당할 수 있는 범위 내에서 참여하시기 바랍니다. 미성년자와 도박이 금지된 지역 주민은 참여할 수 없습니다. 이 글은 참여를 권유하지 않습니다. 구체적인 혜택 정보는 공식 웹사이트를 기준으로 합니다.",
+    "affiliate_disclosure": "이 글의 브랜드 링크는 현재 공개된 공식 링크입니다(BK8은 bk8.io 국제 사이트, 나머지 네 브랜드는 공식 공개 링크를 사용하며 사이트 내 상세 페이지로 연결하지 않습니다). 이후 제휴 링크로 교체될 수 있습니다. 해당 링크를 통해 브랜드에 접속하면 JB8.ai가 수수료를 받을 수 있으며, 이용자의 비용이나 이 글의 결론에는 영향을 주지 않습니다. 구체적인 혜택 정보는 공식 웹사이트를 기준으로 합니다.",
+    "internal_links": [
+        {"text": "JB8.ai 홈", "url": f"{BASE}/ko"},
+        {"text": "JB8.ai 블록체인 탐색기", "url": f"{BASE}/ko/explorer"},
+    ],
+    "faq": [
+        {"q": "이 다섯 온라인 카지노는 합법인가요? 제가 사는 지역에서도 이용할 수 있나요?",
+         "a": "하나의 답은 없습니다. 다섯 브랜드의 운영사와 라이선스 상태는 각각 다릅니다. BK8의 안주안 라이선스는 브랜드 사이트 하단 원문으로 뒷받침됩니다. M88, FUN88, 피나클은 운영사나 라이선스에 대해 출처 충돌이 있으며, MK스포츠의 라이선스는 전적으로 미확인 상태입니다. 대부분의 공식 약관에는 금지 지역이 나열되어 있습니다(예를 들어 피나클의 금지 목록은 중국을 포함해 약 40개 관할 구역을 포괄합니다). \u201c웹사이트를 열 수 있다\u201d는 사실이 \u201c해당 지역에서 합법적으로 운영된다\u201d는 의미와 같지 않습니다. 18세 미만인 사람과 도박이 금지된 지역 주민은 참여해서는 안 됩니다. 먼저 현지 법률을 확인한 뒤 공식 약관의 실시간 내용을 직접 확인하시기 바랍니다."},
+        {"q": "\u201c피나클888\u201d은 Pinnacle과 같은 브랜드인가요?",
+         "a": "아직 미확인이며, 둘을 동일시해서는 안 됩니다. pinnacle.com 공식 웹사이트의 어떤 페이지에도 \u201c888\u201d이나 \u201cPinnacle888\u201d이 나타나지 않습니다. \u201cPinnacle888\u201d은 제3자 리뷰 사이트에서만 나타나며, 그중 한 곳은 널리 알려진 1998년과 모순되는 1996년 설립 주장을 제시하고, 다른 한 곳은 현재 공식 약관과 일치하지 않는 운영사를 제시합니다. 둘을 같은 브랜드로 확인해 주는 공식 발표, 규제 등록부, 브랜드 페이지가 없습니다. 이 글에서는 \u201c피나클(Pinnacle)\u201d로 통일하며 \u201c888\u201d을 삭제합니다."},
+        {"q": "MK스포츠가 정말 라리가를 후원했나요?",
+         "a": "표현을 정확히 해야 합니다. MK TIYU NEWS는 라리가 클럽 데포르티보 알라베스의 유니폼 가슴 메인 스폰서입니다(2025–26 시즌, 2026–27 시즌까지 이어짐). 이는 클럽 차원의 스폰서십이지 라리가 차원의 스폰서십이 아닙니다. \u201c라리가 스폰서\u201d나 \u201c라리가 공식 스폰서\u201d라고 기재할 수 없습니다. 또한 유니폼의 MK TIYU NEWS는 스포츠 뉴스 브랜드이고, MK스포츠는 아시아 시장을 대상으로 하는 온라인 베팅 플랫폼입니다. 둘 사이의 지분 또는 운영 관련성은 확인되지 않았으므로 \u201cMK스포츠가 알라베스를 후원했다\u201d라고 직접 기재할 수 없습니다. 클럽 공식 보도자료를 찾지 못했으며 계약 기간과 금액은 미확인 상태입니다."},
+        {"q": "다섯 브랜드 가운데 현재도 진행 중인 스폰서십은 어느 곳인가요?",
+         "a": "2026년 11월 28일 확인 기준 진행 중인 제휴는 BK8(Gresini MotoGP 타이틀 2025–2026, BWF 주요 대회 제휴 2026년까지), FUN88(이니에스타 앰버서더, 2026년부터 현재까지), MK TIYU NEWS(알라베스 유니폼 메인 스폰서십, 2026–27 시즌까지 이어짐)입니다. 종료된 제휴는 M88의 모든 과거 스폰서십(라리가, AC 밀란 등)과 FUN88의 토트넘, 뉴캐슬 제휴입니다. 피나클은 전통적인 클럽이나 리그 스폰서십이 없으며, 스폰서십 역사는 주로 e스포츠 분야에 있습니다. 스폰서십 상태는 공식 발표를 따릅니다."},
+        {"q": "다섯 브랜드 모두 암호화폐를 지원하나요?",
+         "a": "네 곳은 명확히 지원하고, 한 곳은 미확인 상태입니다. M88은 BTC/ETH/USDT/USDC를 지원합니다(공식 안내). BK8은 USDT/ETH/LTC/BTC/USDC를 지원합니다. FUN88의 공식 안내에는 USDT-TRC20이 명시되어 있으며 BTC/ETH는 미확인 상태입니다. 피나클은 BTC/LTC/USDT를 지원합니다. MK스포츠의 통화와 결제 정보는 모두 공식 자료 미확인 상태입니다. 구체적인 코인과 결제 네트워크는 공식 캐셔의 실시간 표시를 따르며, 지원되지 않는 네트워크를 통한 입금은 자금 손실로 이어질 수 있습니다."},
+        {"q": "같은 브랜드에서 운영사와 라이선스 번호가 다르게 나타나는 이유는 무엇인가요?",
+         "a": "도메인 이전, 운영사 변경, 시장별로 다른 회사가 운영하는 경우 등이 가능한 원인입니다. 그러나 이 글에서는 이를 판단할 수 있는 규제 등록부의 공개 조회 결과를 찾지 못했으므로 추측하지 않습니다. M88은 m88.io와 m88.com에서 서로 다른 운영사와 라이선스 번호를 표시합니다. 피나클의 국제 사이트, 몰타 사이트, 퀴라소 등록부 사이에도 서로 다른 법인이 관련되어 있습니다. FUN88의 운영사도 제3자 자료에서 두 가지로 제시됩니다. 입금하기 전에 독자는 공식 약관 페이지를 직접 열고 회사명, 라이선스 번호, 도메인이 해당 등록부와 일치하는지 확인하시기 바랍니다."},
+        {"q": "이 글의 브랜드 공식 웹사이트 링크가 나중에 제휴 링크로 바뀌나요?",
+         "a": "그럴 수 있으며, 이 글에서는 이를 솔직히 밝힙니다. 이 글의 브랜드 링크는 현재 공개된 공식 링크입니다(BK8은 bk8.io 국제 사이트를 사용합니다. BK8은 JB8.ai 사이트에서 삭제된 상세 페이지로 연결하지 않습니다. 나머지 네 브랜드는 현재 플랫폼으로 등록되어 있지 않으므로 공식 공개 링크를 사용합니다). 이후 제휴 링크로 교체될 수 있습니다. 구체적인 혜택 정보는 공식 웹사이트를 기준으로 합니다. 링크 성격의 변화가 이 글의 사실 확인 결론에 영향을 주지는 않습니다. 독자는 공식 웹사이트의 실시간 페이지를 기준으로 삼아야 합니다."},
+    ],
+    "external_titles": [
+        "M88.io 이용 약관(운영사, 라이선스, 금지 지역, 암호화폐 정의)",
+        "M88 도움말 센터: CNY 입금 안내",
+        "M88 도움말 센터: IDR 입금 안내",
+        "M88 미러 사이트 문의 페이지(Tanoa / IGL-04/2021 하단, 과거 스폰서십 목록)",
+        "M88 e스포츠 스폰서십 페이지(과거 스폰서십 목록)",
+        "제3자 확인(m88.com / Tanoa / IGL-04/2021)",
+        "제3자 확인(Mountain Breeze / IGL25/2013 구버전, 2007년 설립 주장)",
+        "언어 및 목표 시장 요약",
+        "언어 및 통화 요약",
+        "통화 및 입출금 방법 요약",
+        "BK8 국제 암호화폐 사이트 홈페이지",
+        "BK8 메인 브랜드 사이트(지역 진입 페이지, 암호화폐, Mettlemind Tech Ltd. / ALSI-202504032-FI2 하단)",
+        "Gresini Racing 팀 공식: BK8 News 2025–2026 타이틀 스폰서십(2025-02-24)",
+        "Gresini Racing 팀 공식: 2026 시즌 쿠알라룸푸르 발표회(2026-02-01)",
+        "BWF 공식: BK8이 2026년까지 주요 대회 공식 베팅 파트너(2025-04-21)",
+        "BWF 공식: BK8 News가 2026 토머스·우버컵 결승 Presenting Partner(2026-04-22)",
+        "BWF 공식 상업 파트너 목록(BK8 포함, 2026-07-31까지 업데이트)",
+        "2024-06-06 보도자료: BWF 월드투어 파이널스 공식 스폰서",
+        "스폰서십 등록 요약(Gresini, BWF, 애스턴 마틴, 축구 역사, 2026-10-20 확인)",
+        "제3자 확인(8개 언어, 통화, Mettlemind / ALSI-202504032-FI2)",
+        "안주안 등록부 인용(2025-04-29 발급, 2027-04-28 만료, 관련 도메인에 bk8.io 포함)",
+        "FUN88 공식 스폰서십 페이지(Iniesta 2026–Present, 뉴캐슬 2017–2025, 토트넘 2012–2024, CPL 2020, Sammy 2021 등)",
+        "FUN88 공식 출금 안내(베트남/태국 은행 송금 + USDT-TRC20)",
+        "FUN88 공식 태국 사이트(은행 송금, TrueMoney, USDT, 체크카드)",
+        "위키백과 FUN88(2008년 6월 설립, 토트넘/뉴캐슬/번리, 영국 TGP Europe 화이트 라벨)",
+        "초기 보도(Welton Holdings, 2009년 7월 맨섬 라이선스, First Cagayan)",
+        "보도자료(2008년 설립, Welton Holdings, OG Global Access Limited 운영, 맨섬 + PAGCOR)",
+        "Daren Sammy 앰버서더 + CPL 공식 파트너(2021-07-08)",
+        "Daren Sammy 앰버서더 보도(2021-07-08)",
+        "법정 통화/암호화폐/언어/결제 방법 요약, Kamchiya Technology Limited 주장(충돌 출처)",
+        "Pinnacle 공식 약관 v1.4(Balder Media Ltd, 안주안 ALSI-202412052-FI2, 금지 지역 목록, 계정 통화)",
+        "Pinnacle 공식 홈페이지",
+        "제3자 확인(Balder/안주안, MGA/온타리오/스웨덴 라이선스, 18개 결제 방법)",
+        "제3자 확인(Balder/Ragnarok 이중 법인, 퀴라소 등록부 논란, 스웨덴 폐쇄)",
+        "제3자 확인(Balder 등록 번호, 안주안 등록부 인용)",
+        "e스포츠 역사(2010년 첫 e스포츠 베팅 StarCraft II, 언어 및 통화 요약)",
+        "e스포츠 역사(2010년 첫 베팅, 100만 건, Team Empire 스폰서십)",
+        "\u201cPinnacle888\u201d 주장에 대한 제3자 출처(유일한 증거가 될 수 없음)",
+        "\u201cPinnacle 888 / Magnet Forces\u201d 주장에 대한 제3자 출처(구버전)",
+        "Football Kit Archive: 2025–26 서드 유니폼(Puma, 스폰서 MK TIYU NEWS, 2025-07-18 공개)",
+        "2025–26 라리가 시즌 스폰서십 표(Alavés — Puma — MK TIYU NEWS)",
+        "2026–27 라리가 시즌 스폰서십 표(Alavés — Macron — MK TIYU News, 스폰서십 지속)",
+        "2026/27 라리가 20개 클럽 유니폼 메인 스폰서 목록(Alavés — MK TIYU News — Sports news)",
+        "클럽 공식 Instagram: 2026-02-09 유니폼 공개 게시물",
+        "클럽 공식 Facebook 유니폼 공개 게시물",
+        "등록부 조회 사이트(이 페이지는 mk2027.com에 대한 것이며 sportsmk.com이 아닙니다. 혼동하지 마시기 바랍니다)",
+        "\u201cMiddle Kang BV / 퀴라소\u201d 주장에 대한 저품질 제3자 출처(유일한 증거가 될 수 없음)",
+        "sportsmk.com 도메인 등록일 2021-01-04에 대한 제3자 인용",
+    ],
+    "marker": "미확인",
+    "conflict_marker_text": "출처 충돌",
+}
+
+META["ja"] = {
+    "seo_title": "2026年アジア5大オンラインカジノ評判：M88・BK8・FUN88・ピナクル・MK",
+    "meta_description": "2026年のアジア5大オンラインブランドM88、BK8、FUN88、ピナクル、MKスポーツを徹底レビュー。ブランド史、スポーツスポンサー、対応地域、通貨、市場トレンドを解説します。",
+    "keywords": ["2026 アジア オンラインカジノ", "アジア オンラインカジノ 評判", "M88", "BK8", "FUN88", "ピナクル", "Pinnacle", "MKスポーツ", "アラベス スポンサー", "アジア スポーツベット"],
+    "longtail": ["M88 ライセンス どれ", "BK8 グレシーニ スポンサー", "FUN88 イニエスタ アンバサダー", "ピナクル888 ピナクル 同じ", "MKスポーツ アラベス スポンサー", "2026 アジア オンラインカジノ 日本語", "BK8 対応 仮想通貨", "FUN88 出金方法"],
+    "search_intent": "レビュー型：2026年のアジア5大オンラインエンターテインメントブランドのスポンサーシップ、ライセンス、通貨、決済を比較し、未確認事項を検証します",
+    "h1": "2026年アジア5大オンラインカジノ：ブランド力、スポーツスポンサー、市場レビュー",
+    "subtitle": "ラ・リーガのユニフォームからMotoGPサーキットまで——5ブランドのスポンサー地図、決済の透明性、そして未解決のライセンス問題",
+    "author": "JB8.ai コンテンツチーム",
+    "editor": "JB8.ai コンテンツチーム",
+    "image_alt": "ヘッダー画像プレースホルダー：5ブランドのスポンサーシップをテーマにしたヘッダー画像。画像セットは別途提供予定で、権利の確認が必要です",
+    "risk_disclosure": "18歳以上。ギャンブルは依存性があり、財産の損失につながる可能性があります。理性的に、無理のない範囲でご参加ください。未成年者と、賭博が禁止されている地域の住民は参加できません。本記事は参加の推奨ではありません。具体的な特典情報は公式サイトに従います。",
+    "affiliate_disclosure": "本記事のブランドリンクは現在公開されている公式リンクです（BK8はbk8.io国際サイト、そのほかの4ブランドは公式の公開リンクを使用し、サイト内の詳細ページにはリンクしません）。今後アフィリエイトリンクに置き換わる可能性があります。そのリンクを通じてブランドにアクセスすると、JB8.aiがコミッションを受け取る場合がありますが、費用や本記事の結論には影響しません。具体的な特典情報は公式サイトに従います。",
+    "internal_links": [
+        {"text": "JB8.ai ホーム", "url": f"{BASE}/ja"},
+        {"text": "JB8.ai ブロックチェーンエクスプローラー", "url": f"{BASE}/ja/explorer"},
+    ],
+    "faq": [
+        {"q": "この5つのオンラインカジノは合法ですか。私の住んでいる地域でも利用できますか。",
+         "a": "統一された答えはありません。5社は運営会社とライセンスの状態がそれぞれ異なります。BK8のアンジュアンライセンスはブランドサイトのフッター原文に裏付けられています。M88、FUN88、ピナクルは運営会社やライセンスについて出典が食い違います。MKスポーツのライセンスは完全に未確認です。ほとんどの公式約款には禁止地域が記載されています（たとえばピナクルの禁止一覧は中国を含む約40の法域を対象としています）。「ウェブサイトを開けること」と「現地で合法的に運営されていること」は同じではありません。18歳未満の方と、賭博が禁止されている地域の住民は参加してはなりません。まず現地の法律を確認し、公式約款のリアルタイムの内容を自分で確認してください。"},
+        {"q": "「ピナクル888」はPinnacleと同じですか。",
+         "a": "まだ未確認であり、両者を同一視してはなりません。pinnacle.com公式サイトのいかなるページにも「888」や「Pinnacle888」は見られません。「Pinnacle888」は第三者のレビューサイトにのみ登場し、そのうち1つは広く認められている1998年と矛盾する1996年設立の主張を示し、別の1つは現在の公式約款と一致しない運営会社を示しています。両者が同じブランドであることを確認する公式発表、規制当局の登録簿、ブランドのページはありません。本記事では「ピナクル（Pinnacle）」で統一し、「888」を削除します。"},
+        {"q": "MKスポーツは本当にラ・リーガをスポンサーしたのですか。",
+         "a": "表現は正確でなければなりません。MK TIYU NEWSはラ・リーガのクラブ、デポルティーボ・アラベスのユニフォーム胸メインスポンサーです（2025–26シーズン、2026–27シーズンまで継続）。これはクラブレベルのスポンサーシップであり、ラ・リーガレベルのスポンサーシップではありません。「ラ・リーガのスポンサー」や「ラ・リーガ公式スポンサー」と書くことはできません。また、ユニフォームのMK TIYU NEWSはスポーツニュースブランドであり、MKスポーツはアジア市場を対象とするオンラインベッティングプラットフォームです。両者の間の株式または運営上の関連性は確認されていないため、「MKスポーツがアラベスをスポンサーした」と直接書くことはできません。クラブ公式のプレスリリースは見つかっておらず、契約期間と金額は未確認です。"},
+        {"q": "5社のうち、スポンサーシップが現在も続いているのはどこですか。",
+         "a": "2026年11月28日の確認時点では、現在進行中なのはBK8（Gresini MotoGPタイトル2025–2026、BWF主要大会提携2026年まで）、FUN88（イニエスタアンバサダー、2026年から現在まで）、MK TIYU NEWS（アラベスユニフォームメインスポンサーシップ、2026–27シーズンまで継続）です。終了したのはM88の過去のスポンサーシップすべて（ラ・リーガ、ACミランなど）とFUN88のトッテナム、ニューカッスル提携です。ピナクルには伝統的なクラブやリーグのスポンサーシップがなく、そのスポンサーシップ史は主にeスポーツ分野にあります。スポンサーシップの状態は公式発表に従います。"},
+        {"q": "5社はすべて暗号資産に対応していますか。",
+         "a": "4社は明確に対応しており、1社は未確認です。M88はBTC／ETH／USDT／USDCに対応しています（公式ガイド）。BK8はUSDT／ETH／LTC／BTC／USDCに対応しています。FUN88の公式ガイドではUSDT-TRC20が明示されており、BTC／ETHは未確認です。ピナクルはBTC／LTC／USDTに対応しています。MKスポーツの通貨と決済情報はすべて公式資料が未確認です。具体的なコインと決済ネットワークは公式キャッシャーのリアルタイム表示に従います。対応していないネットワークを通じた入金は資金の損失につながる可能性があります。"},
+        {"q": "同じブランドで運営会社やライセンス番号が異なるのはなぜですか。",
+         "a": "ドメイン移行、運営会社の変更、市場ごとに異なる会社が運営していることなどが考えられる原因です。しかし本記事では判断するための規制当局の登録簿の公開検索結果が見つからなかったため、推測しません。M88はm88.ioとm88.comで異なる運営会社とライセンス番号を表示しています。ピナクルの国際サイト、マルタサイト、キュラソー登録簿の間にも異なる法人が関与しています。FUN88の運営会社も第三者資料で2つの見方が示されています。入金する前に、読者は公式約款ページを自分で開き、会社名、ライセンス番号、ドメインが該当する登録簿と一致しているか確認してください。"},
+        {"q": "本記事のブランド公式サイトのリンクは今後アフィリエイトリンクに変わりますか。",
+         "a": "その可能性があり、本記事では正直に開示します。本記事のブランドリンクは現在公開されている公式リンクです（BK8はbk8.io国際サイトを使用しています。BK8はJB8.aiサイト内で削除された詳細ページにはリンクしません。そのほかの4ブランドは現在プラットフォームとして登録されていないため、公式の公開リンクを使用しています）。今後アフィリエイトリンクに置き換わる可能性があります。具体的な特典情報は公式サイトに従います。リンクの性質の変化は本記事の事実確認の結論に影響しません。読者は公式サイトのリアルタイムページを基準としてください。"},
+    ],
+    "external_titles": [
+        "M88.io利用規約（運営会社、ライセンス、禁止地域、暗号資産の定義）",
+        "M88ヘルプセンター：CNY入金ガイド",
+        "M88ヘルプセンター：IDR入金ガイド",
+        "M88ミラーサイト問い合わせページ（Tanoa／IGL-04/2021フッター、過去のスポンサーシップ一覧）",
+        "M88 eスポーツスポンサーシップページ（過去のスポンサーシップ一覧）",
+        "第三者による確認（m88.com／Tanoa／IGL-04/2021）",
+        "第三者による確認（Mountain Breeze／IGL25/2013旧来の見解、2007年設立の主張）",
+        "言語と目標市場のまとめ",
+        "言語と通貨のまとめ",
+        "通貨と入出金方法のまとめ",
+        "BK8国際暗号資産サイトホームページ",
+        "BK8メインブランドサイト（地域入口、暗号資産、Mettlemind Tech Ltd.／ALSI-202504032-FI2フッター）",
+        "Gresini Racingチーム公式：BK8 News 2025–2026タイトルスポンサーシップ（2025-02-24）",
+        "Gresini Racingチーム公式：2026シーズンクアラルンプール発表会（2026-02-01）",
+        "BWF公式：BK8が2026年まで主要大会の公式ベッティングパートナー（2025-04-21）",
+        "BWF公式：BK8 Newsが2026年トマス・ユーバー杯決勝のPresenting Partner（2026-04-22）",
+        "BWF公式商業パートナー一覧（BK8を含む、2026-07-31まで更新）",
+        "2024-06-06プレスリリース：BWFワールドツアーファイナルズの公式スポンサー",
+        "スポンサーシップ登録のまとめ（Gresini、BWF、アストン・マーティン、サッカーの歴史、2026-10-20確認）",
+        "第三者による確認（8言語、通貨、Mettlemind／ALSI-202504032-FI2）",
+        "アンジュアン登録簿の引用（2025-04-29発行、2027-04-28満了、関連ドメインにbk8.ioを含む）",
+        "FUN88公式スポンサーシップページ（Iniesta 2026–Present、ニューカッスル2017–2025、トッテナム2012–2024、CPL 2020、Sammy 2021など）",
+        "FUN88公式出金ガイド（ベトナム／タイ銀行送金＋USDT-TRC20）",
+        "FUN88公式タイサイト（銀行送金、TrueMoney、USDT、デビットカード）",
+        "ウィキペディアFUN88（2008年6月設立、トッテナム／ニューカッスル／バーンリー、英国TGP Europeホワイトラベル）",
+        "初期の報道（Welton Holdings、2009年7月マン島ライセンス、First Cagayan）",
+        "プレスリリース（2008年設立、Welton Holdings、OG Global Access Limited運営、マン島＋PAGCOR）",
+        "Daren Sammyアンバサダー＋CPL公式パートナー（2021-07-08）",
+        "Daren Sammyアンバサダー報道（2021-07-08）",
+        "法定通貨／暗号資産／言語／決済方法のまとめ、Kamchiya Technology Limitedの主張（食い違う情報源）",
+        "Pinnacle公式約款 v1.4（Balder Media Ltd、アンジュアンALSI-202412052-FI2、禁止地域一覧、アカウント通貨）",
+        "Pinnacle公式ホームページ",
+        "第三者による確認（Balder／アンジュアン、MGA／オンタリオ／スウェーデンのライセンス、18の決済方法）",
+        "第三者による確認（Balder／Ragnarokの二重法人、キュラソー登録簿の論争、スウェーデンの停止）",
+        "第三者による確認（Balder登録番号、アンジュアン登録簿の引用）",
+        "eスポーツ史（2010年初めてのeスポーツベットStarCraft II、言語と通貨のまとめ）",
+        "eスポーツ史（2010年初めてのベット、100万件、Team Empireスポンサーシップ）",
+        "「Pinnacle888」の主張に関する第三者の情報源（唯一の証拠にはなりません）",
+        "「Pinnacle 888／Magnet Forces」の主張に関する第三者の情報源（旧来の見解）",
+        "Football Kit Archive：2025–26サードユニフォーム（Puma、スポンサーMK TIYU NEWS、2025-07-18発表）",
+        "2025–26ラ・リーガシーズンのスポンサーシップ表（Alavés — Puma — MK TIYU NEWS）",
+        "2026–27ラ・リーガシーズンのスポンサーシップ表（Alavés — Macron — MK TIYU News、スポンサーシップ継続）",
+        "2026/27ラ・リーガ20クラブのユニフォームメインスポンサー一覧（Alavés — MK TIYU News — Sports news）",
+        "クラブ公式Instagram：2026-02-09ユニフォーム発表投稿",
+        "クラブ公式Facebookユニフォーム発表投稿",
+        "登録簿検索サイト（このページはmk2027.comに関するもので、sportsmk.comではありません。混同しないでください）",
+        "「Middle Kang BV／キュラソー」の主張に関する低品質の第三者情報源（唯一の証拠にはなりません）",
+        "sportsmk.comドメイン登録日2021-01-04に関する第三者の引用",
+    ],
+    "marker": "未確認",
+    "conflict_marker_text": "出典が食い違う",
+}
+
+META["es"] = {
+    "seo_title": "Top 5 casinos online Asia 2026: M88, BK8, FUN88, Pinnacle, MK Sports",
+    "meta_description": "Reseña 2026 de las 5 grandes marcas de entretenimiento en línea en Asia: M88, BK8, FUN88, Pinnacle y MK Sports. Patrocinios, licencias, pagos y tendencias.",
+    "keywords": ["mejores casinos online Asia 2026", "reseña casino online Asia", "M88", "BK8", "FUN88", "Pinnacle", "MK Sports", "patrocinador Alavés", "apuestas deportivas Asia", "casino con criptomonedas"],
+    "longtail": ["qué licencia tiene M88", "BK8 patrocinio Gresini", "FUN88 embajador Iniesta", "Pinnacle888 es Pinnacle", "MK Sports patrocinio Alavés", "casino online asiático en español", "qué criptomonedas acepta BK8", "cómo retirar en FUN88"],
+    "search_intent": "Intención de reseña: comparar los patrocinios, licencias, monedas y pagos de las cinco grandes marcas de entretenimiento en línea de Asia en 2026 y verificar los puntos pendientes",
+    "h1": "Los 5 grandes casinos en línea de Asia en 2026: marcas, patrocinios deportivos y mercado",
+    "subtitle": "De las camisetas de LaLiga al circuito de MotoGP: el mapa de patrocinios, la transparencia de pagos y las dudas sobre licencias aún sin resolver de cinco marcas",
+    "author": "Equipo de Contenidos de JB8.ai",
+    "editor": "Equipo de Contenidos de JB8.ai",
+    "image_alt": "Imagen de cabecera (marcador): cabecera temática de patrocinios de las cinco marcas; el conjunto de imágenes se entregará por separado, derechos por confirmar",
+    "risk_disclosure": "Mayores de 18 años. El juego puede generar adicción y provocar pérdidas económicas. Participe con sensatez y dentro de sus posibilidades; los menores y los residentes de regiones donde el juego está prohibido no deben participar. Este artículo no es una recomendación de participación. La información concreta sobre promociones está sujeta al sitio web oficial.",
+    "affiliate_disclosure": "Los enlaces de marcas de este artículo son actualmente enlaces oficiales públicos (BK8 usa el sitio internacional bk8.io; las otras cuatro marcas usan enlaces oficiales públicos y no enlazan con ninguna página de detalle dentro del sitio); más adelante podrían sustituirse por enlaces de afiliados. Al visitar una marca a través de ese enlace, JB8.ai podría recibir una comisión, sin efecto en su coste ni en las conclusiones de este artículo. La información concreta sobre promociones está sujeta al sitio web oficial.",
+    "internal_links": [
+        {"text": "Página principal de JB8.ai", "url": f"{BASE}/es"},
+        {"text": "Explorador de blockchain de JB8.ai", "url": f"{BASE}/es/explorer"},
+    ],
+    "faq": [
+        {"q": "¿Estos cinco casinos en línea son legales? ¿Puedo participar desde donde vivo?",
+         "a": "No hay una única respuesta. Las cinco difieren en su empresa operadora y su estado de licencia: la licencia de Anjouan de BK8 se apoya en el texto del pie del sitio de marca; M88, FUN88 y Pinnacle tienen fuentes en conflicto sobre la operadora o la licencia; la licencia de MK Sports está por completo pendiente de verificación. La mayoría de los términos oficiales enumeran territorios prohibidos (por ejemplo, la lista de exclusión de Pinnacle cubre unas 40 jurisdicciones, incluida China), y \u201cpoder abrir el sitio web\u201d no es lo mismo que \u201coperar legalmente donde usted se encuentra\u201d. Las personas menores de 18 años y los residentes de regiones donde el juego está prohibido no deben participar; confirme primero la legislación local y después compruebe usted mismo los términos oficiales en tiempo real."},
+        {"q": "¿\u201cPinnacle888\u201d es lo mismo que Pinnacle?",
+         "a": "Sigue pendiente de verificación; no deben tratarse como lo mismo. Ninguna página de pinnacle.com contiene \u201c888\u201d ni \u201cPinnacle888\u201d; \u201cPinnacle888\u201d aparece solo en sitios de reseñas de terceros, y uno de ellos da un año de fundación de 1996 que contradice el ampliamente aceptado 1998, mientras que otro da una operadora que no coincide con los términos oficiales vigentes. Ningún comunicado oficial, registro regulatorio ni página de marca confirma que sean la misma marca. Este artículo usa \u201cPinnacle\u201d en todo el texto y elimina \u201c888\u201d."},
+        {"q": "¿MK Sports patrocinó realmente a LaLiga?",
+         "a": "La redacción debe ser precisa: MK TIYU NEWS es el patrocinador principal de la camiseta del club de LaLiga Deportivo Alavés (temporada 2025–26, continúa en 2026–27): un patrocinio a nivel de club, no a nivel de LaLiga. No puede escribirse como \u201cpatrocinador de LaLiga\u201d ni \u201cpatrocinador oficial de LaLiga\u201d. Además, MK TIYU NEWS en la camiseta es una marca de noticias deportivas, mientras que MK Sports es una plataforma de apuestas en línea para los mercados asiáticos; cualquier vínculo accionarial u operativo entre ambas no está confirmado, por lo que no puede escribirse directamente que \u201cMK Sports patrocinó al Alavés\u201d. No se ha encontrado un comunicado oficial de prensa del club, y la duración del contrato y el importe están pendientes de verificación."},
+        {"q": "De las cinco, ¿qué patrocinios deportivos siguen vigentes?",
+         "a": "Según lo verificado el 28 de noviembre de 2026: vigentes están BK8 (patrocinio principal Gresini MotoGP 2025–2026, alianza de grandes campeonatos BWF hasta 2026), FUN88 (embajador Iniesta, de 2026 hasta la actualidad) y MK TIYU NEWS (patrocinio principal de la camiseta del Alavés, continúa en la temporada 2026–27); terminados están todos los patrocinios pasados de M88 (LaLiga, AC Milan, entre otros) y los acuerdos de FUN88 con el Tottenham y el Newcastle; Pinnacle no tiene patrocinios tradicionales de clubes o ligas: su historia de patrocinios está sobre todo en los esports. El estado de los patrocinios sigue los comunicados oficiales."},
+        {"q": "¿Las cinco admiten criptomonedas?",
+         "a": "Cuatro lo admiten claramente y una está pendiente de verificación. M88 admite BTC/ETH/USDT/USDC (guías oficiales); BK8 admite USDT/ETH/LTC/BTC/USDC; la guía oficial de FUN88 menciona expresamente USDT-TRC20, y BTC/ETH están pendientes de verificación; Pinnacle admite BTC/LTC/USDT; la información de monedas y pagos de MK Sports es toda información oficial pendiente de verificación. Las monedas concretas y las redes de liquidación son las que muestra la caja oficial en tiempo real; depositar a través de una red no admitida puede provocar la pérdida de los fondos."},
+        {"q": "¿Por qué una misma marca muestra distintas empresas operadoras y números de licencia?",
+         "a": "Las posibles razones incluyen la migración de dominio, un cambio de operadora o que distintos mercados los operen empresas diferentes, pero este artículo no encontró resultados públicos de consulta en los registros regulatorios que permitan decidirlo, por lo que no especula. M88 muestra distintas operadoras y números de licencia en m88.io y m88.com; el sitio internacional, el sitio de Malta y el registro de Curazao de Pinnacle también implican a entidades distintas; la operadora de FUN88 también se presenta de dos maneras en fuentes de terceros. Antes de depositar, el lector debe abrir por sí mismo la página de términos oficiales y comprobar que el nombre de la empresa, el número de licencia y el dominio coinciden con el registro correspondiente."},
+        {"q": "¿Los enlaces oficiales de marcas de este artículo se convertirán más adelante en enlaces de afiliados?",
+         "a": "Es posible, y este artículo lo comunica con honestidad: los enlaces de marcas de este artículo son actualmente enlaces oficiales públicos (BK8 usa el sitio internacional bk8.io; BK8 no enlaza con una página de detalle de JB8.ai que ya se ha retirado; las otras cuatro marcas no están actualmente registradas como plataformas, por lo que se usan enlaces oficiales públicos en todo el texto); más adelante podrían sustituirse por enlaces de afiliados. La información concreta sobre promociones está sujeta al sitio web oficial. Un cambio en la naturaleza de los enlaces no afecta a las conclusiones de verificación de hechos de este artículo; el lector debe guiarse por las páginas en vivo del sitio oficial."},
+    ],
+    "external_titles": [
+        "Términos de uso de M88.io (empresa operadora, licencia, territorios prohibidos, definición de criptomonedas)",
+        "Centro de ayuda de M88: guía de depósito en CNY",
+        "Centro de ayuda de M88: guía de depósito en IDR",
+        "Página de contacto del sitio espejo de M88 (pie de Tanoa / IGL-04/2021; lista de patrocinios pasados)",
+        "Página de patrocinios de esports de M88 (lista de patrocinios pasados)",
+        "Confirmación de terceros (m88.com / Tanoa / IGL-04/2021)",
+        "Confirmación de terceros (Mountain Breeze / IGL25/2013, versión antigua; afirmación de fundación en 2007)",
+        "Resumen de idiomas y mercados objetivo",
+        "Resumen de idiomas y monedas",
+        "Resumen de monedas y métodos de depósito/retiro",
+        "Página principal del sitio internacional de criptomonedas de BK8",
+        "Sitio principal de marca de BK8 (entradas regionales, criptomonedas, pie de Mettlemind Tech Ltd. / ALSI-202504032-FI2)",
+        "Equipo Gresini Racing, oficial: patrocinio principal de BK8 News 2025–2026 (2025-02-24)",
+        "Equipo Gresini Racing, oficial: presentación de la temporada 2026 en Kuala Lumpur (2026-02-01)",
+        "BWF, oficial: BK8 como socio oficial de apuestas de los grandes campeonatos, hasta 2026 (2025-04-21)",
+        "BWF, oficial: BK8 News como Presenting Partner de la final de la Copa Thomas y Uber 2026 (2026-04-22)",
+        "Lista oficial de socios comerciales de la BWF (incluida BK8, actualizada al 2026-07-31)",
+        "Comunicado del 2024-06-06: patrocinador oficial de las Finales del BWF World Tour",
+        "Resumen del registro de patrocinios (Gresini, BWF, Aston Martin, historia del fútbol; revisado el 2026-10-20)",
+        "Confirmación de terceros (8 idiomas, monedas, Mettlemind / ALSI-202504032-FI2)",
+        "Cita del registro de Anjouan (expedido el 2025-04-29, vence el 2027-04-28, dominios asociados entre ellos bk8.io)",
+        "Página oficial de patrocinios de FUN88 (Iniesta 2026–Present, Newcastle 2017–2025, Tottenham 2012–2024, CPL 2020, Sammy 2021, entre otros)",
+        "Guía oficial de retiros de FUN88 (transferencia bancaria de Vietnam/Tailandia + USDT-TRC20)",
+        "Sitio oficial de FUN88 en Tailandia (transferencia bancaria, TrueMoney, USDT, tarjeta de débito)",
+        "Wikipedia: FUN88 (fundación en junio de 2008; Tottenham/Newcastle/Burnley; marca blanca TGP Europe en Reino Unido)",
+        "Reporte antiguo (Welton Holdings, licencia de la Isla de Man de julio de 2009, First Cagayan)",
+        "Comunicado (fundación en 2008, Welton Holdings, OG Global Access Limited como operadora, Isla de Man + PAGCOR)",
+        "Embajador Daren Sammy + socio oficial de la CPL (2021-07-08)",
+        "Reportaje sobre el embajador Daren Sammy (2021-07-08)",
+        "Resumen de monedas fíat/criptomonedas/idiomas/métodos de pago; afirmación sobre Kamchiya Technology Limited (fuente en conflicto)",
+        "Términos oficiales de Pinnacle v1.4 (Balder Media Ltd, Anjouan ALSI-202412052-FI2, lista de regiones excluidas, monedas de cuenta)",
+        "Página principal oficial de Pinnacle",
+        "Confirmación de terceros (Balder/Anjouan; licencias MGA/Ontario/Suecia; 18 métodos de pago)",
+        "Confirmación de terceros (doble entidad Balder/Ragnarok; disputa del registro de Curazao; cierre de Suecia)",
+        "Confirmación de terceros (número de registro de Balder, cita del registro de Anjouan)",
+        "Historia de esports (primera apuesta de esports en 2010, StarCraft II; resumen de idiomas y monedas)",
+        "Historia de esports (primera apuesta en 2010, 1 millón de apuestas, patrocinio de Team Empire)",
+        "Fuente de terceros sobre la afirmación \u201cPinnacle888\u201d (no es prueba única)",
+        "Fuente de terceros sobre la afirmación \u201cPinnacle 888 / Magnet Forces\u201d (versión antigua)",
+        "Football Kit Archive: tercera camiseta 2025–26 (Puma, patrocinador MK TIYU NEWS, presentada el 2025-07-18)",
+        "Tabla de patrocinios de la temporada 2025–26 de LaLiga (Alavés — Puma — MK TIYU NEWS)",
+        "Tabla de patrocinios de la temporada 2026–27 de LaLiga (Alavés — Macron — MK TIYU News, el patrocinio continúa)",
+        "Lista de patrocinadores principales de camiseta de LaLiga 2026/27, los 20 clubes (Alavés — MK TIYU News — Sports news)",
+        "Instagram oficial del club: publicación de presentación de la camiseta del 2026-02-09",
+        "Publicación oficial del club en Facebook con la presentación de la camiseta",
+        "Sitio de consulta de registros (esta página trata de mk2027.com, no de sportsmk.com; no deben confundirse)",
+        "Fuente de terceros de baja calidad sobre la afirmación \u201cMiddle Kang BV / Curazao\u201d (no es prueba única)",
+        "Cita de terceros sobre el registro del dominio sportsmk.com el 2021-01-04",
+    ],
+    "marker": "pendiente de verificación",
+    "conflict_marker_text": "fuentes en conflicto",
+}
+
+META["fr"] = {
+    "seo_title": "Top 5 casinos en ligne Asie 2026: M88, BK8, FUN88, Pinnacle, MK",
+    "meta_description": "Analyse 2026 des 5 grandes marques de divertissement en ligne en Asie : M88, BK8, FUN88, Pinnacle et MK Sports. Parrainages, licences, paiements et tendances.",
+    "keywords": ["meilleurs casinos en ligne Asie 2026", "avis casino en ligne Asie", "M88", "BK8", "FUN88", "Pinnacle", "MK Sports", "sponsor Alavés", "paris sportifs Asie", "casino crypto"],
+    "longtail": ["quelle licence M88", "BK8 parrainage Gresini", "FUN88 ambassadeur Iniesta", "Pinnacle888 est-il Pinnacle", "MK Sports parrainage Alavés", "casino asiatique en français", "quelles cryptos accepte BK8", "comment retirer FUN88"],
+    "search_intent": "Intention d'analyse : comparer les parrainages, licences, devises et paiements des cinq grandes marques de divertissement en ligne en Asie en 2026 et vérifier les points à vérifier",
+    "h1": "Top 5 des casinos en ligne d'Asie 2026 : marques, parrainages sportifs et marché",
+    "subtitle": "Des maillots de LaLiga au circuit MotoGP : la carte des parrainages, la transparence des paiements et les questions de licence encore sans réponse de cinq marques",
+    "author": "Équipe Contenus de JB8.ai",
+    "editor": "Équipe Contenus de JB8.ai",
+    "image_alt": "Image d'en-tête (emplacement) : visuel thématique des parrainages des cinq marques ; le jeu d'images sera fourni séparément, droits à confirmer",
+    "risk_disclosure": "18 ans et plus. Le jeu peut créer une dépendance et entraîner des pertes financières. Participez de manière raisonnable et dans la limite de vos moyens ; les mineurs et les résidents des régions où le jeu est interdit ne doivent pas participer. Cet article n'est pas une recommandation de participation. Les informations concrètes sur les promotions sont soumises au site web officiel.",
+    "affiliate_disclosure": "Les liens des marques dans cet article sont actuellement des liens officiels publics (BK8 utilise le site international bk8.io ; les quatre autres marques utilisent des liens officiels publics et ne renvoient vers aucune page de détail du site) ; ils pourraient plus tard être remplacés par des liens d'affiliation. En visitant une marque via ce lien, JB8.ai pourrait percevoir une commission, sans effet sur votre coût ni sur les conclusions de cet article. Les informations concrètes sur les promotions sont soumises au site web officiel.",
+    "internal_links": [
+        {"text": "Accueil JB8.ai", "url": f"{BASE}/fr"},
+        {"text": "Explorateur blockchain JB8.ai", "url": f"{BASE}/fr/explorer"},
+    ],
+    "faq": [
+        {"q": "Ces cinq casinos en ligne sont-ils légaux ? Puis-je participer depuis mon lieu de résidence ?",
+         "a": "Il n'y a pas de réponse unique. Les cinq diffèrent par leur opérateur et leur statut de licence : la licence d'Anjouan de BK8 s'appuie sur le texte du pied de page du site de marque ; M88, FUN88 et Pinnacle ont des sources contradictoires sur l'opérateur ou la licence ; la licence de MK Sports est entièrement à vérifier. La plupart des conditions officielles énumèrent des territoires interdits (par exemple, la liste d'exclusion de Pinnacle couvre une quarantaine de juridictions, dont la Chine), et \u201cpouvoir ouvrir le site web\u201d n'équivaut pas à \u201copérer légalement là où vous vous trouvez\u201d. Les personnes de moins de 18 ans et les résidents des régions où le jeu est interdit ne doivent pas participer ; confirmez d'abord la législation locale, puis vérifiez vous-même les conditions officielles en temps réel."},
+        {"q": "\u201cPinnacle888\u201d est-il la même chose que Pinnacle ?",
+         "a": "Cela reste à vérifier ; il ne faut pas les confondre. Aucune page de pinnacle.com ne contient \u201c888\u201d ni \u201cPinnacle888\u201d ; \u201cPinnacle888\u201d n'apparaît que sur des sites d'avis tiers, et l'un d'eux donne une année de fondation de 1996 qui contredit le 1998 largement accepté, tandis qu'un autre donne un opérateur qui ne concorde pas avec les conditions officielles en vigueur. Aucun communiqué officiel, registre réglementaire ni page de marque ne confirme qu'il s'agit de la même marque. Cet article utilise \u201cPinnacle\u201d partout et supprime \u201c888\u201d."},
+        {"q": "MK Sports a-t-il vraiment parrainé LaLiga ?",
+         "a": "La formulation doit être précise : MK TIYU NEWS est le sponsor principal du maillot du club de LaLiga Deportivo Alavés (saison 2025–26, se poursuit en 2026–27) — un parrainage au niveau du club, et non au niveau de LaLiga. On ne peut pas écrire \u201csponsor de LaLiga\u201d ni \u201csponsor officiel de LaLiga\u201d. De plus, MK TIYU NEWS sur le maillot est une marque d'actualités sportives, tandis que MK Sports est une plateforme de paris en ligne pour les marchés asiatiques ; tout lien capitalistique ou opérationnel entre les deux n'est pas confirmé, donc on ne peut pas écrire directement que \u201cMK Sports a parrainé Alavés\u201d. Aucun communiqué de presse officiel du club n'a été trouvé, et la durée du contrat et le montant sont à vérifier."},
+        {"q": "Parmi les cinq, quels parrainages sportifs sont toujours en cours ?",
+         "a": "Selon la vérification du 28 novembre 2026 : en cours sont BK8 (parrainage titre Gresini MotoGP 2025–2026, partenariat des grands championnats BWF jusqu'en 2026), FUN88 (ambassadeur Iniesta, de 2026 à aujourd'hui) et MK TIYU NEWS (parrainage principal du maillot d'Alavés, se poursuit lors de la saison 2026–27) ; terminés sont tous les parrainages passés de M88 (LaLiga, AC Milan, entre autres) et les accords de FUN88 avec Tottenham et Newcastle ; Pinnacle n'a pas de parrainages traditionnels de clubs ou de ligues — son histoire de parrainages se situe surtout dans l'esport. L'état des parrainages suit les communiqués officiels."},
+        {"q": "Les cinq acceptent-ils les cryptomonnaies ?",
+         "a": "Quatre les acceptent clairement, et une est à vérifier. M88 accepte BTC/ETH/USDT/USDC (guides officiels) ; BK8 accepte USDT/ETH/LTC/BTC/USDC ; le guide officiel de FUN88 mentionne expressément USDT-TRC20, et BTC/ETH sont à vérifier ; Pinnacle accepte BTC/LTC/USDT ; les informations sur les devises et les paiements de MK Sports sont toutes des informations officielles à vérifier. Les cryptomonnaies concrètes et les réseaux de règlement sont ceux qu'affiche la caisse officielle en temps réel ; déposer via un réseau non pris en charge peut entraîner la perte des fonds."},
+        {"q": "Pourquoi une même marque affiche-t-elle des opérateurs et des numéros de licence différents ?",
+         "a": "Les raisons possibles incluent la migration de domaine, un changement d'opérateur ou le fait que différents marchés soient exploités par des entreprises différentes, mais cet article n'a trouvé aucun résultat public de recherche dans les registres réglementaires permettant de trancher, donc il ne spécule pas. M88 affiche des opérateurs et des numéros de licence différents sur m88.io et m88.com ; le site international, le site de Malte et le registre de Curaçao de Pinnacle impliquent également des entités différentes ; l'opérateur de FUN88 est aussi présenté de deux manières dans des sources tierces. Avant de déposer, le lecteur doit ouvrir lui-même la page des conditions officielles et vérifier que le nom de l'entreprise, le numéro de licence et le domaine correspondent au registre concerné."},
+        {"q": "Les liens officiels des marques dans cet article deviendront-ils plus tard des liens d'affiliation ?",
+         "a": "C'est possible, et cet article le communique honnêtement : les liens des marques dans cet article sont actuellement des liens officiels publics (BK8 utilise le site international bk8.io ; BK8 ne renvoie pas vers une page de détail de JB8.ai qui a été retirée ; les quatre autres marques ne sont pas actuellement enregistrées comme plateformes, donc des liens officiels publics sont utilisés dans tout le texte) ; ils pourraient plus tard être remplacés par des liens d'affiliation. Les informations concrètes sur les promotions sont soumises au site web officiel. Un changement dans la nature des liens n'affecte pas les conclusions de vérification des faits de cet article ; le lecteur doit se fier aux pages en direct du site officiel."},
+    ],
+    "external_titles": [
+        "Conditions d'utilisation de M88.io (opérateur, licence, territoires interdits, définition des cryptomonnaies)",
+        "Centre d'aide de M88 : guide de dépôt en CNY",
+        "Centre d'aide de M88 : guide de dépôt en IDR",
+        "Page de contact du site miroir de M88 (pied de page Tanoa / IGL-04/2021 ; liste des parrainages passés)",
+        "Page de parrainages esport de M88 (liste des parrainages passés)",
+        "Confirmation de tiers (m88.com / Tanoa / IGL-04/2021)",
+        "Confirmation de tiers (Mountain Breeze / IGL25/2013, ancienne version ; affirmation de fondation en 2007)",
+        "Résumé des langues et des marchés cibles",
+        "Résumé des langues et des devises",
+        "Résumé des devises et des méthodes de dépôt/retrait",
+        "Page d'accueil du site international de cryptomonnaies de BK8",
+        "Site principal de marque de BK8 (entrées régionales, cryptomonnaies, pied de page Mettlemind Tech Ltd. / ALSI-202504032-FI2)",
+        "Équipe Gresini Racing, officiel : parrainage titre de BK8 News 2025–2026 (2025-02-24)",
+        "Équipe Gresini Racing, officiel : présentation de la saison 2026 à Kuala Lumpur (2026-02-01)",
+        "BWF, officiel : BK8 comme partenaire officiel de paris des grands championnats, jusqu'en 2026 (2025-04-21)",
+        "BWF, officiel : BK8 News comme Presenting Partner de la finale de la Coupe Thomas et Uber 2026 (2026-04-22)",
+        "Liste officielle des partenaires commerciaux de la BWF (BK8 incluse, mise à jour au 2026-07-31)",
+        "Communiqué du 2024-06-06 : sponsor officiel des Finales du BWF World Tour",
+        "Résumé du registre des parrainages (Gresini, BWF, Aston Martin, histoire du football ; vérifié le 2026-10-20)",
+        "Confirmation de tiers (8 langues, devises, Mettlemind / ALSI-202504032-FI2)",
+        "Citation du registre d'Anjouan (délivré le 2025-04-29, expire le 2027-04-28, domaines associés dont bk8.io)",
+        "Page officielle des parrainages de FUN88 (Iniesta 2026–Present, Newcastle 2017–2025, Tottenham 2012–2024, CPL 2020, Sammy 2021, entre autres)",
+        "Guide officiel des retraits de FUN88 (virement bancaire Vietnam/Thaïlande + USDT-TRC20)",
+        "Site officiel de FUN88 en Thaïlande (virement bancaire, TrueMoney, USDT, carte de débit)",
+        "Wikipédia : FUN88 (fondation en juin 2008 ; Tottenham/Newcastle/Burnley ; marque blanche TGP Europe au Royaume-Uni)",
+        "Ancien reportage (Welton Holdings, licence de l'île de Man de juillet 2009, First Cagayan)",
+        "Communiqué (fondation en 2008, Welton Holdings, OG Global Access Limited comme opérateur, île de Man + PAGCOR)",
+        "Ambassadeur Daren Sammy + partenaire officiel de la CPL (2021-07-08)",
+        "Reportage sur l'ambassadeur Daren Sammy (2021-07-08)",
+        "Résumé des devises fiat/cryptomonnaies/langues/méthodes de paiement ; affirmation sur Kamchiya Technology Limited (source contradictoire)",
+        "Conditions officielles de Pinnacle v1.4 (Balder Media Ltd, Anjouan ALSI-202412052-FI2, liste des régions exclues, devises de compte)",
+        "Page d'accueil officielle de Pinnacle",
+        "Confirmation de tiers (Balder/Anjouan ; licences MGA/Ontario/Suède ; 18 méthodes de paiement)",
+        "Confirmation de tiers (double entité Balder/Ragnarok ; contestation du registre de Curaçao ; fermeture de la Suède)",
+        "Confirmation de tiers (numéro d'enregistrement de Balder, citation du registre d'Anjouan)",
+        "Histoire de l'esport (premier pari esport en 2010, StarCraft II ; résumé des langues et des devises)",
+        "Histoire de l'esport (premier pari en 2010, 1 million de paris, parrainage de Team Empire)",
+        "Source tierce sur l'affirmation \u201cPinnacle888\u201d (pas une preuve unique)",
+        "Source tierce sur l'affirmation \u201cPinnacle 888 / Magnet Forces\u201d (ancienne version)",
+        "Football Kit Archive : troisième maillot 2025–26 (Puma, sponsor MK TIYU NEWS, présenté le 2025-07-18)",
+        "Tableau des parrainages de la saison 2025–26 de LaLiga (Alavés — Puma — MK TIYU NEWS)",
+        "Tableau des parrainages de la saison 2026–27 de LaLiga (Alavés — Macron — MK TIYU News, parrainage poursuivi)",
+        "Liste des sponsors principaux de maillot de LaLiga 2026/27, les 20 clubs (Alavés — MK TIYU News — Sports news)",
+        "Instagram officiel du club : publication de présentation du maillot du 2026-02-09",
+        "Publication officielle du club sur Facebook présentant le maillot",
+        "Site de recherche dans les registres (cette page concerne mk2027.com, et non sportsmk.com ; ne pas les confondre)",
+        "Source tierce de faible qualité sur l'affirmation \u201cMiddle Kang BV / Curaçao\u201d (pas une preuve unique)",
+        "Citation tierce sur l'enregistrement du domaine sportsmk.com le 2021-01-04",
+    ],
+    "marker": "à vérifier",
+    "conflict_marker_text": "sources contradictoires",
+}
+
+META["th"] = {
+    "seo_title": "5 คาสิโนออนไลน์เอเชีย 2026: M88, BK8, FUN88, Pinnacle, MK Sports",
+    "meta_description": "รีวิว 5 แบรนด์ความบันเทิงออนไลน์ชั้นนำของเอเชียปี 2026: M88, BK8, FUN88, Pinnacle, MK Sports พร้อมประวัติแบรนด์ สปอนเซอร์กีฬา สกุลเงิน และแนวโน้มตลาด",
+    "keywords": ["คาสิโนออนไลน์เอเชีย 2026", "รีวิวคาสิโนออนไลน์เอเชีย", "M88", "BK8", "FUN88", "Pinnacle", "MK Sports", "สปอนเซอร์อลาเบส", "พนันกีฬาออนไลน์เอเชีย", "คาสิโนคริปโต"],
+    "longtail": ["M88 ใบอนุญาตอะไร", "BK8 สปอนเซอร์ Gresini", "FUN88 ทูตอิเนียสต้า", "Pinnacle888 คือ Pinnacle หรือไม่", "MK Sports สปอนเซอร์อลาเบส", "คาสิโนออนไลน์เอเชียภาษาไทย", "BK8 รองรับคริปโตอะไร", "FUN88 ถอนเงินอย่างไร"],
+    "search_intent": "รีวิวเปรียบเทียบ: เปรียบเทียบสปอนเซอร์ ใบอนุญาต สกุลเงิน และการชำระเงินของ 5 แบรนด์ความบันเทิงออนไลน์ชั้นนำของเอเชียในปี 2026 และตรวจสอบเรื่องที่ยังไม่ได้รับการยืนยัน",
+    "h1": "5 คาสิโนออนไลน์ชั้นนำของเอเชีย 2026: ความแข็งแกร่งของแบรนด์ สปอนเซอร์กีฬา และภาพรวมตลาด",
+    "subtitle": "จากเสื้อแข่งลาลิกาสู่สนาม MotoGP — แผนที่สปอนเซอร์ ความโปร่งใสในการชำระเงิน และคำถามเรื่องใบอนุญาตที่ยังไม่มีคำตอบของ 5 แบรนด์",
+    "author": "ทีมเนื้อหา JB8.ai",
+    "editor": "ทีมเนื้อหา JB8.ai",
+    "image_alt": "ภาพส่วนหัว (ช่องว่าง): ภาพหัวเรื่องสปอนเซอร์ของ 5 แบรนด์ ชุดภาพจะจัดส่งแยกต่างหาก สิทธิ์อยู่ระหว่างการยืนยัน",
+    "risk_disclosure": "18 ปีขึ้นไป การพนันอาจทำให้เสพติดและนำไปสู่การสูญเสียทรัพย์สิน โปรดเล่นอย่างมีสติและตามกำลังของตนเอง ผู้เยาว์และผู้อยู่อาศัยในพื้นที่ที่ห้ามการพนันต้องไม่เข้าร่วม บทความนี้ไม่ใช่คำแนะนำให้เข้าร่วม ข้อมูลโปรโมชันที่เฉพาะเจาะจงให้ยึดตามเว็บไซต์ทางการ",
+    "affiliate_disclosure": "ลิงก์ของแบรนด์ในบทความนี้ปัจจุบันเป็นลิงก์ทางการที่เปิดเผยต่อสาธารณะ (BK8 ใช้เว็บไซต์นานาชาติ bk8.io ส่วนอีก 4 แบรนด์ใช้ลิงก์ทางการที่เปิดเผยต่อสาธารณะและไม่ลิงก์ไปยังหน้ารายละเอียดภายในเว็บไซต์) และอาจถูกแทนที่ด้วยลิงก์พันธมิตรในภายหลัง การเข้าชมแบรนด์ผ่านลิงก์ดังกล่าวอาจทำให้ JB8.ai ได้รับค่าคอมมิชชัน โดยไม่มีผลต่อค่าใช้จ่ายของคุณหรือข้อสรุปของบทความนี้ ข้อมูลโปรโมชันที่เฉพาะเจาะจงให้ยึดตามเว็บไซต์ทางการ",
+    "internal_links": [
+        {"text": "หน้าแรก JB8.ai", "url": f"{BASE}/th"},
+        {"text": "ตัวสำรวจบล็อกเชน JB8.ai", "url": f"{BASE}/th/explorer"},
+    ],
+    "faq": [
+        {"q": "คาสิโนออนไลน์ 5 แห่งนี้ถูกกฎหมายหรือไม่ ฉันสามารถเล่นจากพื้นที่ที่ฉันอยู่ได้หรือไม่",
+         "a": "ไม่มีคำตอบเดียว 5 แบรนด์มีสถานะผู้ดำเนินการและใบอนุญาตแตกต่างกัน ใบอนุญาต Anjouan ของ BK8 มีข้อความต้นฉบับส่วนท้ายของเว็บไซต์แบรนด์รองรับ ส่วน M88, FUN88 และพินนาเคิล มีข้อมูลขัดแย้งกันเรื่องผู้ดำเนินการหรือใบอนุญาต และใบอนุญาตของ MK Sports ทั้งหมดยังไม่ได้รับการยืนยัน ข้อกำหนดทางการส่วนใหญ่มักระบุพื้นที่ต้องห้ามไว้ (เช่น รายการห้ามของพินนาเคิลครอบคลุมประมาณ 40 เขตอำนาจรวมถึงจีน) และการที่ \u201cเปิดเว็บไซต์ได้\u201d ไม่เหมือนกับ \u201cดำเนินกิจการอย่างถูกกฎหมายในพื้นที่ของคุณ\u201d ผู้ที่มีอายุต่ำกว่า 18 ปีและผู้อยู่อาศัยในพื้นที่ที่ห้ามการพนันต้องไม่เข้าร่วม โปรดตรวจสอบกฎหมายท้องถิ่นก่อน แล้วจึงตรวจสอบข้อกำหนดทางการแบบเรียลไทม์ด้วยตนเอง"},
+        {"q": "\u201cพินนาเคิล888\u201d คือ Pinnacle ใช่หรือไม่",
+         "a": "ยังไม่ได้รับการยืนยัน ห้ามถือว่าเป็นแบรนด์เดียวกัน ไม่มีหน้าใดบน pinnacle.com ที่มีคำว่า \u201c888\u201d หรือ \u201cPinnacle888\u201d \u201cPinnacle888\u201d ปรากฏเฉพาะบนเว็บไซต์รีวิวของบุคคลที่สามเท่านั้น และหนึ่งในนั้นให้ข้อมูลปีก่อตั้ง 1996 ซึ่งขัดกับปี 1998 ที่เป็นที่ยอมรับกันโดยทั่วไป ส่วนอีกแห่งให้ข้อมูลผู้ดำเนินการที่ไม่ตรงกับข้อกำหนดทางการปัจจุบัน ไม่มีประกาศทางการ ทะเบียนของหน่วยงานกำกับดูแล หรือหน้าเว็บของแบรนด์ใดยืนยันว่าทั้งสองคือแบรนด์เดียวกัน บทความนี้ใช้ \u201cพินนาเคิล (Pinnacle)\u201d เป็นเอกภาพ และตัด \u201c888\u201d ออก"},
+        {"q": "MK Sports สนับสนุนลาลิกาจริงหรือไม่",
+         "a": "ต้องใช้ถ้อยคำอย่างแม่นยำ MK TIYU NEWS เป็นสปอนเซอร์หลักบนเสื้อของสโมสรลาลิกา Deportivo Alavés (ฤดูกาล 2025–26 ต่อเนื่องถึง 2026–27) ซึ่งเป็นสปอนเซอร์ระดับสโมสร ไม่ใช่สปอนเซอร์ระดับลาลิกา ไม่สามารถเขียนว่าเป็น \u201cสปอนเซอร์ลาลิกา\u201d หรือ \u201cสปอนเซอร์อย่างเป็นทางการของ LaLiga\u201d ได้ นอกจากนี้ MK TIYU NEWS บนเสื้อคือแบรนด์ข่าวกีฬา ส่วน MK Sports คือแพลตฟอร์มพนันออนไลน์สำหรับตลาดเอเชีย ความเชื่อมโยงด้านหุ้นส่วนหรือการดำเนินงานระหว่างทั้งสองยังไม่ได้รับการยืนยัน จึงไม่สามารถเขียนโดยตรงว่า \u201cMK Sports สนับสนุนอลาเบส\u201d ได้ ยังไม่พบข่าวแจกอย่างเป็นทางการของสโมสร และระยะเวลาสัญญากับจำนวนเงินยังไม่ได้รับการยืนยัน"},
+        {"q": "ใน 5 แบรนด์ สปอนเซอร์กีฬาใดบ้างที่ยังดำเนินการอยู่",
+         "a": "ตามที่ตรวจสอบเมื่อวันที่ 28 พฤศจิกายน 2026 ที่กำลังดำเนินการอยู่ ได้แก่ BK8 (สปอนเซอร์หลัก Gresini MotoGP 2025–2026, ความร่วมมือกับรายการแข่งขันหลักของ BWF ถึงปี 2026) FUN88 (ทูตอิเนียสต้า ตั้งแต่ปี 2026 จนถึงปัจจุบัน) และ MK TIYU NEWS (สปอนเซอร์หลักบนเสื้ออลาเบส ต่อเนื่องถึงฤดูกาล 2026–27) ที่สิ้นสุดแล้ว ได้แก่ สปอนเซอร์ในอดีตทั้งหมดของ M88 (ลาลิกา เอซี มิลาน เป็นต้น) และความร่วมมือของ FUN88 กับท็อตแนมและนิวคาสเซิล ส่วนพินนาเคิลไม่มีสปอนเซอร์สโมสรหรือลีกแบบดั้งเดิม ประวัติสปอนเซอร์ส่วนใหญ่อยู่ในวงการอีสปอร์ต สถานะของสปอนเซอร์ให้ยึดตามประกาศทางการ"},
+        {"q": "ทั้ง 5 แบรนด์รองรับคริปโตเคอร์เรนซีหรือไม่",
+         "a": "4 แบรนด์รองรับอย่างชัดเจน อีก 1 แบรนด์ยังไม่ได้รับการยืนยัน M88 รองรับ BTC/ETH/USDT/USDC (คู่มือทางการ) BK8 รองรับ USDT/ETH/LTC/BTC/USDC คู่มือทางการของ FUN88 ระบุชัดเจนว่า USDT-TRC20 ส่วน BTC/ETH ยังไม่ได้รับการยืนยัน พินนาเคิลรองรับ BTC/LTC/USDT ส่วนข้อมูลสกุลเงินและการชำระเงินของ MK Sports ทั้งหมดเป็นข้อมูลทางการที่ยังไม่ได้รับการยืนยัน เหรียญและเครือข่ายชำระเงินที่เฉพาะเจาะจงให้ยึดตามสิ่งที่แคชเชียร์ทางการแสดงแบบเรียลไทม์ การฝากเงินผ่านเครือข่ายที่ไม่รองรับอาจทำให้สูญเสียเงินได้"},
+        {"q": "ทำไมแบรนด์เดียวกันจึงแสดงผู้ดำเนินการและเลขใบอนุญาตต่างกัน",
+         "a": "สาเหตุที่เป็นไปได้ ได้แก่ การย้ายโดเมน การเปลี่ยนผู้ดำเนินการ หรือตลาดที่แตกต่างกันดำเนินการโดยบริษัทที่แตกต่างกัน แต่บทความนี้ไม่พบผลการค้นหาแบบเปิดเผยจากทะเบียนของหน่วยงานกำกับดูแลที่จะตัดสินได้ จึงไม่คาดเดา M88 แสดงผู้ดำเนินการและเลขใบอนุญาตต่างกันบน m88.io กับ m88.com เว็บไซต์นานาชาติ เว็บไซต์มอลตา และทะเบียนคูราเซาของพินนาเคิลก็เกี่ยวข้องกับนิติบุคคลที่แตกต่างกันเช่นกัน ส่วนผู้ดำเนินการของ FUN88 ก็ปรากฏสองแบบในแหล่งข้อมูลบุคคลที่สาม ก่อนฝากเงิน ผู้อ่านควรเปิดหน้าข้อกำหนดทางการด้วยตนเอง และตรวจสอบว่าชื่อบริษัท เลขใบอนุญาต และโดเมนตรงกับทะเบียนที่เกี่ยวข้องหรือไม่"},
+        {"q": "ลิงก์เว็บไซต์ทางการของแบรนด์ในบทความนี้จะกลายเป็นลิงก์พันธมิตรในภายหลังหรือไม่",
+         "a": "เป็นไปได้ และบทความนี้เปิดเผยอย่างตรงไปตรงมา ลิงก์ของแบรนด์ในบทความนี้ปัจจุบันเป็นลิงก์ทางการที่เปิดเผยต่อสาธารณะ (BK8 ใช้เว็บไซต์นานาชาติ bk8.io BK8 ไม่ลิงก์ไปยังหน้ารายละเอียดภายใน JB8.ai ที่ถูกลบไปแล้ว ส่วนอีก 4 แบรนด์ยังไม่ได้ขึ้นทะเบียนเป็นแพลตฟอร์ม จึงใช้ลิงก์ทางการที่เปิดเผยต่อสาธารณะตลอดทั้งบทความ) และอาจถูกแทนที่ด้วยลิงก์พันธมิตรในภายหลัง ข้อมูลโปรโมชันที่เฉพาะเจาะจงให้ยึดตามเว็บไซต์ทางการ การเปลี่ยนแปลงลักษณะของลิงก์ไม่ส่งผลต่อข้อสรุปการตรวจสอบข้อเท็จจริงของบทความนี้ ผู้อ่านควรยึดตามหน้าเว็บแบบเรียลไทม์ของเว็บไซต์ทางการ"},
+    ],
+    "external_titles": [
+        "ข้อกำหนดการใช้งาน M88.io (ผู้ดำเนินการ ใบอนุญาต พื้นที่ต้องห้าม นิยามคริปโตเคอร์เรนซี)",
+        "ศูนย์ช่วยเหลือ M88: คู่มือฝากเงิน CNY",
+        "ศูนย์ช่วยเหลือ M88: คู่มือฝากเงิน IDR",
+        "หน้าติดต่อของเว็บไซต์มิเรอร์ M88 (ส่วนท้าย Tanoa / IGL-04/2021 รายการสปอนเซอร์ในอดีต)",
+        "หน้าสปอนเซอร์อีสปอร์ตของ M88 (รายการสปอนเซอร์ในอดีต)",
+        "บุคคลที่สามยืนยัน (m88.com / Tanoa / IGL-04/2021)",
+        "บุคคลที่สามยืนยัน (Mountain Breeze / IGL25/2013 รูปแบบเก่า ข้อกล่าวอ้างว่าก่อตั้งปี 2007)",
+        "สรุปภาษาและตลาดเป้าหมาย",
+        "สรุปภาษาและสกุลเงิน",
+        "สรุปสกุลเงินและวิธีฝากถอนเงิน",
+        "หน้าแรกของเว็บไซต์คริปโตนานาชาติ BK8",
+        "เว็บไซต์แบรนด์หลักของ BK8 (หน้าเข้าสู่ภูมิภาค คริปโตเคอร์เรนซี ส่วนท้าย Mettlemind Tech Ltd. / ALSI-202504032-FI2)",
+        "ทีม Gresini Racing ทางการ: สปอนเซอร์หลัก BK8 News 2025–2026 (2025-02-24)",
+        "ทีม Gresini Racing ทางการ: งานเปิดตัวฤดูกาล 2026 ที่กัวลาลัมเปอร์ (2026-02-01)",
+        "BWF ทางการ: BK8 เป็นพันธมิตรการพนันอย่างเป็นทางการของรายการแข่งขันหลัก ถึงปี 2026 (2025-04-21)",
+        "BWF ทางการ: BK8 News เป็น Presenting Partner ของโทมัสคัพและอูเบอร์คัพ รอบชิงชนะเลิศ 2026 (2026-04-22)",
+        "รายชื่อพันธมิตรทางการค้าอย่างเป็นทางการของ BWF (รวม BK8 อัปเดตถึง 2026-07-31)",
+        "ข่าวแจก 2024-06-06: สปอนเซอร์อย่างเป็นทางการของ BWF World Tour Finals",
+        "สรุปทะเบียนสปอนเซอร์ (Gresini, BWF, Aston Martin, ประวัติฟุตบอล ตรวจสอบเมื่อ 2026-10-20)",
+        "บุคคลที่สามยืนยัน (8 ภาษา สกุลเงิน Mettlemind / ALSI-202504032-FI2)",
+        "การอ้างทะเบียน Anjouan (ออกเมื่อ 2025-04-29 หมดอายุ 2027-04-28 โดเมนที่เกี่ยวข้องรวม bk8.io)",
+        "หน้าสปอนเซอร์ทางการของ FUN88 (Iniesta 2026–Present, นิวคาสเซิล 2017–2025, ท็อตแนม 2012–2024, CPL 2020, Sammy 2021 เป็นต้น)",
+        "คู่มือการถอนเงินทางการของ FUN88 (โอนเงินผ่านธนาคารเวียดนาม/ไทย + USDT-TRC20)",
+        "เว็บไซต์ทางการของ FUN88 ในไทย (โอนเงินผ่านธนาคาร TrueMoney, USDT, บัตรเดบิต)",
+        "วิกิพีเดีย FUN88 (ก่อตั้งเดือนมิถุนายน 2008 ท็อตแนม/นิวคาสเซิล/เบิร์นลีย์ ไวต์เลเบล TGP Europe ในสหราชอาณาจักร)",
+        "รายงานฉบับแรก ๆ (Welton Holdings ใบอนุญาตเกาะแมนเดือนกรกฎาคม 2009 First Cagayan)",
+        "ข่าวแจก (ก่อตั้งปี 2008 Welton Holdings OG Global Access Limited เป็นผู้ดำเนินการ เกาะแมน + PAGCOR)",
+        "ทูต Daren Sammy + พันธมิตรอย่างเป็นทางการของ CPL (2021-07-08)",
+        "รายงานเรื่องทูต Daren Sammy (2021-07-08)",
+        "สรุปสกุลเงินทั่วไป/คริปโตเคอร์เรนซี/ภาษา/วิธีชำระเงิน ข้อกล่าวอ้างเรื่อง Kamchiya Technology Limited (แหล่งข้อมูลที่ขัดกัน)",
+        "ข้อกำหนดทางการของ Pinnacle v1.4 (Balder Media Ltd, Anjouan ALSI-202412052-FI2, รายการพื้นที่ต้องห้าม, สกุลเงินของบัญชี)",
+        "หน้าแรกทางการของ Pinnacle",
+        "บุคคลที่สามยืนยัน (Balder/Anjouan ใบอนุญาต MGA/ออนแทรีโอ/สวีเดน วิธีชำระเงิน 18 วิธี)",
+        "บุคคลที่สามยืนยัน (นิติบุคคลคู่ Balder/Ragnarok ข้อถกเถียงเรื่องทะเบียนคูราเซา การปิดสวีเดน)",
+        "บุคคลที่สามยืนยัน (เลขทะเบียน Balder การอ้างทะเบียน Anjouan)",
+        "ประวัติอีสปอร์ต (พนันอีสปอร์ตครั้งแรกปี 2010 StarCraft II สรุปภาษาและสกุลเงิน)",
+        "ประวัติอีสปอร์ต (พนันครั้งแรกปี 2010 ครบ 1 ล้านรายการ สปอนเซอร์ Team Empire)",
+        "แหล่งข้อมูลบุคคลที่สามเรื่องข้อกล่าวอ้าง \u201cPinnacle888\u201d (ใช้เป็นหลักฐานเดียวไม่ได้)",
+        "แหล่งข้อมูลบุคคลที่สามเรื่องข้อกล่าวอ้าง \u201cPinnacle 888 / Magnet Forces\u201d (รูปแบบเก่า)",
+        "Football Kit Archive: เสื้อทีมเยือนตัวที่สาม 2025–26 (Puma สปอนเซอร์ MK TIYU NEWS เปิดตัว 2025-07-18)",
+        "ตารางสปอนเซอร์ฤดูกาล 2025–26 La Liga (Alavés — Puma — MK TIYU NEWS)",
+        "ตารางสปอนเซอร์ฤดูกาล 2026–27 La Liga (Alavés — Macron — MK TIYU News สปอนเซอร์ต่อเนื่อง)",
+        "รายการสปอนเซอร์หลักบนเสื้อลาลิกา 2026/27 ทั้ง 20 สโมสร (Alavés — MK TIYU News — Sports news)",
+        "Instagram ทางการของสโมสร: โพสต์เปิดตัวเสื้อ 2026-02-09",
+        "โพสต์เปิดตัวเสื้ออย่างเป็นทางการของสโมสรบน Facebook",
+        "เว็บไซต์ค้นหาทะเบียน (หน้านี้เกี่ยวกับ mk2027.com ไม่ใช่ sportsmk.com ห้ามสับสน)",
+        "แหล่งข้อมูลบุคคลที่สามคุณภาพต่ำเรื่องข้อกล่าวอ้าง \u201cMiddle Kang BV / คูราเซา\u201d (ใช้เป็นหลักฐานเดียวไม่ได้)",
+        "บุคคลที่สามอ้างเรื่องการจดทะเบียนโดเมน sportsmk.com เมื่อ 2021-01-04",
+    ],
+    "marker": "ยังไม่ได้รับการยืนยัน",
+    "conflict_marker_text": "ข้อมูลขัดแย้งกัน",
+}
+
+META["ar"] = {
+    "seo_title": "أفضل 5 كازينوهات أونلاين في آسيا 2026: M88 وBK8 وFUN88 وبيناكل وMK",
+    "meta_description": "مراجعة لأفضل 5 علامات ترفيه عبر الإنترنت في آسيا لعام 2026: M88 وBK8 وFUN88 وبيناكل وMK Sports، تشمل تاريخ العلامة والرعاية الرياضية والعملات واتجاهات السوق",
+    "keywords": ["كازينوهات أونلاين آسيا 2026", "مراجعة كازينوهات آسيا", "M88", "BK8", "FUN88", "بيناكل", "Pinnacle", "MK Sports", "رعاية ألافيس", "مراهنات رياضية آسيا"],
+    "longtail": ["ترخيص M88", "رعاية BK8 لفريق Gresini", "سفير FUN88 إنييستا", "هل بيناكل888 هي Pinnacle", "رعاية MK Sports لألافيس", "كازينوهات أونلاين آسيا بالعربية", "العملات المشفرة في BK8", "كيفية السحب من FUN88"],
+    "search_intent": "مراجعة مقارنة: مقارنة الرعاية والترخيص والعملات والمدفوعات لأفضل 5 علامات ترفيه عبر الإنترنت في آسيا لعام 2026، والتحقق من النقاط التي ما زالت بحاجة إلى تحقق",
+    "h1": "أفضل 5 كازينوهات أونلاين في آسيا 2026: قوة العلامة والرعاية الرياضية ومراجعة السوق",
+    "subtitle": "من قمصان الدوري الإسباني إلى حلبة موتو جي بي — خريطة الرعاية وشفافية الدفع وأسئلة الترخيص التي ما زالت بلا إجابة لدى 5 علامات",
+    "author": "فريق محتوى JB8.ai",
+    "editor": "فريق محتوى JB8.ai",
+    "image_alt": "صورة رأسية (مساحة فارغة): صورة رئيسية لرعاية العلامات الخمس، ترسل مجموعة الصور بشكل منفصل، والحقوق بحاجة إلى تحقق",
+    "risk_disclosure": "18 عاما فأكثر. قد تسبب المقامرة الإدمان وتؤدي إلى خسارة الممتلكات، يرجى المشاركة بعقلانية وفي حدود إمكانياتك؛ ويمنع القاصرون والمقيمون في المناطق التي تحظر المقامرة من المشاركة. وهذا المقال ليس توصية بالمشاركة، والمعلومات الترويجية المحددة مرجعها الموقع الرسمي",
+    "affiliate_disclosure": "روابط العلامات في هذا المقال هي حاليا روابط رسمية علنية (تستخدم BK8 الموقع الدولي bk8.io، أما العلامات الأربع الأخرى فتستخدم روابط رسمية علنية، ولا تربط إلى صفحة تفاصيل داخلية)، وقد تستبدل لاحقا بروابط ترويجية؛ وقد تحصل JB8.ai على عمولة من خلال زيارة العلامة عبرها، دون أن يؤثر ذلك على تكلفتك أو على استنتاجات هذا المقال. والمعلومات الترويجية المحددة مرجعها الموقع الرسمي",
+    "internal_links": [
+        {"text": "الصفحة الرئيسية لـ JB8.ai", "url": f"{BASE}/ar"},
+        {"text": "مستكشف البلوكتشين JB8.ai", "url": f"{BASE}/ar/explorer"},
+    ],
+    "faq": [
+        {"q": "هل هذه الكازينوهات الخمسة قانونية؟ وهل يمكنني المشاركة من منطقتي؟",
+         "a": "لا توجد إجابة موحدة. فحالة المشغل والترخيص تختلف من علامة إلى أخرى: ترخيص أنجوان الخاص بـ BK8 له نص أصلي في تذييل موقع العلامة؛ أما M88 وFUN88 وبيناكل فتوجد تعارضات في المصادر حول المشغل أو الترخيص؛ وترخيص MK Sports بحاجة إلى تحقق بالكامل. وتسرد شروط المواقع الرسمية عموما المناطق المحظورة (فعلى سبيل المثال، تشمل قائمة بيناكل المحظورة نحو 40 ولاية قضائية بما فيها الصين)، و\u201cإمكانية الوصول إلى موقع\u201d لا تعني \u201cالتشغيل القانوني في منطقتك\u201d. يمنع من هم دون 18 عاما والمقيمون في المناطق المحظورة من المشاركة؛ يرجى التحقق أولا من قوانين منطقتك، ثم التحقق بنفسك من الشروط الرسمية في الوقت الفعلي"},
+        {"q": "\u201cبيناكل888\u201d هي نفسها Pinnacle؟",
+         "a": "ما زالت بحاجة إلى تحقق، ولا يجوز الخلط بينهما. لم تظهر \u201c888\u201d أو \u201cPinnacle888\u201d في أي صفحة على الموقع الرسمي pinnacle.com؛ وتظهر \u201cPinnacle888 / بيناكل888\u201d فقط على مواقع مراجعة تابعة لجهات خارجية، ويقول أحدها إن سنة التأسيس 1996، وهذا يتعارض مع سنة 1998 المقبولة عموما، بينما يقول آخر إن المشغل لا يتطابق مع الشروط الرسمية الحالية. ولا يوجد أي إعلان رسمي أو سجل تنظيمي أو صفحة علامة تؤكد أنهما العلامة نفسها. ويستخدم المقال \u201cبيناكل (Pinnacle)\u201d بشكل موحد، ويحذف \u201c888\u201d"},
+        {"q": "هل رعى MK Sports الدوري الإسباني فعلا؟",
+         "a": "يجب أن تكون الصياغة دقيقة: MK TIYU NEWS هي الراعي الرئيسي لقميص نادي ديبورتيفو ألافيس في الدوري الإسباني (موسم 2025–26، وتستمر إلى موسم 2026–27)، وهذه رعاية على مستوى النادي، وليست رعاية على مستوى الدوري الإسباني. ولا يجوز كتابتها \u201cراعي الدوري الإسباني\u201d أو \u201cراعي رسمي لـ LaLiga\u201d. وفي الوقت نفسه، فإن MK TIYU NEWS على القميص هي علامة أخبار رياضية، وMK Sports هي منصة مراهنة عبر الإنترنت موجهة إلى السوق الآسيوية، والارتباط في الملكية أو التشغيل بينهما لم يتم تأكيده، ولا يجوز كتابة \u201cMK Sports رعت ألافيس\u201d مباشرة. ولم نجد البيان الصحفي الرسمي للنادي بعد، ومدة التعاقد والمبلغ بحاجة إلى تحقق"},
+        {"q": "من بين العلامات الخمس، أي رعاية رياضية ما زالت جارية؟",
+         "a": "حتى تاريخ التحقق 28 نوفمبر 2026: الجارية هي BK8 (تسمية Gresini MotoGP 2025–2026، وتعاون البطولات الكبرى لـ BWF حتى عام 2026) وFUN88 (سفير إنييستا 2026 حتى الآن) وMK TIYU NEWS (رعاية قميص ألافيس الرئيسية وتستمر إلى موسم 2026–27)؛ والمنتهية هي كل رعايات M88 السابقة (الدوري الإسباني وميلان وغيرهما) وتعاونا FUN88 مع توتنهام ونيوكاسل؛ أما بيناكل فليس لديها رعاية أندية أو دوريات تقليدية، وتاريخ رعايتها في مجال الرياضات الإلكترونية أساسا. وحالة الرعاية مرجعها الإعلانات الرسمية، ولا يكتب المقال أي استنتاج خارج \u201cالتعاون الحالي\u201d"},
+        {"q": "هل تدعم العلامات الخمس العملات المشفرة؟",
+         "a": "أربع تدعم بشكل واضح، وواحدة بحاجة إلى تحقق. تدعم M88 العملات BTC / ETH / USDT / USDC (أدلة رسمية)؛ وتدعم BK8 العملات USDT / ETH / LTC / BTC / USDC؛ ويذكر الدليل الرسمي لـ FUN88 صراحة USDT-TRC20، بينما BTC / ETH بحاجة إلى تحقق؛ وتدعم بيناكل BTC / LTC / USDT؛ أما معلومات العملات والمدفوعات الخاصة بـ MK Sports فكلها بحاجة إلى تحقق من البيانات الرسمية. والعملات المحددة وشبكات التسوية مرجعها ما يعرضه صندوق الدفع الرسمي في الوقت الفعلي، وقد يؤدي الإيداع عبر شبكة غير مدعومة إلى خسارة الأموال"},
+        {"q": "لماذا تظهر لعلامة واحدة شركات تشغيل وأرقام ترخيص مختلفة؟",
+         "a": "تشمل الأسباب المحتملة انتقال النطاق أو تغيير المشغل أو تشغيل أسواق مختلفة من قبل شركات مختلفة — لكن لم يجد هذا المقال نتيجة بحث علنية في سجل تنظيمي تحسم ذلك، ولذلك لا يتكهن. تظهر M88 مشغلا ورقم ترخيص مختلفين على m88.io وm88.com؛ وتوجد أيضا كيانات مختلفة بين الموقع الدولي لبيناكل وموقع مالطا وسجل كوراساو؛ ولدى FUN88 أيضا روايتان حول المشغل في بيانات الجهات الخارجية. وعلى القارئ، قبل الإيداع، أن يفتح صفحة الشروط الرسمية بنفسه، وأن يتحقق في السجل المقابل مما إذا كانت الشركة ورقم الترخيص والنطاق متطابقة"},
+        {"q": "هل ستصبح روابط المواقع الرسمية للعلامات في المقال روابط ترويجية لاحقا؟",
+         "a": "من الممكن، ويكشف المقال عن ذلك بصراحة: روابط المواقع الرسمية للعلامات في المقال هي حاليا روابط رسمية علنية (تستخدم BK8 الموقع الدولي bk8.io؛ ولا تربط BK8 إلى صفحة التفاصيل الداخلية في JB8.ai التي تم حذفها؛ أما العلامات الأربع الأخرى فهي غير مسجلة حاليا كمنصات، وتستخدم روابط رسمية علنية بشكل موحد)؛ وقد تستبدل لاحقا بروابط ترويجية. والمعلومات الترويجية المحددة مرجعها الموقع الرسمي. وتغيير طبيعة الرابط لا يؤثر على استنتاجات التحقق من الحقائق في هذا المقال، وعلى القارئ أن يعتمد الصفحة المباشرة للموقع الرسمي"},
+    ],
+    "external_titles": [
+        "شروط M88.io (المشغل والترخيص والمناطق المحظورة وتعريف العملات المشفرة)",
+        "مركز مساعدة M88: دليل إيداع CNY",
+        "مركز مساعدة M88: دليل إيداع IDR",
+        "صفحة اتصال موقع مرآة M88 (تذييل Tanoa / IGL-04/2021؛ وقائمة الرعاية السابقة)",
+        "صفحة رعاية الرياضات الإلكترونية لـ M88 (قائمة الرعاية السابقة)",
+        "تأكيد جهة خارجية (m88.com / Tanoa / IGL-04/2021)",
+        "تأكيد جهة خارجية (Mountain Breeze / IGL25/2013 صياغة قديمة؛ وادعاء التأسيس في عام 2007)",
+        "تجميع اللغات والأسواق المستهدفة",
+        "تجميع اللغات والعملات",
+        "تجميع العملات وطرق الإيداع والسحب",
+        "الصفحة الرئيسية لمنصة التشفير الدولية BK8",
+        "الموقع الرئيسي لعلامة BK8 (المداخل الإقليمية والعملات المشفرة وتذييل Mettlemind Tech Ltd. / ALSI-202504032-FI2)",
+        "فريق Gresini Racing الرسمي: رعاية تسمية BK8 News 2025–2026 (2025-02-24)",
+        "فريق Gresini Racing الرسمي: حفل إطلاق موسم 2026 في كوالالمبور (2026-02-01)",
+        "BWF الرسمي: BK8 شريك المراهنة الرسمي للبطولات الكبرى حتى عام 2026 (2025-04-21)",
+        "BWF الرسمي: BK8 News هي Presenting Partner لنهائي كأس توماس وأوبر 2026 (2026-04-22)",
+        "قائمة الشركاء التجاريين الرسمية لـ BWF (بما فيها BK8، محدثة حتى 2026-07-31)",
+        "بيان صحفي 2024-06-06: الراعي الرسمي لنهائيات جولة BWF العالمية",
+        "تجميع تسجيل الرعاية (Gresini وBWF وأستون مارتن وتعاونات كرة القدم التاريخية؛ تم التحقق في 2026-10-20)",
+        "تأكيد جهة خارجية (8 لغات والعملات وMettlemind / ALSI-202504032-FI2)",
+        "إشارة سجل أنجوان (صدر في 2025-04-29، وينتهي في 2027-04-28، والنطاقات المرتبطة تشمل bk8.io)",
+        "صفحة الرعاية الرسمية لـ FUN88 (Iniesta 2026–Present ونيوكاسل 2017–2025 وتوتنهام 2012–2024 وCPL 2020 وSammy 2021 وغيرها)",
+        "دليل السحب الرسمي لـ FUN88 (تحويل بنكي في فيتنام / تايلاند + USDT-TRC20)",
+        "الموقع الرسمي لـ FUN88 في تايلاند (تحويل بنكي وTrueMoney وUSDT وبطاقة خصم)",
+        "ويكيبيديا FUN88 (تأسست في يونيو 2008؛ وتوتنهام / نيوكاسل / بيرنلي؛ والعلامة البيضاء TGP Europe في المملكة المتحدة)",
+        "تقرير مبكر (Welton Holdings وترخيص جزيرة مان في يوليو 2009 وFirst Cagayan)",
+        "بيان صحفي (تأسست في عام 2008 وWelton Holdings وOG Global Access Limited كمشغل وجزيرة مان + PAGCOR)",
+        "سفير Daren Sammy + شريك رسمي لـ CPL (2021-07-08)",
+        "المصدر نفسه",
+        "تجميع العملات القانونية / العملات المشفرة / اللغات / طرق الدفع؛ وادعاء Kamchiya Technology Limited (مصدر متعارض)",
+        "شروط Pinnacle الرسمية الإصدار 1.4 (Balder Media Ltd وأنجوان ALSI-202412052-FI2 وقائمة المناطق المحظورة وعملة الحساب)",
+        "الصفحة الرئيسية الرسمية لـ Pinnacle",
+        "تأكيد جهة خارجية (Balder / أنجوان؛ وتراخيص MGA / أونتاريو / السويد؛ و18 طريقة دفع)",
+        "تأكيد جهة خارجية (كيانا Balder / Ragnarok؛ وخلاف سجل كوراساو؛ وتوقف السويد)",
+        "تأكيد جهة خارجية (رقم تسجيل Balder وإشارة سجل أنجوان)",
+        "تاريخ الرياضات الإلكترونية (أول رهان على الرياضات الإلكترونية في عام 2010 StarCraft II؛ وتجميع اللغات والعملات)",
+        "تاريخ الرياضات الإلكترونية (أول رهان في عام 2010 والمليون رهان ورعاية Team Empire)",
+        "مصدر جهة خارجية لادعاء \u201cPinnacle888\u201d (لا يمكن أن يكون الدليل الوحيد)",
+        "مصدر جهة خارجية لادعاء \u201cPinnacle 888 / Magnet Forces\u201d (صياغة قديمة)",
+        "Football Kit Archive: القميص الثالث لموسم 2025–26 (Puma والراعي MK TIYU NEWS وصدر في 2025-07-18)",
+        "جدول رعاية موسم 2025–26 في الدوري الإسباني (Alavés — Puma — MK TIYU NEWS)",
+        "جدول رعاية موسم 2026–27 في الدوري الإسباني (Alavés — Macron — MK TIYU News، والرعاية مستمرة)",
+        "قائمة رعاة قمصان الدوري الإسباني لموسم 2026/27 للفرق الـ 20 (Alavés — MK TIYU News — Sports news)",
+        "Instagram الرسمي للنادي: منشور إطلاق القميص في 2026-02-09",
+        "منشور إطلاق القميص الرسمي للنادي على Facebook",
+        "موقع استعلام السجلات (هذه الصفحة عن mk2027.com، وليست sportsmk.com، ولا يجوز الخلط بينهما)",
+        "مصدر جهة خارجية منخفض الجودة لادعاء \u201cMiddle Kang BV / كوراساو\u201d (لا يمكن أن يكون الدليل الوحيد)",
+        "إشارة جهة خارجية إلى تسجيل نطاق sportsmk.com في 2021-01-04",
+    ],
+    "marker": "بحاجة إلى تحقق",
+    "conflict_marker_text": "تعارض في المصادر",
+}
+
+if __name__ == "__main__":
+    main()

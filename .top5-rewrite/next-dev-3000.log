@@ -1,0 +1,11 @@
+▲ Next.js 16.4.6 (Turbopack)
+- Local:         http://localhost:3000
+- Network:       http://198.19.0.2:3000
+✓ Ready in 1454ms
+✓ Running next.config.ts took 438ms
+
+○ Compiling /[locale]/articles/[slug] ...
+ GET /zh-CN/articles/top-5-asian-online-casinos-2026 200 in 2.2s (next.js: 1372ms, application-code: 780ms)
+ GET /zh-CN/articles/top-5-asian-online-casinos-2026 200 in 410ms (next.js: 13ms, application-code: 397ms)
+ GET /en/articles/top-5-asian-online-casinos-2026 200 in 217ms (next.js: 15ms, application-code: 202ms)
+[?25h

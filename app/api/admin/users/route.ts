@@ -1,4 +1,5 @@
 import { guard, guardSuperAdmin, ok, fail, pageParams, pageResult, parseBody, asStr, isEmail, strongPassword, newId, nowIso, audit } from '../_lib';
+import { isMissingColumnError } from "@/lib/d1";
 import { hashPassword } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
@@ -35,7 +36,15 @@ export async function GET(req: Request) {
   if (asStr(sp.get("status"))) { conds.push("status = ?"); args.push(asStr(sp.get("status"))); }
   const where = conds.length ? `WHERE ${conds.join(" AND ")}` : "";
   const totalRow = await g.db.prepare(`SELECT COUNT(*) AS n FROM admin_users ${where}`).bind(...args).first<{ n: number }>();
-  const { results } = await g.db.prepare(`SELECT id, email, display_name, role, status, created_at, updated_at, last_login_at FROM admin_users ${where} ORDER BY created_at LIMIT ? OFFSET ?`).bind(...args, limit, offset).all<Record<string, unknown>>();
+  // MFA 列（migration-042）未应用的旧库回退到无该列的查询，mfa_enabled 视为 false。
+  let results: Record<string, unknown>[];
+  try {
+    ({ results } = await g.db.prepare(`SELECT id, email, display_name, role, status, created_at, updated_at, last_login_at, mfa_enabled FROM admin_users ${where} ORDER BY created_at LIMIT ? OFFSET ?`).bind(...args, limit, offset).all<Record<string, unknown>>());
+  } catch (e) {
+    if (!isMissingColumnError(e)) throw e;
+    ({ results } = await g.db.prepare(`SELECT id, email, display_name, role, status, created_at, updated_at, last_login_at FROM admin_users ${where} ORDER BY created_at LIMIT ? OFFSET ?`).bind(...args, limit, offset).all<Record<string, unknown>>());
+    results = results.map((r) => ({ ...r, mfa_enabled: 0 }));
+  }
   return ok(pageResult(results, totalRow?.n ?? 0, page, limit));
 }
 

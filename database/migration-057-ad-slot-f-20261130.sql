@@ -1,0 +1,26 @@
+-- JB8.ai — D1 migration 057（2026-11-30，浮条专用 F 位，第二阶段收尾）
+--
+-- 编号：057（改法清单原定 056，因并行 lane 占用 056/060 而顺延一位；
+-- 见 ~/workspace/data-files/remaining-work-20261130/DECISIONS_20261130.md §1）。
+-- 058 = 社区 name_ru，059 = 弹窗 frequency，060 = 推广链接换官网（已执行），
+-- 056 空闲留空，061 = SEO（非本 lane）。
+--
+-- 背景：浮条旧口径复用 E 位，E 位同时是首页移动端独立广告卡片
+-- （app/[locale]/(home)/page.tsx <AdSlot slot="E">），同一页同一创意
+-- 可能在 E 卡片与浮条同时出现。F 位仅浮条使用（lib/floating-ad.ts
+-- FLOATING_AD_SLOT = "F"），与任何卡片位互不共用。
+-- 代码侧白名单同步放行 F：lib/ads.ts、lib/data/ads.ts、
+-- app/api/ads/{serve,impression,click,report}/route.ts、components/AdSlot.tsx。
+--
+-- 执行：仅 staging D1（jb8-ai-staging，afb2bf95-25b1-4820-a561-6387b6ce2c1c）
+-- 先行验证，再随部署上生产；生产 D1 绝不直接执行。
+-- 幂等：INSERT OR IGNORE，重复执行 0 行。
+-- 执行前核对：SELECT COUNT(*) FROM ad_slots WHERE code='F'; 应为 0。
+-- 执行后核对：同上查询应为 1；ad_slots 总行数 +1，其余位不受影响。
+--
+-- 数据步骤（非代码，后台操作）：F 位建好后，浮条无投放即不显示。
+-- 需在后台 /admin/ads 给 F 位新建活动（或把原计划投浮条的活动 slot 改为 F）；
+-- E 位现有活动不动（移动端卡片继续用 E）。验收前确认 staging D1 有至少一条
+-- slot_id='slot-f' 的 active 活动，否则浮条 F 位验收无法进行。
+INSERT OR IGNORE INTO ad_slots (id, code, name, placement, sizes, device, active, created_at, updated_at)
+VALUES ('slot-f', 'F', '底部悬浮广告条', '全站底部悬浮横条', '["720x66","100%x109"]', 'all', 1, datetime('now'), datetime('now'));

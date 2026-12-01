@@ -6,6 +6,7 @@
  * format=csv 时导出 CSV。
  */
 import { NextResponse } from "next/server";
+import { apiFail } from "@/lib/api-errors";
 import { affiliateReportToCsv, getAffiliateReport } from "@/lib/affiliate";
 import { requireAdmin } from "@/lib/auth";
 
@@ -14,7 +15,7 @@ export const dynamic = "force-dynamic";
 export async function GET(request: Request) {
   const auth = await requireAdmin("affiliate");
   if ("error" in auth) {
-    return NextResponse.json({ ok: false, error: auth.error }, { status: auth.status });
+    return apiFail(auth.status === 401 ? "UNAUTHENTICATED" : "FORBIDDEN", auth.error, auth.status);
   }
   const url = new URL(request.url);
   const from = url.searchParams.get("from") ?? undefined;
@@ -24,7 +25,7 @@ export async function GET(request: Request) {
   const format = url.searchParams.get("format") ?? "";
   const dateRe = /^\d{4}-\d{2}-\d{2}$/;
   if ((from && !dateRe.test(from)) || (to && !dateRe.test(to))) {
-    return NextResponse.json({ ok: false, error: "from/to 须为 YYYY-MM-DD" }, { status: 400 });
+    return apiFail("INVALID_DATE_RANGE", "from/to 须为 YYYY-MM-DD", 400);
   }
   const report = await getAffiliateReport(auth.db, { from, to, platform, source });
   if (format === "csv") {

@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="300" viewBox="0 0 1200 300" role="img" aria-label="JB8.ai 测试广告 TEST AD">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1200" y2="300" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#1b1440"/>
+      <stop offset="0.55" stop-color="#2a1a5e"/>
+      <stop offset="1" stop-color="#14264d"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#c9a86a"/>
+      <stop offset="1" stop-color="#a8894f"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="300" fill="url(#bg)"/>
+  <circle cx="1050" cy="40" r="180" fill="#7c5cff" opacity="0.12"/>
+  <circle cx="80" cy="280" r="140" fill="#7cc4ff" opacity="0.08"/>
+  <circle cx="1080" cy="230" r="90" fill="#c9a86a" opacity="0.10"/>
+  <rect x="0" y="0" width="1200" height="6" fill="url(#gold)"/>
+  <rect x="0" y="294" width="1200" height="6" fill="url(#gold)" opacity="0.6"/>
+  <!-- JB8.ai wordmark -->
+  <text x="64" y="92" font-family="Arial, Helvetica, sans-serif" font-size="46" font-weight="bold" fill="#ffffff" letter-spacing="1">JB8<tspan fill="#c9a86a">.ai</tspan></text>
+  <text x="64" y="126" font-family="Arial, Helvetica, sans-serif" font-size="19" fill="#b9aee6" letter-spacing="4">WEB3 · CRYPTO · COMMUNITY</text>
+  <!-- Main message -->
+  <text x="64" y="205" font-family="Arial, Helvetica, sans-serif" font-size="58" font-weight="bold" fill="#ffffff">测试广告</text>
+  <text x="330" y="205" font-family="Arial, Helvetica, sans-serif" font-size="58" font-weight="bold" fill="#c9a86a">TEST AD</text>
+  <text x="64" y="252" font-family="Arial, Helvetica, sans-serif" font-size="20" fill="#cfc8ee">测试素材 · 非真实商业投放 · 无任何优惠或收益承诺</text>
+  <text x="64" y="280" font-family="Arial, Helvetica, sans-serif" font-size="16" fill="#8f86b8">Test creative — not a real ad. No offer, no earnings promise.</text>
+  <!-- TEST badge -->
+  <g>
+    <rect x="1000" y="96" width="136" height="64" rx="12" fill="none" stroke="#c9a86a" stroke-width="3"/>
+    <text x="1068" y="140" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="36" font-weight="bold" fill="#c9a86a">TEST</text>
+  </g>
+</svg>

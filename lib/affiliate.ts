@@ -197,7 +197,7 @@ async function hmacSha256Hex(secret: string, message: string): Promise<string> {
  * 回传签名算法（合作方约定，见 docs/AFFILIATE.md）：
  *   HMAC-SHA256(secret, `${click_id}|${event_type}|${amount}|${currency}`)
  * 十六进制小写。仅当服务端配置了 AFFILIATE_POSTBACK_SECRET 时校验；
- * 未配置时不校验（调用方须把状态记为 pending 并明确标注未校验签名）。
+ * 未提供密钥时不校验（调用方须把状态记为 pending 并标注签名未校验）。
  */
 export async function verifyPostbackSignature(
   secret: string,
@@ -227,11 +227,13 @@ export interface AffiliatePostbackResult {
   clickId: string;
   eventType: string;
   platformSlug: string;
-  /** pending = 未校验签名（未配置密钥）；confirmed = 签名校验通过。 */
+  /** pending = 签名未校验；confirmed = 签名校验通过。 */
   status: "pending" | "confirmed";
   signatureVerified: boolean;
   signatureNote: string;
   deduped: boolean;
+  /** 失败时的稳定错误码（供路由返回 { code, message }，F 组 2026-11-26）。 */
+  code?: string;
   error?: string;
 }
 
@@ -240,7 +242,7 @@ export interface AffiliatePostbackResult {
  * - click_id 不存在 → { ok:false, error:'click_id 未找到' }（不凭空建转化）；
  * - 同一事件重复回传 → deduped:true，不重复计；
  * - 已是 conversion 时不再降级为 register；
- * - 未配置密钥时不校验签名，记 status='pending' 并明确标注。
+ * - 未提供密钥时不校验签名，记 status='pending' 并标注签名未校验。
  */
 export async function handleAffiliatePostback(
   db: D1Like,
@@ -256,15 +258,16 @@ export async function handleAffiliatePostback(
       platformSlug: "",
       status: "pending",
       signatureVerified: false,
-      signatureNote: "未校验签名，待配置密钥",
+      signatureNote: "签名未校验",
       deduped: false,
+      code: "CLICK_NOT_FOUND",
       error: "click_id 未找到：没有对应的点击记录，无法记录注册/转化。",
     };
   }
   const signatureVerified = opts.secretConfigured && opts.signatureValid;
   const signatureNote = opts.secretConfigured
     ? "签名已校验"
-    : "未校验签名，待配置密钥（AFFILIATE_POSTBACK_SECRET 未配置）";
+    : "签名未校验";
   const status: "pending" | "confirmed" = signatureVerified ? "confirmed" : "pending";
   if (existing.event_type === input.eventType) {
     return {

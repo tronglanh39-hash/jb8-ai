@@ -3,19 +3,17 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, Err, Field, Pager, SelectField, useErr, type PageData } from "../client";
 import { PageHead, Section, Table } from "../ui";
+import { ROLE_PERMISSIONS, ROLE_LABELS, describePermissions, type AdminRole } from "@/lib/role-permissions";
 
 interface Log {
   id: string; actor_email: string; action: string; entity: string; entity_id: string;
   before_json: string; after_json: string; ip: string; created_at: string;
 }
 
-const ROLE_ROWS: Array<[string, string]> = [
-  ["super_admin", "全部权限"],
-  ["operator", "平台、趣站、广告、社区、资讯、翻译、链、设置、审计只读、总览"],
-  ["ad_operator", "广告、Affiliate、总览"],
-  ["editor", "趣站、资讯、翻译、总览"],
-  ["analyst", "总览（只读报表）"],
-];
+/** 角色权限矩阵：直接取 lib/role-permissions.ts（与服务端鉴权同一份数据），不再手写。 */
+const ROLE_ROWS: Array<[AdminRole, string]> = (Object.keys(ROLE_PERMISSIONS) as AdminRole[]).map(
+  (r) => [r, describePermissions(r)],
+);
 
 /** 权限日志：角色权限矩阵 + audit_logs 真实只读列表。 */
 export default function AdminAuditPage() {
@@ -40,10 +38,10 @@ export default function AdminAuditPage() {
     <div>
       <PageHead title="权限日志" intro="查看角色权限与敏感操作审计日志。审计日志只记录真实发生的管理操作，不伪造记录；不可由普通管理员删除。" />
       <Err text={err} />
-      <Section title="角色权限矩阵">
+      <Section title="角色权限矩阵" desc="与服务端鉴权（lib/auth.ts）同一份数据；改权限须改 lib/role-permissions.ts 并同步服务端。">
         <Table
           headers={["角色", "权限范围"]}
-          rows={ROLE_ROWS.map(([r, p]) => [r, p])}
+          rows={ROLE_ROWS.map(([r, p]) => [`${ROLE_LABELS[r]}（${r}）`, p])}
         />
       </Section>
       <div className="mt-8 flex flex-wrap items-end gap-3">
@@ -53,13 +51,39 @@ export default function AdminAuditPage() {
             options={[
               { value: "", label: "全部" },
               { value: "platforms", label: "平台" },
+              { value: "platform_categories", label: "平台分类" },
+              { value: "platform_reviews", label: "平台评价" },
+              { value: "platform_review_replies", label: "评价官方回复" },
+              { value: "platform_review_reports", label: "评价举报" },
+              { value: "platform_rating_adjustments", label: "评分手动调整" },
               { value: "fun_sites", label: "趣站" },
+              { value: "fun_site_reports", label: "趣站举报" },
               { value: "articles", label: "文章" },
               { value: "ad_slots", label: "广告位" },
               { value: "ad_creatives", label: "素材" },
               { value: "ad_campaigns", label: "广告活动" },
+              { value: "popup_ad", label: "弹窗广告" },
               { value: "communities", label: "社区" },
+              { value: "community_post", label: "社区帖子" },
+              { value: "community_report", label: "社区举报" },
+              { value: "community_settings", label: "社区设置" },
+              { value: "user_ban", label: "用户封禁" },
+              { value: "ip_ban", label: "IP 封禁" },
+              { value: "user_points", label: "积分调整" },
+              { value: "user_levels", label: "等级调整" },
+              { value: "level_config", label: "等级配置" },
+              { value: "points_config", label: "积分规则" },
+              { value: "site_texts", label: "全站文案" },
+              { value: "nav_items", label: "导航" },
+              { value: "page_layouts", label: "排布" },
+              { value: "leaderboard_config", label: "榜单配置" },
+              { value: "leaderboard_overrides", label: "榜单干预" },
+              { value: "platform_clicks", label: "榜单点击" },
+              { value: "affiliate_events", label: "Affiliate 事件" },
+              { value: "translation_job", label: "翻译任务" },
+              { value: "browser_chains", label: "链配置" },
               { value: "admin_users", label: "管理员" },
+              { value: "users", label: "前台用户" },
               { value: "system_settings", label: "系统设置" },
             ]} />
         </div>

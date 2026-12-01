@@ -1,0 +1,38 @@
+-- migration-054-platform-facts-json-20261130.sql
+-- W-C 详情页结构化事实字段（W-3，用户 2026-11-30 五阶段整改第二批；提案见
+-- docs/BATCH2_WC_20261130.md §5，协调人按迁移台账分配号 054）。
+--
+-- 背景：详情页事实区（分类 / 支持链 / 语言 / 地区限制 / 功能特点 / 评分 /
+-- 更新时间）与奖金卡固定字段（适用人群 / 流水 / 最低存款 / 最高提现 /
+-- 适用游戏 / 有效期）中，支持链、语言、地区限制、流水、最低存款、最高提现、
+-- 适用游戏、创始人、上线时间、费率在 D1 中根本无结构化列——W-C 实施时只能
+-- 诚实显示“未提供”。本迁移补两个可空 JSON 列（TEXT NULL），由运营逐家以
+-- 官方来源核查后填写；缺失/非法 JSON 时前台继续显示缺失，不编数。
+--
+--   platforms.facts_json TEXT NULL（JSON）：
+--     {supported_chains: string[], supported_languages: string[],
+--      restricted_regions: string[], founded_year: number | null,
+--      founders: string | null, fee_note: string | null}
+--     回填来源：支持链可先以 lib/data/platforms.ts 的 chains 为候选，但须
+--     逐家核实后才填（种子与 D1 可能漂移，不可盲拷）；创始人/上线/费率须
+--     逐家以官方来源核查后填。
+--   platform_rewards.bonus_facts_json TEXT NULL（JSON）：
+--     {audience: string | null, wagering: string | null,
+--      min_deposit: string | null, max_cashout: string | null,
+--      game_types: string[] | null}
+--     有效期已有 expires_at，不进 JSON。值须为官方条款原文口径（如 “40x”、
+--     “10 USDT”），由运营逐家核查后填；缺失时继续显示缺失。
+--
+-- 不在本迁移内：功能特点（已有 platform_tags）、更新时间（已有
+-- verified_at/updated_at）、地区限制的权威文本（仍保留在参与条件区；
+-- facts_json.restricted_regions 只承载结构化展示）。
+--
+-- 幂等：ALTER TABLE 只执行一次（SQLite 无 ADD COLUMN IF NOT EXISTS，与
+-- migration-008/017/040/050 同款口径；重复执行在该语句报错退出，库内容不变）。
+-- 本迁移只加列、不回填任何值——不编造任何平台事实，全部 NULL 待运营逐家核实后填。
+-- 只写文件、不执行；执行走主会话部署流程。应用前请备份 D1。不要直接改线上 D1。
+-- 本地验证：在临时 sqlite 库上建 platforms / platform_rewards 最小表结构后
+-- 应用本文件一次，两列存在且全为 NULL；重复执行在首条 ALTER 报错，库内容不变。
+
+ALTER TABLE platforms ADD COLUMN facts_json TEXT DEFAULT NULL;
+ALTER TABLE platform_rewards ADD COLUMN bonus_facts_json TEXT DEFAULT NULL;

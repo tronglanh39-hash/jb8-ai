@@ -1,7 +1,7 @@
 /**
  * JB8.ai — 管理员鉴权（D1 + WebCrypto PBKDF2 + 会话 Token）。
  *
- * - 密码绝不明文存储：PBKDF2-SHA256，210000 次迭代，随机 16 字节盐。
+ * - 密码绝不明文存储：PBKDF2-SHA256，100000 次迭代，随机 16 字节盐（兼容 Cloudflare Workers WebCrypto 上限）。
  * - 会话：64 字节随机 Token，只存 SHA-256 哈希到 admin_sessions，Cookie 为
  *   HttpOnly / Secure / SameSite=Lax，7 天过期。
  * - 角色：super_admin（全部）/ operator（平台、趣站、广告、社区、内容）/
@@ -11,16 +11,10 @@
  */
 import { cookies } from "next/headers";
 import { getDb, newId, nowIso, type D1Like } from "./d1";
+import { ROLE_PERMISSIONS, type AdminRole } from "./role-permissions";
 
-export type AdminRole = "super_admin" | "operator" | "ad_operator" | "editor" | "analyst";
-
-export const ROLE_PERMISSIONS: Record<AdminRole, string[]> = {
-  super_admin: ["*"],
-  operator: ["platforms", "fun_sites", "ads", "communities", "articles", "translations", "chains", "settings", "audit:read", "dashboard"],
-  ad_operator: ["ads", "affiliate", "dashboard"],
-  editor: ["fun_sites", "articles", "translations", "dashboard"],
-  analyst: ["dashboard"],
-};
+export type { AdminRole };
+export { ROLE_PERMISSIONS };
 
 export interface AdminUser {
   id: string;
@@ -99,7 +93,7 @@ export async function getSessionUser(db: D1Like, token: string | null | undefine
 
 export async function requireAdmin(permission?: string): Promise<{ db: D1Like; user: AdminUser } | { error: string; status: number }> {
   const db = getDb();
-  if (!db) return { error: "数据库未接通（D1 未配置）", status: 503 };
+  if (!db) return { error: "数据库未接通", status: 503 };
   const store = await cookies();
   const user = await getSessionUser(db, store.get(SESSION_COOKIE)?.value);
   if (!user) return { error: "未登录", status: 401 };
@@ -112,16 +106,29 @@ export async function requireAdmin(permission?: string): Promise<{ db: D1Like; u
   return { db, user };
 }
 
-export async function loginAdmin(db: D1Like, email: string, password: string, ip: string | null, ua: string | null): Promise<{ user: AdminUser; token: string } | { error: string }> {
+export async function verifyAdminPassword(
+  db: D1Like,
+  email: string,
+  password: string,
+): Promise<
+  | { user: AdminUser; row: { id: string; email: string; display_name: string; role: AdminRole; status: string; created_at: string; last_login_at: string | null } }
+  | { error: string }
+> {
   const row = await db
     .prepare("SELECT id, email, display_name, role, status, password_hash, password_salt, created_at, last_login_at FROM admin_users WHERE email = ?")
     .bind(email.toLowerCase().trim())
     .first<{ id: string; email: string; display_name: string; role: AdminRole; status: string; password_hash: string; password_salt: string; created_at: string; last_login_at: string | null }>();
   if (!row || row.status !== "active") return { error: "账号或密码错误" };
   if (!(await verifyPassword(password, row.password_salt, row.password_hash))) return { error: "账号或密码错误" };
-  const token = await createSession(db, row.id, ip, ua);
-  await db.prepare("UPDATE admin_users SET last_login_at = ?, updated_at = ? WHERE id = ?").bind(nowIso(), nowIso(), row.id).run();
-  return { user: { id: row.id, email: row.email, display_name: row.display_name, role: row.role, status: row.status, created_at: row.created_at, last_login_at: row.last_login_at }, token };
+  return { user: { id: row.id, email: row.email, display_name: row.display_name, role: row.role, status: row.status, created_at: row.created_at, last_login_at: row.last_login_at }, row };
+}
+
+export async function loginAdmin(db: D1Like, email: string, password: string, ip: string | null, ua: string | null): Promise<{ user: AdminUser; token: string } | { error: string }> {
+  const v = await verifyAdminPassword(db, email, password);
+  if ("error" in v) return { error: v.error };
+  const token = await createSession(db, v.user.id, ip, ua);
+  await db.prepare("UPDATE admin_users SET last_login_at = ?, updated_at = ? WHERE id = ?").bind(nowIso(), nowIso(), v.user.id).run();
+  return { user: v.user, token };
 }
 
 export { SESSION_COOKIE, SESSION_TTL_MS };

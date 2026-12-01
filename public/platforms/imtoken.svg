@@ -1,19 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="480" height="160" viewBox="0 0 480 160" role="img" aria-label="imToken — JB8.ai 二次设计品牌牌">
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#121A33"/>
-      <stop offset="1" stop-color="#0B1220"/>
-    </linearGradient>
-    <radialGradient id="glow" cx="0.12" cy="0.1" r="0.9">
-      <stop offset="0" stop-color="#7B61FF" stop-opacity="0.22"/>
-      <stop offset="1" stop-color="#7B61FF" stop-opacity="0"/>
-    </radialGradient>
-  </defs>
-  <rect x="1" y="1" width="478" height="158" rx="24" fill="url(#bg)" stroke="#FFFFFF" stroke-opacity="0.12"/>
-  <rect x="1" y="1" width="478" height="158" rx="24" fill="url(#glow)"/>
-  <rect x="32" y="32" width="96" height="96" rx="22" fill="#11C4D3" fill-opacity="0.16" stroke="#11C4D3" stroke-width="2"/>
-  <text x="80" y="102" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="56" font-weight="700" fill="#11C4D3">i</text>
-  <text x="152" y="86" font-family="Arial, Helvetica, sans-serif" font-size="44" font-weight="700" fill="#F2F5FB" letter-spacing="0.5">imToken</text>
-  <text x="152" y="118" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="600" fill="#7CC4FF" letter-spacing="2">JB8.ai &#10022; Chain DEX</text>
-  <rect x="152" y="132" width="64" height="4" rx="2" fill="#11C4D3"/>
+ <!-- JB8.ai 二次设计：原创几何图形，未复制官方图形商标；透明底，适用深色站底 -->
+ <defs><linearGradient id="g" gradientTransform="rotate(94 0.5 0.5)" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#11C4D3"/><stop offset="1" stop-color="#6FE3EA"/></linearGradient></defs>
+
+ <g transform="translate(28 28)"><path d="M50 8 L84 22 L84 52 C84 74 68 88 50 94 C32 88 16 74 16 52 L16 22 Z" fill="url(#g)" opacity="0.9"/><path d="M50 16 L76 27 L76 52 C76 69 64 81 50 86 C36 81 24 69 24 52 L24 27 Z" fill="#0B1220" opacity="0.55"/><circle cx="50" cy="38" r="5" fill="#FFFFFF"/><rect x="45" y="50" width="10" height="26" rx="5" fill="#FFFFFF"/></g><text x="156" y="96" font-family="Arial, Helvetica, sans-serif" font-size="40" font-weight="700" fill="#F2F5FB" letter-spacing="0.5">imToken</text>
 </svg>

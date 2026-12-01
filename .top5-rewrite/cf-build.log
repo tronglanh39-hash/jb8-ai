@@ -1,0 +1,318 @@
+
+> jb8-ai@0.1.0 cf:build
+> opennextjs-cloudflare build
+
+
+┌─────────────────────────────┐
+│ OpenNext — Cloudflare build │
+└─────────────────────────────┘
+
+[33m▲ [43;33m[[43;30mWARNING[43;33m][0m [1mProxy environment variables detected. We'll use your proxy for fetch requests.[0m
+
+
+App directory: /home/hatch/workspace/jb8-ai
+Next.js version : 16.4.6
+@opennextjs/cloudflare version: 1.20.18
+@opennextjs/aws version: 4.2.0
+workerd compatibility_date: 2026-11-01
+
+┌─────────────────────────────────┐
+│ OpenNext — Building Next.js app │
+└─────────────────────────────────┘
+
+
+> jb8-ai@0.1.0 build
+> next build
+
+▲ Next.js 16.4.6 (Turbopack)
+✓ Running next.config.ts took 86ms
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 44s
+  Running TypeScript ...
+  Finished TypeScript in 8.4s ...
+  Collecting page data using 3 workers ...
+  Generating static pages using 3 workers (0/98) ...
+  Generating static pages using 3 workers (24/98) 
+  Generating static pages using 3 workers (48/98) 
+  Generating static pages using 3 workers (73/98) 
+✓ Generating static pages using 3 workers (98/98) in 1535ms
+  Finalizing page optimization ...
+
+Route (app)
+┌ ƒ /
+├ ○ /_not-found
+├ ƒ /[locale]
+├ ƒ /[locale]/account
+├ ƒ /[locale]/apps
+├ ƒ /[locale]/apps/[category]
+├ ƒ /[locale]/articles
+├ ƒ /[locale]/articles/[slug]
+├ ƒ /[locale]/brand
+├ ƒ /[locale]/category/[type]
+├ ƒ /[locale]/community
+├ ƒ /[locale]/community/[id]
+├ ƒ /[locale]/community/mine
+├ ƒ /[locale]/community/new
+├ ƒ /[locale]/explorer
+├ ƒ /[locale]/explorer/result
+├ ƒ /[locale]/legal/[page]
+├ ƒ /[locale]/login
+├ ƒ /[locale]/news
+├ ƒ /[locale]/news/[slug]
+├ ƒ /[locale]/platform/[slug]
+├ ƒ /[locale]/search
+├ ƒ /[locale]/sites
+├ ƒ /[locale]/sites/[slug]
+├ ƒ /[locale]/sites/submit
+├ ○ /admin
+├ ○ /admin/ads
+├ ○ /admin/affiliate
+├ ○ /admin/articles
+├ ƒ /admin/articles/[id]
+├ ƒ /admin/articles/[id]/review
+├ ○ /admin/articles/keywords
+├ ○ /admin/articles/new
+├ ○ /admin/articles/stats
+├ ○ /admin/articles/topics
+├ ○ /admin/audit
+├ ○ /admin/chains
+├ ○ /admin/communities
+├ ○ /admin/community
+├ ○ /admin/content
+├ ○ /admin/display-overrides
+├ ○ /admin/leaderboard
+├ ○ /admin/login
+├ ○ /admin/notifications
+├ ○ /admin/platforms
+├ ○ /admin/platforms/rewards
+├ ○ /admin/popup
+├ ○ /admin/reviews
+├ ○ /admin/seo
+├ ○ /admin/settings
+├ ○ /admin/setup
+├ ○ /admin/sites
+├ ○ /admin/tags
+├ ○ /admin/traffic
+├ ○ /admin/users
+├ ƒ /api/admin/ads/advertisers
+├ ƒ /api/admin/ads/advertisers/[id]
+├ ƒ /api/admin/ads/advertisers/[id]/report
+├ ƒ /api/admin/ads/campaigns
+├ ƒ /api/admin/ads/campaigns/[id]
+├ ƒ /api/admin/ads/creatives
+├ ƒ /api/admin/ads/creatives/[id]
+├ ƒ /api/admin/ads/slots
+├ ƒ /api/admin/ads/slots/[id]
+├ ƒ /api/admin/affiliate-events
+├ ƒ /api/admin/affiliate-events/[id]
+├ ƒ /api/admin/audit
+├ ƒ /api/admin/auth/login
+├ ƒ /api/admin/auth/logout
+├ ƒ /api/admin/auth/me
+├ ƒ /api/admin/auth/mfa/disable
+├ ƒ /api/admin/auth/mfa/recovery-codes
+├ ƒ /api/admin/auth/mfa/setup/confirm
+├ ƒ /api/admin/auth/mfa/setup/start
+├ ƒ /api/admin/auth/mfa/status
+├ ƒ /api/admin/auth/mfa/verify
+├ ƒ /api/admin/auth/providers
+├ ƒ /api/admin/auth/sessions/revoke-all
+├ ƒ /api/admin/backup
+├ ƒ /api/admin/backup/export
+├ ƒ /api/admin/chains
+├ ƒ /api/admin/chains/[chain]
+├ ƒ /api/admin/cms-articles
+├ ƒ /api/admin/cms-articles/[id]
+├ ƒ /api/admin/cms-articles/[id]/restore
+├ ƒ /api/admin/cms-articles/[id]/review
+├ ƒ /api/admin/cms-articles/[id]/stats
+├ ƒ /api/admin/cms-articles/[id]/translations
+├ ƒ /api/admin/cms-articles/batch
+├ ƒ /api/admin/cms-articles/import
+├ ƒ /api/admin/cms-articles/publish-due
+├ ƒ /api/admin/cms-keywords
+├ ƒ /api/admin/cms-keywords/[id]
+├ ƒ /api/admin/cms-topics
+├ ƒ /api/admin/cms-topics/[id]
+├ ƒ /api/admin/communities
+├ ƒ /api/admin/communities/[slug]
+├ ƒ /api/admin/community/bans
+├ ƒ /api/admin/community/bans/[id]/revoke
+├ ƒ /api/admin/community/categories
+├ ƒ /api/admin/community/categories/[slug]
+├ ƒ /api/admin/community/levels
+├ ƒ /api/admin/community/levels/adjust
+├ ƒ /api/admin/community/points
+├ ƒ /api/admin/community/points/adjust
+├ ƒ /api/admin/community/points/ledger
+├ ƒ /api/admin/community/posts
+├ ƒ /api/admin/community/posts/[id]
+├ ƒ /api/admin/community/posts/[id]/moderate
+├ ƒ /api/admin/community/reports
+├ ƒ /api/admin/community/reports/[id]/resolve
+├ ƒ /api/admin/community/settings
+├ ƒ /api/admin/community/users
+├ ƒ /api/admin/community/users/[id]
+├ ƒ /api/admin/dashboard
+├ ƒ /api/admin/deletion-requests
+├ ƒ /api/admin/deletion-requests/[id]/resolve
+├ ƒ /api/admin/display-overrides
+├ ƒ /api/admin/display-overrides/revert
+├ ƒ /api/admin/fun-sites
+├ ƒ /api/admin/fun-sites/[id]
+├ ƒ /api/admin/fun-sites/[id]/restore
+├ ƒ /api/admin/fun-sites/[id]/review
+├ ƒ /api/admin/fun-sites/reports
+├ ƒ /api/admin/fun-sites/reports/[id]
+├ ƒ /api/admin/fun-web-subcategories
+├ ƒ /api/admin/fun-web-subcategories/[id]
+├ ƒ /api/admin/fun-web-subcategories/assign
+├ ƒ /api/admin/glossary
+├ ƒ /api/admin/glossary/[term]
+├ ƒ /api/admin/layouts
+├ ƒ /api/admin/layouts/[page]
+├ ƒ /api/admin/leaderboard/config
+├ ƒ /api/admin/leaderboard/overrides
+├ ƒ /api/admin/leaderboard/reset
+├ ƒ /api/admin/nav
+├ ƒ /api/admin/nav/[id]
+├ ƒ /api/admin/notifications
+├ ƒ /api/admin/notifications/send
+├ ƒ /api/admin/platform-categories
+├ ƒ /api/admin/platform-categories/[slug]
+├ ƒ /api/admin/platform-rewards
+├ ƒ /api/admin/platform-rewards/[id]
+├ ƒ /api/admin/platforms
+├ ƒ /api/admin/platforms/[id]
+├ ƒ /api/admin/platforms/[id]/announcements
+├ ƒ /api/admin/platforms/[id]/announcements/[annId]
+├ ƒ /api/admin/platforms/[id]/completeness
+├ ƒ /api/admin/platforms/[id]/detail-sections
+├ ƒ /api/admin/platforms/[id]/detail-sections/[sectionId]
+├ ƒ /api/admin/platforms/[id]/faqs
+├ ƒ /api/admin/platforms/[id]/faqs/[faqId]
+├ ƒ /api/admin/platforms/[id]/logo-rollback
+├ ƒ /api/admin/platforms/[id]/rating
+├ ƒ /api/admin/platforms/[id]/restore
+├ ƒ /api/admin/platforms/[id]/tags
+├ ƒ /api/admin/platforms/[id]/translations
+├ ƒ /api/admin/platforms/batch
+├ ƒ /api/admin/popup
+├ ƒ /api/admin/popup/stats
+├ ƒ /api/admin/reviews
+├ ƒ /api/admin/reviews/[id]/moderate
+├ ƒ /api/admin/reviews/[id]/reply
+├ ƒ /api/admin/reviews/reports
+├ ƒ /api/admin/reviews/reports/[id]/resolve
+├ ƒ /api/admin/settings
+├ ƒ /api/admin/setup
+├ ƒ /api/admin/tags
+├ ƒ /api/admin/tags/[id]
+├ ƒ /api/admin/texts
+├ ƒ /api/admin/traffic
+├ ƒ /api/admin/traffic/export
+├ ƒ /api/admin/translate
+├ ƒ /api/admin/translate/[id]/retry
+├ ƒ /api/admin/translations
+├ ƒ /api/admin/uploads/stats
+├ ƒ /api/admin/users
+├ ƒ /api/admin/users/[id]
+├ ƒ /api/admin/users/[id]/mfa/revoke
+├ ƒ /api/admin/users/[id]/sessions/revoke
+├ ƒ /api/ads/click
+├ ƒ /api/ads/impression
+├ ƒ /api/ads/popup/event
+├ ƒ /api/ads/popup/serve
+├ ƒ /api/ads/report
+├ ƒ /api/ads/serve
+├ ƒ /api/affiliate/click
+├ ƒ /api/affiliate/postback
+├ ƒ /api/affiliate/report
+├ ƒ /api/apps
+├ ƒ /api/apps/platforms
+├ ƒ /api/apps/rating
+├ ƒ /api/auth/email/change-password
+├ ƒ /api/auth/email/delete-request
+├ ƒ /api/auth/email/login
+├ ƒ /api/auth/email/logout
+├ ƒ /api/auth/email/register
+├ ƒ /api/auth/email/sessions
+├ ƒ /api/auth/google
+├ ƒ /api/auth/google/callback
+├ ƒ /api/auth/me
+├ ƒ /api/auth/telegram
+├ ƒ /api/auth/telegram/callback
+├ ƒ /api/blockchain
+├ ƒ /api/blockchain/chains
+├ ƒ /api/blockchain/export
+├ ƒ /api/blockchain/price
+├ ƒ /api/cms-articles
+├ ƒ /api/cms-articles/[slug]
+├ ƒ /api/cms-articles/[slug]/view
+├ ƒ /api/community/banner
+├ ƒ /api/community/categories
+├ ƒ /api/community/checkin
+├ ƒ /api/community/levels
+├ ƒ /api/community/mine
+├ ƒ /api/community/official
+├ ƒ /api/community/points/me
+├ ƒ /api/community/posts
+├ ƒ /api/community/posts/[id]
+├ ƒ /api/community/posts/[id]/comments
+├ ƒ /api/community/posts/[id]/comments/[commentId]/report
+├ ƒ /api/community/posts/[id]/favorite
+├ ƒ /api/community/posts/[id]/follow
+├ ƒ /api/community/posts/[id]/like
+├ ƒ /api/community/posts/[id]/report
+├ ƒ /api/community/search
+├ ƒ /api/content
+├ ƒ /api/health
+├ ƒ /api/leaderboard
+├ ƒ /api/market
+├ ƒ /api/news-comments
+├ ƒ /api/news-comments/[id]/helpful
+├ ƒ /api/news-comments/[id]/reply
+├ ƒ /api/news-comments/[id]/report
+├ ƒ /api/notifications
+├ ƒ /api/notifications/[id]/read
+├ ƒ /api/notifications/preferences
+├ ƒ /api/notifications/read-all
+├ ƒ /api/notifications/unread
+├ ƒ /api/platform-reviews
+├ ƒ /api/platform-reviews/[id]/helpful
+├ ƒ /api/platform-reviews/[id]/reply
+├ ƒ /api/platform-reviews/[id]/report
+├ ƒ /api/platform-reviews/[id]/user-reply
+├ ƒ /api/platforms/[slug]/announcements
+├ ƒ /api/platforms/[slug]/faqs
+├ ƒ /api/platforms/[slug]/rewards
+├ ƒ /api/sites/submit
+├ ƒ /api/track/click
+├ ƒ /api/track/pageview
+├ ƒ /api/uploads
+├ ƒ /api/uploads/[id]
+├ ƒ /api/uploads/file/[...key]
+├ ○ /robots.txt
+└ ƒ /sitemap.xml
+
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+
+
+┌──────────────────────────────┐
+│ OpenNext — Generating bundle │
+└──────────────────────────────┘
+
+Bundling middleware function...
+Bundling static assets...
+Bundling cache assets...
+Building server function: default...
+Applying code patches: 7.276s
+# copyPackageTemplateFiles
+[35m⚙️ Bundling the OpenNext server...
+[0m
+[35mWorker saved in `.open-next/worker.js` 🚀
+[0m
+OpenNext build complete.

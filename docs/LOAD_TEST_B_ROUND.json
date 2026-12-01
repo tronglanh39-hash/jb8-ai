@@ -1,0 +1,186 @@
+{
+  "base": "http://127.0.0.1:8787",
+  "at": "2026-11-28T00:53:47.348Z",
+  "results": [
+    {
+      "target": "home zh-CN",
+      "path": "/zh-CN",
+      "concurrency": 5,
+      "total": 30,
+      "ok": 30,
+      "errorRate": 0,
+      "status429": 0,
+      "status5xx": 0,
+      "otherErrors": 0,
+      "statusCounts": {
+        "200": 30
+      },
+      "avgMs": 449,
+      "p50Ms": 375,
+      "p95Ms": 573,
+      "maxMs": 573,
+      "wallMs": 2707,
+      "rps": 11.1
+    },
+    {
+      "target": "home zh-CN",
+      "path": "/zh-CN",
+      "concurrency": 20,
+      "total": 120,
+      "ok": 120,
+      "errorRate": 0,
+      "status429": 0,
+      "status5xx": 0,
+      "otherErrors": 0,
+      "statusCounts": {
+        "200": 120
+      },
+      "avgMs": 1387,
+      "p50Ms": 1387,
+      "p95Ms": 1561,
+      "maxMs": 1567,
+      "wallMs": 8345,
+      "rps": 14.4
+    },
+    {
+      "target": "home zh-CN",
+      "path": "/zh-CN",
+      "concurrency": 50,
+      "total": 300,
+      "ok": 300,
+      "errorRate": 0,
+      "status429": 0,
+      "status5xx": 0,
+      "otherErrors": 0,
+      "statusCounts": {
+        "200": 300
+      },
+      "avgMs": 3347,
+      "p50Ms": 3172,
+      "p95Ms": 4164,
+      "maxMs": 4271,
+      "wallMs": 20229,
+      "rps": 14.8
+    },
+    {
+      "target": "api/health",
+      "path": "/api/health",
+      "concurrency": 5,
+      "total": 30,
+      "ok": 30,
+      "errorRate": 0,
+      "status429": 0,
+      "status5xx": 0,
+      "otherErrors": 0,
+      "statusCounts": {
+        "200": 30
+      },
+      "avgMs": 81,
+      "p50Ms": 79,
+      "p95Ms": 108,
+      "maxMs": 109,
+      "wallMs": 498,
+      "rps": 60.2
+    },
+    {
+      "target": "api/health",
+      "path": "/api/health",
+      "concurrency": 20,
+      "total": 120,
+      "ok": 120,
+      "errorRate": 0,
+      "status429": 0,
+      "status5xx": 0,
+      "otherErrors": 0,
+      "statusCounts": {
+        "200": 120
+      },
+      "avgMs": 170,
+      "p50Ms": 184,
+      "p95Ms": 195,
+      "maxMs": 196,
+      "wallMs": 1056,
+      "rps": 113.6
+    },
+    {
+      "target": "api/health",
+      "path": "/api/health",
+      "concurrency": 50,
+      "total": 300,
+      "ok": 300,
+      "errorRate": 0,
+      "status429": 0,
+      "status5xx": 0,
+      "otherErrors": 0,
+      "statusCounts": {
+        "200": 300
+      },
+      "avgMs": 464,
+      "p50Ms": 393,
+      "p95Ms": 830,
+      "maxMs": 881,
+      "wallMs": 2890,
+      "rps": 103.8
+    },
+    {
+      "target": "btc genesis address",
+      "path": "/api/blockchain?chain=btc&query=1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa&type=address",
+      "concurrency": 5,
+      "total": 10,
+      "ok": 0,
+      "errorRate": 100,
+      "status429": 0,
+      "status5xx": 10,
+      "otherErrors": 0,
+      "statusCounts": {
+        "502": 10
+      },
+      "avgMs": 335,
+      "p50Ms": 313,
+      "p95Ms": 361,
+      "maxMs": 361,
+      "wallMs": 670,
+      "rps": 14.9
+    },
+    {
+      "target": "btc genesis address",
+      "path": "/api/blockchain?chain=btc&query=1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa&type=address",
+      "concurrency": 20,
+      "total": 40,
+      "ok": 0,
+      "errorRate": 100,
+      "status429": 0,
+      "status5xx": 40,
+      "otherErrors": 0,
+      "statusCounts": {
+        "502": 40
+      },
+      "avgMs": 711,
+      "p50Ms": 722,
+      "p95Ms": 739,
+      "maxMs": 740,
+      "wallMs": 1456,
+      "rps": 27.5
+    },
+    {
+      "target": "btc genesis address",
+      "path": "/api/blockchain?chain=btc&query=1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa&type=address",
+      "concurrency": 50,
+      "total": 100,
+      "ok": 0,
+      "errorRate": 100,
+      "status429": 0,
+      "status5xx": 100,
+      "otherErrors": 0,
+      "statusCounts": {
+        "502": 100
+      },
+      "avgMs": 1572,
+      "p50Ms": 1612,
+      "p95Ms": 1629,
+      "maxMs": 1630,
+      "wallMs": 3239,
+      "rps": 30.9
+    }
+  ]
+}

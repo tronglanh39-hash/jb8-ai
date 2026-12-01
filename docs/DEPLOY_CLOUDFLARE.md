@@ -119,12 +119,30 @@ Cloudflare 自 2025 年 4 月起推荐新项目走 Workers（Pages 仍受支持�
    - 首次部署**可以先不填任何环境变量**，直接 Deploy。
 4. 部署成功后记下地址，例如
    `https://jb8-ai.<你的子域>.workers.dev`。
+   **注意：Dashboard 自动部署不会自动应用 D1 迁移**——有新迁移文件时，
+   部署前后都要手动执行 `npx wrangler d1 execute jb8-ai --remote --file
+   database/migration-XXX.sql` 应用，再跑 `npm run db:check-migrations`
+   自检（F3 G1，见 B 路线第 2 步）；自检失败时不要以为“部署成功即完成”。
 
 ### B 路线（不用 GitHub）：本地 wrangler 直接部署
 
 1. 在本机执行 `npx wrangler login`，按提示在浏览器里用 Cloudflare
    账号授权（OAuth，不用密码给任何人）。
-2. 执行：
+2. **先应用待部署的迁移并自检（F3 G1，2026-11-28）：** 每次部署前，先把
+   `database/` 下新增的迁移文件应用到线上 D1，再跑完整性自检；自检
+   失败（缺表/缺列）时**中断部署**，先补迁移、勿直接改线上库：
+   ```bash
+   cd ~/workspace/jb8-ai
+   # 新迁移逐个应用（按编号顺序；已有 028 编号重复文件时逐个指定文件名）
+   npx wrangler d1 execute jb8-ai --remote --file database/migration-029-f3-data-fixes.sql
+   # 自检：对照库内迁移文件与线上 schema，缺失即报错退出码 1
+   npm run db:check-migrations
+   ```
+   自检脚本 `scripts/check-migrations.py` 只读不写库；本地库可用
+   `--local <sqlite 文件>` 检查。注意：本项目没有 migrations 已应用记录
+   表，自检以“文件声明对象 vs 线上 schema”作对照；D1 远端禁止 PRAGMA，
+   列用标量子查询探针验证（见脚本注释）。
+3. 执行：
    ```bash
    cd ~/workspace/jb8-ai
    npm run cf:deploy

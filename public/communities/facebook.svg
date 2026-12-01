@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120" role="img" aria-label="Facebook">
+  <!-- JB8.ai 社区图标：圆形容器 + 通用几何符号，未复制官方商标矢量；透明底，悬停发光由 CSS 做 -->
+  <circle cx="60" cy="60" r="52" fill="#1877F2"/>
+  <text x="60" y="86" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="66" font-weight="700" fill="#FFFFFF">f</text>
+</svg>

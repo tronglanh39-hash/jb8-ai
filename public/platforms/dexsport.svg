@@ -1,19 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="480" height="160" viewBox="0 0 480 160" role="img" aria-label="Dexsport — JB8.ai 二次设计品牌牌">
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#121A33"/>
-      <stop offset="1" stop-color="#0B1220"/>
-    </linearGradient>
-    <radialGradient id="glow" cx="0.12" cy="0.1" r="0.9">
-      <stop offset="0" stop-color="#7B61FF" stop-opacity="0.22"/>
-      <stop offset="1" stop-color="#7B61FF" stop-opacity="0"/>
-    </radialGradient>
-  </defs>
-  <rect x="1" y="1" width="478" height="158" rx="24" fill="url(#bg)" stroke="#FFFFFF" stroke-opacity="0.12"/>
-  <rect x="1" y="1" width="478" height="158" rx="24" fill="url(#glow)"/>
-  <rect x="32" y="32" width="96" height="96" rx="22" fill="#2E9BFF" fill-opacity="0.16" stroke="#2E9BFF" stroke-width="2"/>
-  <text x="80" y="102" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="56" font-weight="700" fill="#2E9BFF">D</text>
-  <text x="152" y="86" font-family="Arial, Helvetica, sans-serif" font-size="36" font-weight="700" fill="#F2F5FB" letter-spacing="0.5">Dexsport</text>
-  <text x="152" y="118" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="600" fill="#7CC4FF" letter-spacing="2">JB8.ai &#10022; Crypto Casino</text>
-  <rect x="152" y="132" width="64" height="4" rx="2" fill="#2E9BFF"/>
+ <!-- JB8.ai 二次设计：原创几何图形，未复制官方图形商标；透明底，适用深色站底 -->
+ <defs><linearGradient id="g" gradientTransform="rotate(298 0.5 0.5)" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2E9BFF"/><stop offset="1" stop-color="#7CC4FF"/></linearGradient></defs>
+
+ <g transform="translate(28 28)"><circle cx="50" cy="50" r="40" fill="none" stroke="#2E9BFF" stroke-width="7" opacity="0.5"/><circle cx="50" cy="50" r="26" fill="none" stroke="#2E9BFF" stroke-width="7" opacity="0.75"/><circle cx="50" cy="50" r="12" fill="url(#g)"/><circle cx="50" cy="50" r="4.5" fill="#FFFFFF"/></g><text x="156" y="96" font-family="Arial, Helvetica, sans-serif" font-size="40" font-weight="700" fill="#F2F5FB" letter-spacing="0.5">Dexsport</text>
 </svg>

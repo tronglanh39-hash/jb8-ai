@@ -2,19 +2,23 @@
  * JB8.ai — 平台导航种子数据
  *
  * 唯一依据：需求书 + 全部聊天记录 + 用户补充决定（正式开发依据）。
- * 共 31 家真实平台：CEX 10 家、Chain DEX 10 家（第 10 家 Aster 已确认）、
- * Crypto Casino 11 家，顺序与需求书一致，不删减。
+ * 共 43 家真实平台：CEX 15 家、Chain DEX 13 家、Crypto Casino 15 家
+ * （30 家原有 + 2026-11-27 扩容 14 家：CEX 5 / DEX 4 / Casino 5，见 docs/EXPANSION_CANDIDATES_20261127.md）。
+ * GMGN 已于 2026-11-27 按用户决定下线（见 database/migration-010-gmgn-removal.sql），
+ * BK8 已于 2026-11-28 按用户决定下线（见 database/migration-037-bk8-removal-20261128.sql）；
+ * Aster 保留为 Chain DEX 第 10 家（按原顺序）；其余顺序与需求书一致。
  *
- * affiliateUrl 说明：以下 affiliateUrl 均为占位链接——官方域名 +
- * ?utm_source=jb8&utm_medium=affiliate&utm_campaign=platform-{slug}，
- * 上线前必须在后台替换为真实的合作推广链接。不得把点击量伪装成转化。
+ * affiliateUrl 说明（2026-11-28 链接兜底组）：真实 Affiliate 链接到位
+ * 之前一律留空（不在此填官方域名 + jb8 UTM 的占位链接）；对外跳转由
+ * /api/affiliate/click 兜底到 official_url。真实合作推广链接由用户
+ * 与各平台合作确认后在后台填入。不得把点击量伪装成转化。
  *
  * brandColor：各平台品牌主色（展示用点缀色，见 lib/data/brands.ts 与
  * docs/TRADEMARK.md）。平台品牌牌为 JB8.ai 二次设计（首字母标 + 文字字标），
  * 不复制官方图形商标；平台名称与商标归各自权利人所有。
  */
 
-export type PlatformCategory = 'cex' | 'dex' | 'casino';
+export type PlatformCategory = 'cex' | 'dex' | 'casino' | 'fun-web';
 
 export interface Platform {
   slug: string;
@@ -26,6 +30,12 @@ export interface Platform {
   affiliateUrl?: string;
   /** 品牌主色（展示用点缀色，见 docs/TRADEMARK.md）。 */
   brandColor: string;
+  /** Logo 来源（扩容 14 家新增；缺省为 jb8 二次设计）。 */
+  logoKind?: "jb8" | "official";
+  /** 站内 Logo 地址（缺省为 `/platforms/${slug}.svg`）。 */
+  logoPath?: string;
+  /** Logo 来源说明（官方 URL 或二次设计说明）。 */
+  logoSource?: string;
   featured: boolean;
   sortOrder: number;
   active: boolean;
@@ -49,15 +59,10 @@ export const PLATFORM_CATEGORIES: {
   },
   {
     slug: 'casino',
-    name: 'Crypto Casino',
+    name: 'We3 Betting',
     description: '加密资产娱乐平台：使用加密资产参与的在线娱乐平台，请遵守当地法律与年龄要求。',
   },
 ];
-
-/* 生成占位 Affiliate 链接（上线前须替换为真实合作链接）。 */
-function affiliateUrl(slug: string, officialUrl: string): string {
-  return `${officialUrl}?utm_source=jb8&utm_medium=affiliate&utm_campaign=platform-${slug}`;
-}
 
 export const PLATFORMS: Platform[] = [
   // ---------------------------------------------------------------- CEX（10 家）
@@ -70,7 +75,6 @@ export const PLATFORMS: Platform[] = [
     description:
       '全球规模较大的加密资产交易平台之一，提供现货与衍生品等多种交易服务，支持多语种界面。',
     officialUrl: 'https://www.binance.com',
-    affiliateUrl: affiliateUrl('binance', 'https://www.binance.com'),
     featured: true,
     sortOrder: 1,
     active: true,
@@ -84,7 +88,6 @@ export const PLATFORMS: Platform[] = [
     description:
       '提供现货、衍生品交易与 Web3 钱包服务的加密资产平台，覆盖全球多个市场。',
     officialUrl: 'https://www.okx.com',
-    affiliateUrl: affiliateUrl('okx', 'https://www.okx.com'),
     featured: true,
     sortOrder: 2,
     active: true,
@@ -98,7 +101,6 @@ export const PLATFORMS: Platform[] = [
     description:
       '以衍生品交易见长的加密资产交易平台，同时提供现货交易与理财等服务。',
     officialUrl: 'https://www.bybit.com',
-    affiliateUrl: affiliateUrl('bybit', 'https://www.bybit.com'),
     featured: true,
     sortOrder: 3,
     active: true,
@@ -112,7 +114,6 @@ export const PLATFORMS: Platform[] = [
     description:
       '美国上市的加密资产交易平台，提供现货交易与托管等服务，合规化程度较高。',
     officialUrl: 'https://www.coinbase.com',
-    affiliateUrl: affiliateUrl('coinbase', 'https://www.coinbase.com'),
     featured: true,
     sortOrder: 4,
     active: true,
@@ -126,7 +127,6 @@ export const PLATFORMS: Platform[] = [
     description:
       '成立较早的加密资产交易平台，提供现货与期货等交易服务，面向全球用户。',
     officialUrl: 'https://www.kraken.com',
-    affiliateUrl: affiliateUrl('kraken', 'https://www.kraken.com'),
     featured: true,
     sortOrder: 5,
     active: true,
@@ -140,7 +140,6 @@ export const PLATFORMS: Platform[] = [
     description:
       '韩国主要的加密资产交易平台之一，提供多种加密资产的现货交易服务。',
     officialUrl: 'https://upbit.com',
-    affiliateUrl: affiliateUrl('upbit', 'https://upbit.com'),
     featured: true,
     sortOrder: 6,
     active: true,
@@ -154,7 +153,6 @@ export const PLATFORMS: Platform[] = [
     description:
       '提供现货、合约与跟单等服务的加密资产交易平台，面向全球用户。',
     officialUrl: 'https://www.bitget.com',
-    affiliateUrl: affiliateUrl('bitget', 'https://www.bitget.com'),
     featured: false,
     sortOrder: 7,
     active: true,
@@ -168,7 +166,6 @@ export const PLATFORMS: Platform[] = [
     description:
       '上线币种较为丰富的加密资产交易平台，提供现货与合约等多种交易服务。',
     officialUrl: 'https://www.kucoin.com',
-    affiliateUrl: affiliateUrl('kucoin', 'https://www.kucoin.com'),
     featured: false,
     sortOrder: 8,
     active: true,
@@ -182,7 +179,6 @@ export const PLATFORMS: Platform[] = [
     description:
       '提供现货、合约与理财等服务的加密资产交易平台，上线资产种类较多。',
     officialUrl: 'https://www.gate.io',
-    affiliateUrl: affiliateUrl('gate-io', 'https://www.gate.io'),
     featured: false,
     sortOrder: 9,
     active: true,
@@ -196,7 +192,6 @@ export const PLATFORMS: Platform[] = [
     description:
       '提供钱包与交易服务的加密资产平台，需求书中标注为 Cwallet（1000X）。',
     officialUrl: 'https://cwallet.com',
-    affiliateUrl: affiliateUrl('cwallet', 'https://cwallet.com'),
     featured: false,
     sortOrder: 10,
     active: true,
@@ -212,7 +207,6 @@ export const PLATFORMS: Platform[] = [
     description:
       '去中心化交易聚合器，聚合多家去中心化交易所的流动性，帮助用户寻找较优兑换路径。',
     officialUrl: 'https://1inch.io',
-    affiliateUrl: affiliateUrl('1inch', 'https://1inch.io'),
     featured: false,
     sortOrder: 11,
     active: true,
@@ -220,14 +214,15 @@ export const PLATFORMS: Platform[] = [
   },
   {
     slug: 'pancakeswap',
-    brandColor: '#1FC7D4',
-    name: 'PancakeSwap',
+    brandColor: '#FFA158',
+    name: 'Pancake',
     category: 'dex',
     tagline: 'AMM DEX on BNB Chain',
     description:
       '基于自动做市商机制的去中心化交易所，起源于 BNB Chain，提供兑换与流动性服务。',
-    officialUrl: 'https://pancakeswap.finance',
-    affiliateUrl: affiliateUrl('pancakeswap', 'https://pancakeswap.finance'),
+    officialUrl: 'https://pancake.xyz',
+    logoKind: 'official',
+    logoSource: 'Pancake 官网 CDN：https://assets.pancakeswap.finance/web/homepage-v4/（nav-logo-mark.svg + footer-logo-wordmark.svg 拼合）',
     featured: false,
     sortOrder: 12,
     active: true,
@@ -242,7 +237,6 @@ export const PLATFORMS: Platform[] = [
     description:
       '去中心化永续合约交易平台，用户可通过自托管钱包直接在链上进行杠杆交易。',
     officialUrl: 'https://gmx.io',
-    affiliateUrl: affiliateUrl('gmx', 'https://gmx.io'),
     featured: false,
     sortOrder: 13,
     active: true,
@@ -257,7 +251,6 @@ export const PLATFORMS: Platform[] = [
     description:
       '最具代表性的自动做市商去中心化交易所之一，支持多条链上的代币兑换与流动性提供。',
     officialUrl: 'https://uniswap.org',
-    affiliateUrl: affiliateUrl('uniswap', 'https://uniswap.org'),
     featured: false,
     sortOrder: 14,
     active: true,
@@ -272,26 +265,10 @@ export const PLATFORMS: Platform[] = [
     description:
       '专注于链上永续合约交易的去中心化交易平台，运行于自有 Layer 1 链上。',
     officialUrl: 'https://hyperliquid.xyz',
-    affiliateUrl: affiliateUrl('hyperliquid', 'https://hyperliquid.xyz'),
     featured: false,
     sortOrder: 15,
     active: true,
     chains: ['Hyperliquid'],
-  },
-  {
-    slug: 'gmgn',
-    brandColor: '#FFC800',
-    name: 'GMGN',
-    category: 'dex',
-    tagline: 'Meme coin trading and analytics',
-    description:
-      '面向 Meme 币交易的链上交易与数据工具，提供代币行情、聪明钱追踪等参考信息。',
-    officialUrl: 'https://gmgn.ai',
-    affiliateUrl: affiliateUrl('gmgn', 'https://gmgn.ai'),
-    featured: false,
-    sortOrder: 16,
-    active: true,
-    chains: ['Solana', 'Ethereum', 'BNB Chain', 'Base'],
   },
   {
     slug: 'tokenpocket',
@@ -302,7 +279,6 @@ export const PLATFORMS: Platform[] = [
     description:
       '多链自托管钱包，支持多条公链的资产管理与去中心化应用访问，私钥由用户自行保管。',
     officialUrl: 'https://www.tokenpocket.pro',
-    affiliateUrl: affiliateUrl('tokenpocket', 'https://www.tokenpocket.pro'),
     featured: false,
     sortOrder: 17,
     active: true,
@@ -317,7 +293,6 @@ export const PLATFORMS: Platform[] = [
     description:
       '自托管加密资产钱包，支持多链资产管理与去中心化应用，私钥由用户自行保管。',
     officialUrl: 'https://token.im',
-    affiliateUrl: affiliateUrl('imtoken', 'https://token.im'),
     featured: false,
     sortOrder: 18,
     active: true,
@@ -332,7 +307,6 @@ export const PLATFORMS: Platform[] = [
     description:
       '广为使用的自托管加密资产钱包，以浏览器扩展与移动应用提供 Web3 入口。',
     officialUrl: 'https://metamask.io',
-    affiliateUrl: affiliateUrl('metamask', 'https://metamask.io'),
     featured: false,
     sortOrder: 19,
     active: true,
@@ -346,7 +320,6 @@ export const PLATFORMS: Platform[] = [
     description:
       '去中心化永续合约交易平台，提供现货与永续合约交易，支持多条链，无需托管资产即可交易。',
     officialUrl: 'https://www.asterdex.com',
-    affiliateUrl: affiliateUrl('aster', 'https://www.asterdex.com'),
     brandColor: '#FFD60A',
     featured: false,
     sortOrder: 20,
@@ -354,7 +327,26 @@ export const PLATFORMS: Platform[] = [
     chains: ['BNB Chain', 'Ethereum', 'Solana', 'Arbitrum'],
   },
 
-  // ------------------------------------------------------------- Crypto Casino（11 家）
+  // ------------------------------------------------------------- Crypto Casino（15 家）
+  // 顺序（2026-11-28 04:49 用户决定，I1）：Shuffle、BC.GAME、Stake、BetFury、
+  // Rainbet、Duelbits、Gamdom 7 家优先置顶，其余 8 家按原相对顺序顺延；
+  // BK8 已于 2026-11-28 下线（I2，migration-037），不再列入。
+  // sortOrder 为分类内 10/20/…/150，与 D1 migration-036 一致
+  //（036 的 bk8=160 行只作用于已软删除行，无害）；新库种子（lib/d1.ts）按本数组顺序重编号，
+  // 故数组顺序、静态 sortOrder、D1 sort_order 三处一致。
+  {
+    slug: 'shuffle',
+    brandColor: '#FFC700',
+    name: 'Shuffle',
+    category: 'casino',
+    tagline: 'Crypto casino',
+    description:
+      '支持加密资产的在线娱乐平台，提供多种游戏服务，请遵守当地法律与年龄要求。',
+    officialUrl: 'https://shuffle.com',
+    featured: false,
+    sortOrder: 10,
+    active: true,
+  },
   {
     slug: 'bc-game',
     brandColor: '#00D26A',
@@ -364,7 +356,6 @@ export const PLATFORMS: Platform[] = [
     description:
       '支持加密资产的在线娱乐平台，提供多种游戏与体育竞猜服务，请遵守当地法律与年龄要求。',
     officialUrl: 'https://bc.game',
-    affiliateUrl: affiliateUrl('bc-game', 'https://bc.game'),
     featured: false,
     sortOrder: 20,
     active: true,
@@ -378,51 +369,8 @@ export const PLATFORMS: Platform[] = [
     description:
       '知名的加密资产娱乐平台，提供多种游戏与体育竞猜服务，请遵守当地法律与年龄要求。',
     officialUrl: 'https://stake.com',
-    affiliateUrl: affiliateUrl('stake', 'https://stake.com'),
     featured: false,
-    sortOrder: 21,
-    active: true,
-  },
-  {
-    slug: 'shuffle',
-    brandColor: '#FFC700',
-    name: 'Shuffle',
-    category: 'casino',
-    tagline: 'Crypto casino',
-    description:
-      '支持加密资产的在线娱乐平台，提供多种游戏服务，请遵守当地法律与年龄要求。',
-    officialUrl: 'https://shuffle.com',
-    affiliateUrl: affiliateUrl('shuffle', 'https://shuffle.com'),
-    featured: false,
-    sortOrder: 22,
-    active: true,
-  },
-  {
-    slug: 'thrill',
-    brandColor: '#FF5A1F',
-    name: 'Thrill',
-    category: 'casino',
-    tagline: 'Crypto casino',
-    description:
-      '支持加密资产的在线娱乐平台，提供多种游戏服务，请遵守当地法律与年龄要求。',
-    officialUrl: 'https://thrill.com',
-    affiliateUrl: affiliateUrl('thrill', 'https://thrill.com'),
-    featured: false,
-    sortOrder: 23,
-    active: true,
-  },
-  {
-    slug: 'bk8',
-    brandColor: '#FFC000',
-    name: 'BK8',
-    category: 'casino',
-    tagline: 'Online casino and sportsbook',
-    description:
-      '面向亚洲市场的在线娱乐平台，提供游戏与体育竞猜服务，请遵守当地法律与年龄要求。',
-    officialUrl: 'https://www.bk8.com',
-    affiliateUrl: affiliateUrl('bk8', 'https://www.bk8.com'),
-    featured: false,
-    sortOrder: 24,
+    sortOrder: 30,
     active: true,
   },
   {
@@ -434,23 +382,8 @@ export const PLATFORMS: Platform[] = [
     description:
       '支持加密资产的在线娱乐平台，提供多种游戏服务，请遵守当地法律与年龄要求。',
     officialUrl: 'https://betfury.com',
-    affiliateUrl: affiliateUrl('betfury', 'https://betfury.com'),
     featured: false,
-    sortOrder: 25,
-    active: true,
-  },
-  {
-    slug: 'betpanda',
-    brandColor: '#22C55E',
-    name: 'Betpanda',
-    category: 'casino',
-    tagline: 'Crypto casino and sportsbook',
-    description:
-      '支持加密资产的在线娱乐平台，提供游戏与体育竞猜服务，请遵守当地法律与年龄要求。',
-    officialUrl: 'https://betpanda.io',
-    affiliateUrl: affiliateUrl('betpanda', 'https://betpanda.io'),
-    featured: false,
-    sortOrder: 26,
+    sortOrder: 40,
     active: true,
   },
   {
@@ -462,9 +395,63 @@ export const PLATFORMS: Platform[] = [
     description:
       '支持加密资产的在线娱乐平台，提供多种游戏服务，请遵守当地法律与年龄要求。',
     officialUrl: 'https://rainbet.com',
-    affiliateUrl: affiliateUrl('rainbet', 'https://rainbet.com'),
     featured: false,
-    sortOrder: 27,
+    sortOrder: 50,
+    active: true,
+  },
+  {
+    slug: 'duelbits',
+    brandColor: '#33C16C',
+    name: 'Duelbits',
+    category: 'casino',
+    tagline: '加密娱乐场与体育博彩平台，5,000+ 游戏，迎新免费旋转与返水奖励。',
+    description:
+      '加密娱乐场与体育博彩平台，提供 4,000–5,000+ 游戏；新人活动 Rookie Rush 含 500 次免费旋转与 100 美元免费投注，另有 Ace\'s Rewards 返水奖励。',
+    officialUrl: 'https://duelbits.io',
+    featured: false,
+    sortOrder: 60,
+    active: true,
+  },
+  {
+    slug: 'gamdom',
+    brandColor: '#00FF77',
+    name: 'Gamdom',
+    category: 'casino',
+    tagline: '加密娱乐场平台，注册 7 天 15% 返水。',
+    description:
+      '加密娱乐场平台；注册后 7 天内 15% 返水（须在注册后 6 小时内激活，返水无流水要求）。',
+    officialUrl: 'https://gamdom.com',
+    logoKind: 'official',
+    logoPath: '/platforms/gamdom.svg',
+    logoSource: 'Gamdom 官网 lockup：https://gamdom.com/static/img/logo.svg',
+    featured: false,
+    sortOrder: 70,
+    active: true,
+  },
+  {
+    slug: 'thrill',
+    brandColor: '#FF5A1F',
+    name: 'Thrill',
+    category: 'casino',
+    tagline: 'Crypto casino',
+    description:
+      '支持加密资产的在线娱乐平台，提供多种游戏服务，请遵守当地法律与年龄要求。',
+    officialUrl: 'https://thrill.com',
+    featured: false,
+    sortOrder: 80,
+    active: true,
+  },
+  {
+    slug: 'betpanda',
+    brandColor: '#22C55E',
+    name: 'Betpanda',
+    category: 'casino',
+    tagline: 'Crypto casino and sportsbook',
+    description:
+      '支持加密资产的在线娱乐平台，提供游戏与体育竞猜服务，请遵守当地法律与年龄要求。',
+    officialUrl: 'https://betpanda.io',
+    featured: false,
+    sortOrder: 90,
     active: true,
   },
   {
@@ -476,9 +463,8 @@ export const PLATFORMS: Platform[] = [
     description:
       '较早支持加密资产的在线娱乐平台，提供游戏与体育竞猜服务，请遵守当地法律与年龄要求。',
     officialUrl: 'https://www.cloudbet.com',
-    affiliateUrl: affiliateUrl('cloudbet', 'https://www.cloudbet.com'),
     featured: false,
-    sortOrder: 28,
+    sortOrder: 100,
     active: true,
   },
   {
@@ -490,9 +476,8 @@ export const PLATFORMS: Platform[] = [
     description:
       '去中心化体育竞猜平台，基于智能合约运行，请遵守当地法律与年龄要求。',
     officialUrl: 'https://dexsport.io',
-    affiliateUrl: affiliateUrl('dexsport', 'https://dexsport.io'),
     featured: false,
-    sortOrder: 29,
+    sortOrder: 110,
     active: true,
   },
   {
@@ -504,15 +489,191 @@ export const PLATFORMS: Platform[] = [
     description:
       '支持加密资产的在线娱乐平台，提供多种游戏服务，请遵守当地法律与年龄要求。',
     officialUrl: 'https://roobet.com',
-    affiliateUrl: affiliateUrl('roobet', 'https://roobet.com'),
     featured: false,
-    sortOrder: 30,
+    sortOrder: 120,
+    active: true,
+  },
+  {
+    slug: 'rollbit',
+    brandColor: '#FFD100',
+    name: 'Rollbit',
+    category: 'casino',
+    tagline: '加密娱乐场与 1000 倍杠杆交易平台，首日 15% 返水。',
+    description:
+      '加密娱乐场与交易平台，提供 10,000+ 娱乐场游戏与最高 1000 倍杠杆期货；注册后首 24 小时 15% 返水，之后 5% 持续返水。',
+    officialUrl: 'https://rollbit.com',
+    featured: false,
+    sortOrder: 130,
+    active: true,
+  },
+  {
+    slug: 'sportsbet',
+    brandColor: '#49B356',
+    name: 'Sportsbet.io',
+    category: 'casino',
+    tagline: '加密体育博彩与娱乐场平台，2016 年成立，首存 100% 最高 300 USDT。',
+    description:
+      'Yolo Group 旗下加密体育博彩与娱乐场平台，2016 年成立；首存 100% 匹配最高 300 USDT（体育或娱乐场）。',
+    officialUrl: 'https://sportsbet.io',
+    featured: false,
+    sortOrder: 140,
+    active: true,
+  },
+  {
+    slug: 'fortunejack',
+    brandColor: '#D9A441',
+    name: 'FortuneJack',
+    category: 'casino',
+    tagline: '老牌比特币娱乐场与体育博彩平台，2014 年成立，迎新免费旋转与免费投注。',
+    description:
+      '2014 年成立的老牌比特币娱乐场与体育博彩平台；娱乐场迎新分 4 项任务，免费旋转共最高 5,000 次，体育免费投注最高 200 美元。',
+    officialUrl: 'https://fortunejack.com',
+    featured: false,
+    sortOrder: 150,
+    active: true,
+  },
+  {
+    slug: 'mexc',
+    brandColor: '#1972E2',
+    name: 'MEXC',
+    category: 'cex',
+    tagline: '全球化加密资产交易平台，现货与衍生品品类齐全，新人礼包最高 10,000 USDT。',
+    description:
+      '成立于 2018 年的全球化加密资产交易平台，提供现货、合约等交易服务，支持多语种界面。',
+    officialUrl: 'https://www.mexc.com',
+    featured: false,
+    sortOrder: 31,
+    active: true,
+  },
+  {
+    slug: 'htx',
+    brandColor: '#007FFF',
+    name: 'HTX',
+    category: 'cex',
+    tagline: '老牌全球加密资产交易平台（原火币），现货与合约交易。',
+    description:
+      '原火币（Huobi），2023 年 9 月更名为 HTX 的全球加密资产交易平台，提供现货与合约交易服务。',
+    officialUrl: 'https://www.htx.com',
+    featured: false,
+    sortOrder: 32,
+    active: true,
+  },
+  {
+    slug: 'bingx',
+    brandColor: '#0F5FFF',
+    name: 'BingX',
+    category: 'cex',
+    tagline: '全球加密资产交易平台，以跟单交易见长。',
+    description:
+      '2018 年成立的全球加密资产交易平台，以跟单交易与合约交易见长。',
+    officialUrl: 'https://www.bingx.com',
+    featured: false,
+    sortOrder: 33,
+    active: true,
+  },
+  {
+    slug: 'coinex',
+    brandColor: '#0EAD98',
+    name: 'CoinEx',
+    category: 'cex',
+    tagline: '全球加密资产交易平台，提供现货与衍生品交易服务。',
+    description:
+      '2017 年成立的全球加密资产交易平台，提供现货与衍生品交易服务。',
+    officialUrl: 'https://www.coinex.com',
+    logoKind: 'official',
+    logoPath: '/platforms/coinex.svg',
+    logoSource: 'CoinEx 官网白字 lockup：https://www.coinex.com/_assets/img/logo-white.svg',
+    featured: false,
+    sortOrder: 34,
+    active: true,
+  },
+  {
+    slug: 'phemex',
+    brandColor: '#59D9D9',
+    name: 'Phemex',
+    category: 'cex',
+    tagline: '全球加密资产交易平台，2019 年成立，合约与现货交易。',
+    description:
+      '2019 年成立的全球加密资产交易平台，拥有 1,000 万以上用户与 100% 储备证明，提供合约与现货交易服务。2025 年 1 月曾发生约 8,500 万美元安全事件。',
+    officialUrl: 'https://www.phemex.com',
+    logoKind: 'official',
+    logoPath: '/platforms/phemex.svg',
+    logoSource: 'Phemex 官网新版 lockup（仅取官方渐变双烛台图形，字标白字重排）：https://static.phemex.com/s/home/logo/logo-black-newhome-v3.svg',
+    featured: false,
+    sortOrder: 35,
+    active: true,
+  },
+  {
+    slug: 'dydx',
+    brandColor: '#6966FF',
+    name: 'dYdX',
+    category: 'dex',
+    tagline: '去中心化永续合约交易平台，交易在链上结算。',
+    description:
+      '去中心化永续合约交易平台，交易在链上结算；美国/加拿大等受限地区不可用。',
+    officialUrl: 'https://dydx.trade',
+    logoKind: 'official',
+    logoPath: '/platforms/dydx.svg',
+    logoSource: 'dYdX 官方 mark（浅色版）：https://dydx.trade/logos/',
+    featured: false,
+    sortOrder: 36,
+    active: true,
+  },
+  {
+    slug: 'jupiter',
+    brandColor: '#C7F284',
+    name: 'Jupiter',
+    category: 'dex',
+    tagline: 'Solana 生态去中心化交易聚合器，聚合多家 DEX 流动性。',
+    description:
+      'Solana 生态去中心化交易聚合器，聚合多个去中心化交易所的流动性，帮助用户获得更优兑换价格。',
+    officialUrl: 'https://jup.ag',
+    logoKind: 'official',
+    logoPath: '/platforms/jupiter.svg',
+    logoSource: 'Jupiter 官方 Brand Kit（logowithtext-dark.svg）：https://github.com/jup-ag/docs/blob/main/static/files/brand-kit/jupiter-brand-kit.zip',
+    featured: false,
+    sortOrder: 37,
+    active: true,
+  },
+  {
+    slug: 'lighter',
+    brandColor: '#0099FF',
+    name: 'Lighter',
+    category: 'dex',
+    tagline: '零知识证明二层永续与现货去中心化交易平台。',
+    description:
+      '基于自研二层网络的零知识证明永续与现货去中心化交易平台，2025 年 10 月主网上线。',
+    officialUrl: 'https://lighter.xyz',
+    logoKind: 'official',
+    logoPath: '/platforms/lighter.svg',
+    logoSource: 'Lighter 官网白字 mark：https://lighter.xyz/media/logo-mark.svg',
+    featured: false,
+    sortOrder: 38,
+    active: true,
+  },
+  {
+    slug: 'paradex',
+    brandColor: '#CC38FF',
+    name: 'Paradex',
+    category: 'dex',
+    tagline: 'Starknet 生态永续合约去中心化交易平台。',
+    description:
+      'Starknet 生态永续合约去中心化交易平台，2023 年上线。',
+    officialUrl: 'https://paradex.trade',
+    logoSource: 'JB8.ai 二次设计展示素材（首字母标 + 文字字标，不复制官方图形商标；Paradex Media Kit 条款禁用于自有产品服务，故不直接使用官方文件，品牌主色 #CC38FF 以官网为准）',
+    featured: false,
+    sortOrder: 39,
     active: true,
   },
 ];
 
-// 注：sortOrder 按需求书顺序为 1–31；本数组共 31 条真实平台
-//（CEX 10 + DEX 10 + Casino 11），Aster 为已确认的 DEX 第 10 家。
+// 注：sortOrder 按需求书顺序排列（GMGN 原为 16，已于 2026-11-27 下线，
+// BK8 原为赌场末位 160，已于 2026-11-28 下线，
+// 其余平台 sortOrder 保持不变）；本数组共 43 条真实平台
+//（CEX 15 + DEX 13 + Casino 15），Aster 为 Chain DEX 第 10 家（按原顺序）；
+// 扩容 14 家 sortOrder 为 31–44（2026-11-27，G 组）——赌场除外：赌场 15 家
+// sortOrder 已按 2026-11-28 04:49 用户决定重排为分类内 10/20/…/160
+//（7 家优先置顶，见本文件赌场块头注与 database/migration-036）。
 // getPlatformsByCategory 默认只返回 active 平台。
 
 export function getPlatform(slug: string): Platform | undefined {

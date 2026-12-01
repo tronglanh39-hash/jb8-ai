@@ -5,12 +5,14 @@
  * advertisers / ad_campaigns / ad_creatives / ad_impressions / ad_clicks /
  * ad_billing_records 表）。
  *
- * 广告位 A–E 与需求书附表一致：
+ * 广告位 A–F 与需求书附表一致（F 为 2026-11-30 第二阶段新增：
+ * 底部悬浮广告条专用位，仅浮条使用，不与任何卡片位共用）：
  *   A 浏览器地址详情页右侧（交易 / Token / 区块详情页可独立配置）
  *   B 首页 Banner、精选合作广告
  *   C CEX / DEX / Crypto Casino 分类页
  *   D 平台详情、趣站详情、资讯详情页
  *   E 手机端独立广告卡片 / 内容间广告（独立尺寸和位置）
+ *   F 底部悬浮广告条（仅浮条使用，同一创意不得在同一页与 E 位卡片同时出现）
  *
  * 真实性原则：本文件只做内存统计占位，绝不伪造曝光 / 点击 / CTR /
  * 收入。SAMPLE_ADS 仅为演示数据，标注了 `demo: true`。
@@ -25,7 +27,7 @@
  * 内存 Map 在进程重启后丢失、多实例间不共享，仅用于本地演示。
  */
 
-export type AdSlotId = "A" | "B" | "C" | "D" | "E";
+export type AdSlotId = "A" | "B" | "C" | "D" | "E" | "F";
 
 export type AdFormat = "image" | "text" | "banner" | "native" | "html";
 
@@ -44,7 +46,10 @@ export interface AdSlot {
 export interface Advertiser {
   id: string;
   name: string;
+  contactName?: string;
   contactEmail?: string;
+  contactIm?: string;
+  notes?: string;
   /** draft | active | suspended */
   status: "draft" | "active" | "suspended";
 }
@@ -118,6 +123,13 @@ export const AD_SLOTS: AdSlot[] = [
     placement: "手机端独立广告卡片 / 内容间广告，独立尺寸和位置",
     sizes: ["320x100", "300x250"],
     description: "仅移动端展示，独立尺寸和位置，与桌面端广告位分开配置。",
+  },
+  {
+    id: "F",
+    name: "底部悬浮广告条",
+    placement: "全站底部悬浮横条（仅浮条使用，不与任何卡片位共用）",
+    sizes: ["720x66", "100%x109"],
+    description: "底部悬浮广告条专用位；同一创意不得在同一页与 E 位卡片同时出现。",
   },
 ];
 
@@ -285,6 +297,11 @@ export interface ServedAd {
   device: string;
   priority: number;
   weight: number;
+  /**
+   * AD-B：该活动的每日频次上限（ad_campaigns.freq_cap_per_day）。
+   * null = 未设置（默认不限频，具体数值由用户/运营定，不编数）。
+   */
+  freqCapPerDay: number | null;
   /** true = 内置演示广告（无 D1 时的回落），不是真实投放。 */
   demo?: boolean;
   source: "d1" | "sample";
@@ -304,6 +321,8 @@ interface CampaignCandidate {
   weight: number;
   max_impressions: number | null;
   max_clicks: number | null;
+  /** AD-B：每日频次上限；null = 未设置（默认不限频）。 */
+  freq_cap_per_day: number | null;
 }
 
 export async function sha256HexShort(text: string): Promise<string> {
@@ -367,6 +386,7 @@ function sampleToServed(ad: Ad, slot: AdSlotId): ServedAd {
     device: "all",
     priority: ad.priority,
     weight: 1,
+    freqCapPerDay: null,
     demo: ad.demo ?? true,
     source: "sample",
   };
@@ -374,45 +394,92 @@ function sampleToServed(ad: Ad, slot: AdSlotId): ServedAd {
 
 /**
  * 取某广告位当前有效的广告（D1）：campaign status=active、时间窗内、
- * device/locale 匹配、创意 approved、未超 max_impressions/max_clicks，
+ * device/locale 匹配、创意 approved、未超 max_impressions/max_clicks、
+ * 未超 freq_cap_per_day（当日曝光数，null = 未设置、默认不限频），
  * 按 priority DESC、weight DESC 排序，取第一条。无有效广告返回 null
  *（调用方隐藏容器，不留空白占位）。无 D1 时回落到 SAMPLE_ADS（demo）。
+ *
+ * AD-B 跨插槽去重：opts.excludeCreativeIds 列出的创意一律跳过、取次优
+ *（同一页面、同一视口、同一创意只出现一次；先渲染的插槽优先）。
+ * AD-B 设备端：opts.device 为 "desktop" | "mobile" | "all" 时按设备端
+ * 过滤；不传（undefined）时不过滤设备（调用方无请求上下文、设备未知
+ * 时的回退，与旧 d1AdForSlot 无设备过滤的行为一致）。
+ *
+ * G13（migration-031）：素材挂广告主行时，广告主 status 须为 active
+ * 才投放（suspended/draft 名下素材立即停投，素材 approved 状态不动，
+ * 恢复 active 即恢复投放）；展示名取广告主标准名，无 advertiser_id
+ * 的旧素材回退显示 advertiser 文本。旧库（无 advertisers 表）回退
+ * 旧查询，前台展示不受影响。
  */
 export async function serveAd(
   db: D1Like | null,
   slotCode: string,
-  opts: { locale?: string; device?: string } = {},
+  opts: { locale?: string; device?: string; excludeCreativeIds?: string[] } = {},
 ): Promise<ServedAd | null> {
   const locale = (opts.locale ?? "").trim();
-  const device = (opts.device ?? "all").trim().toLowerCase();
-  const deviceFilter = device === "mobile" ? "mobile" : device === "desktop" ? "desktop" : "all";
+  const device = (opts.device ?? "").trim().toLowerCase();
+  const deviceFilter =
+    device === "mobile" ? "mobile" : device === "desktop" ? "desktop" : device === "all" ? "all" : undefined;
+  const excluded = new Set(opts.excludeCreativeIds ?? []);
   if (!db) {
-    const ads = getActiveAdsForSlot(slotCode as AdSlotId);
+    const ads = getActiveAdsForSlot(slotCode as AdSlotId).filter((ad) => !excluded.has(ad.id));
     const ad = ads[0] ?? null;
     return ad ? sampleToServed(ad, slotCode as AdSlotId) : null;
   }
   const now = new Date().toISOString();
-  const { results } = await db
-    .prepare(
-      `SELECT c.id AS campaign_id, c.name AS campaign_name, c.priority, c.weight,
-              c.max_impressions, c.max_clicks,
+  const baseWhere = `s.code = ? AND s.active = 1
+          AND c.status = 'active' AND cr.status = 'approved'
+          AND (c.starts_at IS NULL OR c.starts_at <= ?)
+          AND (c.ends_at IS NULL OR c.ends_at >= ?)
+          AND (c.locale = '' OR c.locale = ?)`;
+  // 设备端未知（deviceFilter 为 undefined）时不过滤设备；明确传
+  // desktop / mobile / all 时只投 device='all' 或匹配的活动。
+  const deviceWhere = deviceFilter ? `AND (c.device = 'all' OR c.device = ?)` : "";
+  const orderBy = `ORDER BY (CASE WHEN cr.locale = ? THEN 0 ELSE 1 END), c.priority DESC, c.weight DESC
+        LIMIT 10`;
+  const bindArgs: unknown[] = [slotCode, now, now, locale];
+  if (deviceFilter) bindArgs.push(deviceFilter);
+  bindArgs.push(locale);
+  let rows: CampaignCandidate[];
+  try {
+    ({ results: rows } = await db
+      .prepare(
+        `SELECT c.id AS campaign_id, c.name AS campaign_name, c.priority, c.weight,
+              c.max_impressions, c.max_clicks, c.freq_cap_per_day,
+              cr.id AS creative_id, COALESCE(a.name, cr.advertiser) AS advertiser, cr.title, cr.body, cr.image_url, cr.target_url,
+              cr.locale AS creative_locale
+         FROM ad_campaigns c
+         JOIN ad_creatives cr ON cr.id = c.creative_id
+         JOIN ad_slots s ON s.id = c.slot_id
+         LEFT JOIN advertisers a ON a.id = cr.advertiser_id
+        WHERE ${baseWhere}
+          ${deviceWhere}
+          AND (a.id IS NULL OR a.status = 'active')
+        ${orderBy}`,
+      )
+      .bind(...bindArgs)
+      .all<CampaignCandidate>());
+  } catch {
+    // 旧库（未应用 migration-031）：无 advertisers 表，回退旧查询。
+    ({ results: rows } = await db
+      .prepare(
+        `SELECT c.id AS campaign_id, c.name AS campaign_name, c.priority, c.weight,
+              c.max_impressions, c.max_clicks, c.freq_cap_per_day,
               cr.id AS creative_id, cr.advertiser, cr.title, cr.body, cr.image_url, cr.target_url,
               cr.locale AS creative_locale
          FROM ad_campaigns c
          JOIN ad_creatives cr ON cr.id = c.creative_id
          JOIN ad_slots s ON s.id = c.slot_id
-        WHERE s.code = ? AND s.active = 1
-          AND c.status = 'active' AND cr.status = 'approved'
-          AND (c.starts_at IS NULL OR c.starts_at <= ?)
-          AND (c.ends_at IS NULL OR c.ends_at >= ?)
-          AND (c.device = 'all' OR c.device = ?)
-          AND (c.locale = '' OR c.locale = ?)
-        ORDER BY (CASE WHEN cr.locale = ? THEN 0 ELSE 1 END), c.priority DESC, c.weight DESC
-        LIMIT 10`,
-    )
-    .bind(slotCode, now, now, deviceFilter, locale, locale)
-    .all<CampaignCandidate>();
-  for (const row of results) {
+        WHERE ${baseWhere}
+        ${deviceWhere}
+        ${orderBy}`,
+      )
+      .bind(...bindArgs)
+      .all<CampaignCandidate>());
+  }
+  for (const row of rows) {
+    // AD-B 跨插槽去重：本创意已在先渲染的插槽出现，跳过、取次优。
+    if (excluded.has(row.creative_id)) continue;
     if (row.max_impressions !== null) {
       const counted = await db
         .prepare("SELECT COUNT(*) AS n FROM ad_events WHERE campaign_id = ? AND event_type = 'impression'")
@@ -427,6 +494,17 @@ export async function serveAd(
         .first<{ n: number }>();
       if ((counted?.n ?? 0) >= row.max_clicks) continue;
     }
+    // AD-B 每日频次上限：只计当日（UTC 日期）的曝光事件；null = 未设置、
+    // 默认不限频（全库现为 NULL，回填值由用户/运营定，不编数）。
+    if (row.freq_cap_per_day !== null) {
+      const counted = await db
+        .prepare(
+          "SELECT COUNT(*) AS n FROM ad_events WHERE campaign_id = ? AND event_type = 'impression' AND substr(created_at, 1, 10) = ?",
+        )
+        .bind(row.campaign_id, utcDay())
+        .first<{ n: number }>();
+      if ((counted?.n ?? 0) >= row.freq_cap_per_day) continue;
+    }
     return {
       campaignId: row.campaign_id,
       campaignName: row.campaign_name,
@@ -438,9 +516,10 @@ export async function serveAd(
       advertiser: row.advertiser ?? "",
       slotCode,
       locale: row.creative_locale ?? "",
-      device: deviceFilter,
+      device: deviceFilter ?? "all",
       priority: row.priority,
       weight: row.weight,
+      freqCapPerDay: row.freq_cap_per_day,
       source: "d1",
     };
   }

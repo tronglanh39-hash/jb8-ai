@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" role="img" aria-label="日本国旗">
+  <!-- B 组 2026-11-25 重做：方形画布，白底红日居中。 -->
+  <rect width="40" height="40" fill="#FFFFFF"/>
+  <circle cx="20" cy="20" r="8.5" fill="#BC002D"/>
+</svg>

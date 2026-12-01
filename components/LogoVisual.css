@@ -1,0 +1,62 @@
+/* JB8.ai Logo 交互动效（紫色 token 专用；不动 app/globals.css）。
+   点亮态 .logo-lit 由 Logo.tsx 的点击状态控制（1.5 秒后清除）；
+   光泽扫过 .logo-shine 在悬停时触发。全部尊重 prefers-reduced-motion
+   与 [data-logo-animation="off"] 开关（与 globals.css 口径一致）。 */
+
+@media (prefers-reduced-motion: no-preference) {
+  /* 点亮：紫色辉光增强 + 卫星加速（与 .logo-glow 的径向辉光同色系） */
+  .logo-lit {
+    filter: drop-shadow(0 0 10px rgb(124 196 255 / 0.6))
+      drop-shadow(0 0 26px rgb(124 92 255 / 0.4));
+  }
+
+  .logo-lit .logo-spin {
+    animation-duration: calc(var(--jb8-logo-speed, 10s) * 0.4);
+  }
+
+  /* 悬浮光泽扫过：光泽带横扫 Logo 区域 */
+  .logo-shine {
+    position: relative;
+    overflow: hidden;
+  }
+
+  .logo-shine::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      105deg,
+      transparent 40%,
+      rgb(124 196 255 / 0.22) 50%,
+      transparent 60%
+    );
+    transform: translateX(-130%);
+    pointer-events: none;
+  }
+
+  .logo-anim:hover .logo-shine::after {
+    animation: logo-shine-sweep 0.9s ease-out;
+  }
+}
+
+@keyframes logo-shine-sweep {
+  from {
+    transform: translateX(-130%);
+  }
+  to {
+    transform: translateX(130%);
+  }
+}
+
+/* 动效关闭开关：点亮辉光与光泽扫过均禁用（优先级高于悬停规则） */
+[data-logo-animation="off"] .logo-lit {
+  filter: none;
+}
+
+[data-logo-animation="off"] .logo-lit .logo-spin {
+  animation: none;
+}
+
+[data-logo-animation="off"] .logo-anim:hover .logo-shine::after {
+  animation: none;
+}

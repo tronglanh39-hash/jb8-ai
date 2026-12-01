@@ -1,4 +1,4 @@
-import { guard, ok, fail, parseBody, asStr, asBool, isUniqueViolation, nowIso, audit } from '../../../_lib';
+import { guard, ok, fail, parseBody, asStr, asBool, isUniqueViolation, nowIso, audit, revalidateHome} from '../../../_lib';
 
 export const dynamic = "force-dynamic";
 
@@ -44,6 +44,7 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
   }
   const after = await db.prepare("SELECT * FROM ad_slots WHERE id = ?").bind(id).first<Record<string, unknown>>();
   await audit(db, user, "ad_slot.update", "ad_slots", id, before, after, req);
+  revalidateHome();
   return ok(after);
 }
 
@@ -61,5 +62,6 @@ export async function DELETE(req: Request, ctx: { params: Promise<{ id: string }
   if ((c?.n ?? 0) > 0) return fail("CONFLICT", `该广告位仍有 ${c?.n} 个素材，须先删除这些素材`, 409);
   await db.prepare("DELETE FROM ad_slots WHERE id = ?").bind(id).run();
   await audit(db, user, "ad_slot.delete", "ad_slots", id, before, null, req);
+  revalidateHome();
   return ok({ id, deleted: true });
 }

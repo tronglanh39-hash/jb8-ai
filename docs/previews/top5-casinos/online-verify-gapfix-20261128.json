@@ -1,0 +1,409 @@
+{
+  "locales": {
+    "zh-CN": {
+      "status": 200,
+      "banned_hits": [],
+      "visual_zh_hits": [],
+      "visual_en_hits": [],
+      "json_ld_scripts": 2,
+      "json_ld_types": [
+        "Article",
+        "BreadcrumbList",
+        "ListItem",
+        "Organization",
+        "WebPage"
+      ],
+      "has_faqpage": false,
+      "anchors": {
+        "#brand-m88": true,
+        "#brand-bk8": true,
+        "#brand-fun88": true,
+        "#brand-pinnacle": true,
+        "#brand-mk": true
+      },
+      "imgs_found": [
+        "/articles/top5-casinos-2026/bk8-sponsorship.jpg",
+        "/articles/top5-casinos-2026/bk8-sponsorship.jpg\\",
+        "/articles/top5-casinos-2026/cover.svg",
+        "/articles/top5-casinos-2026/cover.svg\\",
+        "/articles/top5-casinos-2026/cover.svg\\\\\\",
+        "/articles/top5-casinos-2026/fun88-sponsorship.jpg",
+        "/articles/top5-casinos-2026/fun88-sponsorship.jpg\\",
+        "/articles/top5-casinos-2026/m88-sponsorship.png",
+        "/articles/top5-casinos-2026/m88-sponsorship.png\\",
+        "/articles/top5-casinos-2026/mk-sponsorship.jpg",
+        "/articles/top5-casinos-2026/mk-sponsorship.jpg\\",
+        "/articles/top5-casinos-2026/pinnacle-sponsorship.jpg",
+        "/articles/top5-casinos-2026/pinnacle-sponsorship.jpg\\"
+      ],
+      "html_bytes": 97658,
+      "json_ld_raw_string_hits": 4,
+      "json_ld_note": "raw string hits include escaped copies in the RSC flight payload; real script tags = 2 (Article + BreadcrumbList)"
+    },
+    "zh-TW": {
+      "status": 200,
+      "banned_hits": [],
+      "visual_zh_hits": [],
+      "visual_en_hits": [],
+      "json_ld_scripts": 2,
+      "json_ld_types": [
+        "Article",
+        "BreadcrumbList",
+        "ListItem",
+        "Organization",
+        "WebPage"
+      ],
+      "has_faqpage": false,
+      "anchors": {
+        "#brand-m88": true,
+        "#brand-bk8": true,
+        "#brand-fun88": true,
+        "#brand-pinnacle": true,
+        "#brand-mk": true
+      },
+      "imgs_found": [
+        "/articles/top5-casinos-2026/bk8-sponsorship.jpg",
+        "/articles/top5-casinos-2026/bk8-sponsorship.jpg\\",
+        "/articles/top5-casinos-2026/cover.svg",
+        "/articles/top5-casinos-2026/cover.svg\\",
+        "/articles/top5-casinos-2026/cover.svg\\\\\\",
+        "/articles/top5-casinos-2026/fun88-sponsorship.jpg",
+        "/articles/top5-casinos-2026/fun88-sponsorship.jpg\\",
+        "/articles/top5-casinos-2026/m88-sponsorship.png",
+        "/articles/top5-casinos-2026/m88-sponsorship.png\\",
+        "/articles/top5-casinos-2026/mk-sponsorship.jpg",
+        "/articles/top5-casinos-2026/mk-sponsorship.jpg\\",
+        "/articles/top5-casinos-2026/pinnacle-sponsorship.jpg",
+        "/articles/top5-casinos-2026/pinnacle-sponsorship.jpg\\"
+      ],
+      "html_bytes": 97698,
+      "json_ld_raw_string_hits": 4,
+      "json_ld_note": "raw string hits include escaped copies in the RSC flight payload; real script tags = 2 (Article + BreadcrumbList)"
+    },
+    "en": {
+      "status": 200,
+      "banned_hits": [],
+      "visual_zh_hits": [],
+      "visual_en_hits": [],
+      "json_ld_scripts": 2,
+      "json_ld_types": [
+        "Article",
+        "BreadcrumbList",
+        "ListItem",
+        "Organization",
+        "WebPage"
+      ],
+      "has_faqpage": false,
+      "anchors": {
+        "#brand-m88": true,
+        "#brand-bk8": true,
+        "#brand-fun88": true,
+        "#brand-pinnacle": true,
+        "#brand-mk": true
+      },
+      "imgs_found": [
+        "/articles/top5-casinos-2026/bk8-sponsorship.jpg",
+        "/articles/top5-casinos-2026/bk8-sponsorship.jpg\\",
+        "/articles/top5-casinos-2026/cover.svg",
+        "/articles/top5-casinos-2026/cover.svg\\",
+        "/articles/top5-casinos-2026/cover.svg\\\\\\",
+        "/articles/top5-casinos-2026/fun88-sponsorship.jpg",
+        "/articles/top5-casinos-2026/fun88-sponsorship.jpg\\",
+        "/articles/top5-casinos-2026/m88-sponsorship.png",
+        "/articles/top5-casinos-2026/m88-sponsorship.png\\",
+        "/articles/top5-casinos-2026/mk-sponsorship.jpg",
+        "/articles/top5-casinos-2026/mk-sponsorship.jpg\\",
+        "/articles/top5-casinos-2026/pinnacle-sponsorship.jpg",
+        "/articles/top5-casinos-2026/pinnacle-sponsorship.jpg\\"
+      ],
+      "html_bytes": 133046,
+      "json_ld_raw_string_hits": 4,
+      "json_ld_note": "raw string hits include escaped copies in the RSC flight payload; real script tags = 2 (Article + BreadcrumbList)"
+    },
+    "ko": {
+      "status": 200,
+      "banned_hits": [],
+      "visual_zh_hits": [],
+      "visual_en_hits": [],
+      "json_ld_scripts": 2,
+      "json_ld_types": [
+        "Article",
+        "BreadcrumbList",
+        "ListItem",
+        "Organization",
+        "WebPage"
+      ],
+      "has_faqpage": false,
+      "anchors": {
+        "#brand-m88": true,
+        "#brand-bk8": true,
+        "#brand-fun88": true,
+        "#brand-pinnacle": true,
+        "#brand-mk": true
+      },
+      "imgs_found": [
+        "/articles/top5-casinos-2026/bk8-sponsorship.jpg",
+        "/articles/top5-casinos-2026/bk8-sponsorship.jpg\\",
+        "/articles/top5-casinos-2026/cover.svg",
+        "/articles/top5-casinos-2026/cover.svg\\",
+        "/articles/top5-casinos-2026/cover.svg\\\\\\",
+        "/articles/top5-casinos-2026/fun88-sponsorship.jpg",
+        "/articles/top5-casinos-2026/fun88-sponsorship.jpg\\",
+        "/articles/top5-casinos-2026/m88-sponsorship.png",
+        "/articles/top5-casinos-2026/m88-sponsorship.png\\",
+        "/articles/top5-casinos-2026/mk-sponsorship.jpg",
+        "/articles/top5-casinos-2026/mk-sponsorship.jpg\\",
+        "/articles/top5-casinos-2026/pinnacle-sponsorship.jpg",
+        "/articles/top5-casinos-2026/pinnacle-sponsorship.jpg\\"
+      ],
+      "html_bytes": 107968,
+      "json_ld_raw_string_hits": 4,
+      "json_ld_note": "raw string hits include escaped copies in the RSC flight payload; real script tags = 2 (Article + BreadcrumbList)"
+    },
+    "ja": {
+      "status": 200,
+      "banned_hits": [],
+      "visual_zh_hits": [],
+      "visual_en_hits": [],
+      "json_ld_scripts": 2,
+      "json_ld_types": [
+        "Article",
+        "BreadcrumbList",
+        "ListItem",
+        "Organization",
+        "WebPage"
+      ],
+      "has_faqpage": false,
+      "anchors": {
+        "#brand-m88": true,
+        "#brand-bk8": true,
+        "#brand-fun88": true,
+        "#brand-pinnacle": true,
+        "#brand-mk": true
+      },
+      "imgs_found": [
+        "/articles/top5-casinos-2026/bk8-sponsorship.jpg",
+        "/articles/top5-casinos-2026/bk8-sponsorship.jpg\\",
+        "/articles/top5-casinos-2026/cover.svg",
+        "/articles/top5-casinos-2026/cover.svg\\",
+        "/articles/top5-casinos-2026/cover.svg\\\\\\",
+        "/articles/top5-casinos-2026/fun88-sponsorship.jpg",
+        "/articles/top5-casinos-2026/fun88-sponsorship.jpg\\",
+        "/articles/top5-casinos-2026/m88-sponsorship.png",
+        "/articles/top5-casinos-2026/m88-sponsorship.png\\",
+        "/articles/top5-casinos-2026/mk-sponsorship.jpg",
+        "/articles/top5-casinos-2026/mk-sponsorship.jpg\\",
+        "/articles/top5-casinos-2026/pinnacle-sponsorship.jpg",
+        "/articles/top5-casinos-2026/pinnacle-sponsorship.jpg\\"
+      ],
+      "html_bytes": 106704,
+      "json_ld_raw_string_hits": 4,
+      "json_ld_note": "raw string hits include escaped copies in the RSC flight payload; real script tags = 2 (Article + BreadcrumbList)"
+    },
+    "ar": {
+      "status": 200,
+      "banned_hits": [],
+      "visual_zh_hits": [],
+      "visual_en_hits": [],
+      "json_ld_scripts": 2,
+      "json_ld_types": [
+        "Article",
+        "BreadcrumbList",
+        "ListItem",
+        "Organization",
+        "WebPage"
+      ],
+      "has_faqpage": false,
+      "anchors": {
+        "#brand-m88": true,
+        "#brand-bk8": true,
+        "#brand-fun88": true,
+        "#brand-pinnacle": true,
+        "#brand-mk": true
+      },
+      "imgs_found": [
+        "/articles/top5-casinos-2026/bk8-sponsorship.jpg",
+        "/articles/top5-casinos-2026/bk8-sponsorship.jpg\\",
+        "/articles/top5-casinos-2026/cover.svg",
+        "/articles/top5-casinos-2026/cover.svg\\",
+        "/articles/top5-casinos-2026/cover.svg\\\\\\",
+        "/articles/top5-casinos-2026/fun88-sponsorship.jpg",
+        "/articles/top5-casinos-2026/fun88-sponsorship.jpg\\",
+        "/articles/top5-casinos-2026/m88-sponsorship.png",
+        "/articles/top5-casinos-2026/m88-sponsorship.png\\",
+        "/articles/top5-casinos-2026/mk-sponsorship.jpg",
+        "/articles/top5-casinos-2026/mk-sponsorship.jpg\\",
+        "/articles/top5-casinos-2026/pinnacle-sponsorship.jpg",
+        "/articles/top5-casinos-2026/pinnacle-sponsorship.jpg\\"
+      ],
+      "html_bytes": 130341,
+      "json_ld_raw_string_hits": 4,
+      "json_ld_note": "raw string hits include escaped copies in the RSC flight payload; real script tags = 2 (Article + BreadcrumbList)"
+    },
+    "th": {
+      "status": 200,
+      "banned_hits": [],
+      "visual_zh_hits": [],
+      "visual_en_hits": [],
+      "json_ld_scripts": 2,
+      "json_ld_types": [
+        "Article",
+        "BreadcrumbList",
+        "ListItem",
+        "Organization",
+        "WebPage"
+      ],
+      "has_faqpage": false,
+      "anchors": {
+        "#brand-m88": true,
+        "#brand-bk8": true,
+        "#brand-fun88": true,
+        "#brand-pinnacle": true,
+        "#brand-mk": true
+      },
+      "imgs_found": [
+        "/articles/top5-casinos-2026/bk8-sponsorship.jpg",
+        "/articles/top5-casinos-2026/bk8-sponsorship.jpg\\",
+        "/articles/top5-casinos-2026/cover.svg",
+        "/articles/top5-casinos-2026/cover.svg\\",
+        "/articles/top5-casinos-2026/cover.svg\\\\\\",
+        "/articles/top5-casinos-2026/fun88-sponsorship.jpg",
+        "/articles/top5-casinos-2026/fun88-sponsorship.jpg\\",
+        "/articles/top5-casinos-2026/m88-sponsorship.png",
+        "/articles/top5-casinos-2026/m88-sponsorship.png\\",
+        "/articles/top5-casinos-2026/mk-sponsorship.jpg",
+        "/articles/top5-casinos-2026/mk-sponsorship.jpg\\",
+        "/articles/top5-casinos-2026/pinnacle-sponsorship.jpg",
+        "/articles/top5-casinos-2026/pinnacle-sponsorship.jpg\\"
+      ],
+      "html_bytes": 130026,
+      "json_ld_raw_string_hits": 4,
+      "json_ld_note": "raw string hits include escaped copies in the RSC flight payload; real script tags = 2 (Article + BreadcrumbList)"
+    },
+    "es": {
+      "status": 200,
+      "banned_hits": [],
+      "visual_zh_hits": [],
+      "visual_en_hits": [],
+      "json_ld_scripts": 2,
+      "json_ld_types": [
+        "Article",
+        "BreadcrumbList",
+        "ListItem",
+        "Organization",
+        "WebPage"
+      ],
+      "has_faqpage": false,
+      "anchors": {
+        "#brand-m88": true,
+        "#brand-bk8": true,
+        "#brand-fun88": true,
+        "#brand-pinnacle": true,
+        "#brand-mk": true
+      },
+      "imgs_found": [
+        "/articles/top5-casinos-2026/bk8-sponsorship.jpg",
+        "/articles/top5-casinos-2026/bk8-sponsorship.jpg\\",
+        "/articles/top5-casinos-2026/cover.svg",
+        "/articles/top5-casinos-2026/cover.svg\\",
+        "/articles/top5-casinos-2026/cover.svg\\\\\\",
+        "/articles/top5-casinos-2026/fun88-sponsorship.jpg",
+        "/articles/top5-casinos-2026/fun88-sponsorship.jpg\\",
+        "/articles/top5-casinos-2026/m88-sponsorship.png",
+        "/articles/top5-casinos-2026/m88-sponsorship.png\\",
+        "/articles/top5-casinos-2026/mk-sponsorship.jpg",
+        "/articles/top5-casinos-2026/mk-sponsorship.jpg\\",
+        "/articles/top5-casinos-2026/pinnacle-sponsorship.jpg",
+        "/articles/top5-casinos-2026/pinnacle-sponsorship.jpg\\"
+      ],
+      "html_bytes": 141923,
+      "json_ld_raw_string_hits": 4,
+      "json_ld_note": "raw string hits include escaped copies in the RSC flight payload; real script tags = 2 (Article + BreadcrumbList)"
+    },
+    "fr": {
+      "status": 200,
+      "banned_hits": [],
+      "visual_zh_hits": [],
+      "visual_en_hits": [],
+      "json_ld_scripts": 2,
+      "json_ld_types": [
+        "Article",
+        "BreadcrumbList",
+        "ListItem",
+        "Organization",
+        "WebPage"
+      ],
+      "has_faqpage": false,
+      "anchors": {
+        "#brand-m88": true,
+        "#brand-bk8": true,
+        "#brand-fun88": true,
+        "#brand-pinnacle": true,
+        "#brand-mk": true
+      },
+      "imgs_found": [
+        "/articles/top5-casinos-2026/bk8-sponsorship.jpg",
+        "/articles/top5-casinos-2026/bk8-sponsorship.jpg\\",
+        "/articles/top5-casinos-2026/cover.svg",
+        "/articles/top5-casinos-2026/cover.svg\\",
+        "/articles/top5-casinos-2026/cover.svg\\\\\\",
+        "/articles/top5-casinos-2026/fun88-sponsorship.jpg",
+        "/articles/top5-casinos-2026/fun88-sponsorship.jpg\\",
+        "/articles/top5-casinos-2026/m88-sponsorship.png",
+        "/articles/top5-casinos-2026/m88-sponsorship.png\\",
+        "/articles/top5-casinos-2026/mk-sponsorship.jpg",
+        "/articles/top5-casinos-2026/mk-sponsorship.jpg\\",
+        "/articles/top5-casinos-2026/pinnacle-sponsorship.jpg",
+        "/articles/top5-casinos-2026/pinnacle-sponsorship.jpg\\"
+      ],
+      "html_bytes": 145124,
+      "json_ld_raw_string_hits": 4,
+      "json_ld_note": "raw string hits include escaped copies in the RSC flight payload; real script tags = 2 (Article + BreadcrumbList)"
+    }
+  },
+  "images": {
+    "/articles/top5-casinos-2026/m88-sponsorship.png": 200,
+    "/articles/top5-casinos-2026/bk8-sponsorship.jpg": 200,
+    "/articles/top5-casinos-2026/fun88-sponsorship.jpg": 200,
+    "/articles/top5-casinos-2026/pinnacle-sponsorship.jpg": 200,
+    "/articles/top5-casinos-2026/mk-sponsorship.jpg": 200
+  },
+  "home": {
+    "status": 200,
+    "article_card_first": true,
+    "first_article_hrefs": [
+      "/zh-CN/articles/top-5-asian-online-casinos-2026",
+      "https://jb8.ai/zh-CN/articles/top-5-asian-online-casinos-2026",
+      "https://jb8.ai/zh-CN/articles/top-5-asian-online-casinos-2026"
+    ],
+    "has_43": true,
+    "has_44": false
+  },
+  "meta": {
+    "version_id": "ef31dbd9-00dd-422b-9730-8c269974ed1f",
+    "deployed_at_cst": "2026-11-28 ~13:02",
+    "health": {
+      "ok": true,
+      "chains": 21,
+      "platforms": 43,
+      "locales": 9
+    },
+    "backups": {
+      "d1": {
+        "path": "~/workspace/jb8-ai-backups/d1-jb8-ai-20261128-1258.sql",
+        "bytes": 3337712
+      },
+      "code": {
+        "path": "~/workspace/jb8-ai-backups/jb8-ai-code-20261128-1258.tar.gz",
+        "bytes": 32299158
+      }
+    },
+    "remote_bk8": {
+      "slug": "bk8",
+      "active": 0,
+      "deleted_at": "2026-11-27 21:46:07"
+    },
+    "method": "curl HTML fetch + visible-text strip (script/style removed); grep on raw HTML for visual strings",
+    "script": "/tmp/online-verify/verify.py"
+  }
+}

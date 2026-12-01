@@ -10,6 +10,14 @@ export interface FetchOptions {
   headers?: Record<string, string>;
   chain?: ChainId;
   source?: string;
+  /**
+   * 故障转移尝试上限（默认全部候选节点）。首页批量取数时传 1：
+   * Workers 单次调用子请求上限 50，21 链高度 + 6 区块 + 报价批量取
+   * 冷启动约 86+ 次会撞上限（2026-11-30 生产实拍“最新区块”整栏失败
+   * + 全链价格暂无）；首页只取首选节点，单链失败显示“暂无”，
+   * 由重试/下次渲染恢复。用户主动查询不传，保持全部节点故障转移。
+   */
+  maxAttempts?: number;
 }
 
 function toChainError(
@@ -177,6 +185,16 @@ export interface FallbackAttempt {
 }
 
 /**
+ * 404/400 是确定性错误（对象不存在 / 输入非法），换节点重试只会得到同样
+ * 结果，故立即抛，不再试下一个节点（B 轮 2026-11-28：BTC Esplora base 扩为
+ * 三源后，不加此判断会导致“主源 404 → 备用源返回空对象被当成成功”的误判；
+ * 与适配器层“404/400 不触发 Blockchair / blockchain.info 回退”同一规则）。
+ */
+function isDeterministicError(error: unknown): boolean {
+  return error instanceof ChainError && (error.status === 404 || error.status === 400);
+}
+
+/**
  * JSON-RPC 多节点逐个尝试：按 urls 顺序，每个节点用同一 timeoutMs；
  * 失败记一条 console.warn 并换下一个；全部失败时抛最后一次的 ChainError，
  * 并在消息里列出已尝试的节点数（不含任何密钥）。
@@ -187,8 +205,9 @@ export async function rpcPostFallback<T>(
   params: unknown[],
   options: FetchOptions = {},
 ): Promise<{ result: T | null; url: string; tried: number }> {
+  const limit = Math.max(1, Math.min(urls.length, options.maxAttempts ?? urls.length));
   let lastError: unknown = null;
-  for (let i = 0; i < urls.length; i++) {
+  for (let i = 0; i < limit; i++) {
     const url = urls[i];
     try {
       const result = await rpcPost<T>(url, method, params, options);
@@ -196,18 +215,18 @@ export async function rpcPostFallback<T>(
     } catch (error) {
       lastError = error;
       const msg = error instanceof Error ? error.message : String(error);
-      console.warn(`[jb8 chains] RPC ${url} ${method} 失败（第 ${i + 1}/${urls.length} 个节点）：${msg}；尝试下一个节点。`);
+      console.warn(`[jb8 chains] RPC ${url} ${method} 失败（第 ${i + 1}/${limit} 个节点）：${msg}；尝试下一个节点。`);
     }
   }
   if (lastError instanceof ChainError) {
-    throw new ChainError(`${lastError.message}（已尝试 ${urls.length} 个节点，均失败）`, {
+    throw new ChainError(`${lastError.message}（已尝试 ${limit} 个节点，均失败）`, {
       code: lastError.code,
       status: lastError.status,
       chain: options.chain,
       source: options.source,
     });
   }
-  throw new ChainError(`上游请求失败，已尝试 ${urls.length} 个节点，均失败。`, {
+  throw new ChainError(`上游请求失败，已尝试 ${limit} 个节点，均失败。`, {
     code: "UPSTREAM_ERROR",
     status: 502,
     chain: options.chain,
@@ -218,33 +237,36 @@ export async function rpcPostFallback<T>(
 /**
  * REST JSON 多 base 逐个尝试（BTC Blockstream / TRON TronGrid 等）：
  * path 以 "/" 开头，依次拼到每个 base 后请求；成功返回数据与命中的 base。
+ * 404/400 立即抛（见 isDeterministicError），不换下一个 base。
  */
 export async function fetchJsonFallback<T>(
   baseUrls: string[],
   path: string,
   options: FetchOptions = {},
 ): Promise<{ data: T; base: string; tried: number }> {
+  const limit = Math.max(1, Math.min(baseUrls.length, options.maxAttempts ?? baseUrls.length));
   let lastError: unknown = null;
-  for (let i = 0; i < baseUrls.length; i++) {
+  for (let i = 0; i < limit; i++) {
     const base = baseUrls[i].replace(/\/$/, "");
     try {
       const data = await fetchJsonWithTimeout<T>(`${base}${path}`, options);
       return { data, base, tried: i + 1 };
     } catch (error) {
+      if (isDeterministicError(error)) throw error;
       lastError = error;
       const msg = error instanceof Error ? error.message : String(error);
-      console.warn(`[jb8 chains] REST ${base}${path} 失败（第 ${i + 1}/${baseUrls.length} 个节点）：${msg}；尝试下一个节点。`);
+      console.warn(`[jb8 chains] REST ${base}${path} 失败（第 ${i + 1}/${limit} 个节点）：${msg}；尝试下一个节点。`);
     }
   }
   if (lastError instanceof ChainError) {
-    throw new ChainError(`${lastError.message}（已尝试 ${baseUrls.length} 个节点，均失败）`, {
+    throw new ChainError(`${lastError.message}（已尝试 ${limit} 个节点，均失败）`, {
       code: lastError.code,
       status: lastError.status,
       chain: options.chain,
       source: options.source,
     });
   }
-  throw new ChainError(`上游请求失败，已尝试 ${baseUrls.length} 个节点，均失败。`, {
+  throw new ChainError(`上游请求失败，已尝试 ${limit} 个节点，均失败。`, {
     code: "UPSTREAM_ERROR",
     status: 502,
     chain: options.chain,
@@ -252,33 +274,36 @@ export async function fetchJsonFallback<T>(
   });
 }
 
-/** 纯文本多 base 逐个尝试（Blockstream /block-height/{height} 返回纯文本哈希）。 */
+/** 纯文本多 base 逐个尝试（Blockstream /block-height/{height} 返回纯文本哈希）。
+ * 404/400 立即抛（见 isDeterministicError），不换下一个 base。 */
 export async function fetchTextFallback(
   baseUrls: string[],
   path: string,
   options: FetchOptions = {},
 ): Promise<{ text: string; base: string; tried: number }> {
+  const limit = Math.max(1, Math.min(baseUrls.length, options.maxAttempts ?? baseUrls.length));
   let lastError: unknown = null;
-  for (let i = 0; i < baseUrls.length; i++) {
+  for (let i = 0; i < limit; i++) {
     const base = baseUrls[i].replace(/\/$/, "");
     try {
       const text = await fetchTextWithTimeout(`${base}${path}`, options);
       return { text, base, tried: i + 1 };
     } catch (error) {
+      if (isDeterministicError(error)) throw error;
       lastError = error;
       const msg = error instanceof Error ? error.message : String(error);
-      console.warn(`[jb8 chains] REST ${base}${path} 失败（第 ${i + 1}/${baseUrls.length} 个节点）：${msg}；尝试下一个节点。`);
+      console.warn(`[jb8 chains] REST ${base}${path} 失败（第 ${i + 1}/${limit} 个节点）：${msg}；尝试下一个节点。`);
     }
   }
   if (lastError instanceof ChainError) {
-    throw new ChainError(`${lastError.message}（已尝试 ${baseUrls.length} 个节点，均失败）`, {
+    throw new ChainError(`${lastError.message}（已尝试 ${limit} 个节点，均失败）`, {
       code: lastError.code,
       status: lastError.status,
       chain: options.chain,
       source: options.source,
     });
   }
-  throw new ChainError(`上游请求失败，已尝试 ${baseUrls.length} 个节点，均失败。`, {
+  throw new ChainError(`上游请求失败，已尝试 ${limit} 个节点，均失败。`, {
     code: "UPSTREAM_ERROR",
     status: 502,
     chain: options.chain,

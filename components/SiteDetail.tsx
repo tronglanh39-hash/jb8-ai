@@ -70,7 +70,7 @@ export default function SiteDetail({
           {site.title}
         </h1>
         <p className="mt-4 leading-relaxed text-slate-300">{site.summary}</p>
-        <p className="mt-4 text-xs text-slate-500">
+        <p className="mt-4 text-xs text-slate-400">
           {`${site.views} 浏览 · ${site.likes} 点赞`}
         </p>
         <div className="mt-6 flex flex-wrap gap-3">

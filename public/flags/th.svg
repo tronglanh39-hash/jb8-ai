@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" role="img" aria-label="泰国国旗">
+  <!-- B 组 2026-11-25 重做：方形画布，红白蓝白红五道横条（1:1:2:1:1）。 -->
+  <rect width="40" height="6.67" fill="#A51931"/>
+  <rect y="6.67" width="40" height="6.66" fill="#FFFFFF"/>
+  <rect y="13.33" width="40" height="13.34" fill="#2D2A4A"/>
+  <rect y="26.67" width="40" height="6.66" fill="#FFFFFF"/>
+  <rect y="33.33" width="40" height="6.67" fill="#A51931"/>
+</svg>

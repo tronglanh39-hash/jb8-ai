@@ -4,9 +4,97 @@
  * 写接口一律 requireAdmin(权限) + writeAudit；列表服务端分页/搜索/筛选。
  */
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { requireAdmin, type AdminUser } from "@/lib/auth";
 import { newId, nowIso, type D1Like } from "@/lib/d1";
 import { writeAudit } from "@/lib/audit";
+
+export const ADMIN_LOCALES = ["zh-CN", "zh-TW", "en", "ko", "ja", "ar", "th", "es", "fr", "ru"] as const;
+
+/**
+ * 首页立即生效（F 组 2026-11-26）：后台写接口改完首页可见数据
+ * （平台/社区入口/官方帖/广告位 B/导航/排布/文案/系统设置）后调用，
+ * 失效各语言首页 page + layout 缓存。首页 revalidate=60 只作兜底
+ * （无主动失效时最迟 60 秒可见）；保存后下一请求即见新内容，不等 60 秒。
+ * 失败不抛错、不阻塞写操作（逐条 try/catch）。
+ */
+export function revalidateHome(): void {
+  for (const l of ADMIN_LOCALES) {
+    try {
+      revalidatePath(`/${l}`, "page");
+    } catch {
+      // 缓存失效失败不阻塞保存。
+    }
+    try {
+      revalidatePath(`/${l}`, "layout");
+    } catch {
+      // 同上。
+    }
+  }
+}
+
+/**
+ * 六维评测 hub 立即生效（迁移 066，最新动态）：动态导入/发布/下架/
+ * 置顶/删除后调用，失效各语言 hub 页缓存；下一请求即见新内容。
+ * 失败不抛错、不阻塞写操作（逐条 try/catch，与 revalidateHome 同约定）。
+ */
+export function revalidateEvaluationHub(): void {
+  for (const l of ADMIN_LOCALES) {
+    try {
+      revalidatePath(`/${l}/evaluation`, "page");
+    } catch {
+      // 缓存失效失败不阻塞保存。
+    }
+  }
+}
+
+/**
+ * 平台详情页立即生效（F 组 2026-11-27，migration-013）：
+ * 详情页为 `revalidate = 60` 的短缓存，后台改动平台内容（详情三区、
+ * Logo、链接）后，除首页外还须失效各语言详情页缓存，否则最迟 60 秒
+ * 才同步。失败不抛错、不阻塞写操作。
+ */
+export function revalidatePlatformDetail(slug: string): void {
+  for (const l of ADMIN_LOCALES) {
+    try {
+      revalidatePath(`/${l}/platform/${slug}`, "page");
+    } catch {
+      // 缓存失效失败不阻塞保存。
+    }
+  }
+}
+
+/**
+ * 平台管理行读取（含 migration-013 的 logo_path_prev 列与 migration-015 的
+ * is_adult 列；旧库回退到无这两列的查询，与 lib/content.ts 的 migration-006
+ * 旧库回退同一做法）。返回行无 logo_path_prev / is_adult 键时，调用方须跳过
+ * 回滚记录与成人标记更新（列未就绪）。
+ * 回退分三级：全量 → 仅缺 is_adult（013 已应用、015 未应用的库，须保留
+ * logo_path_prev，否则 Logo 替换不再记录上一地址）→ 两列皆缺。
+ */
+export const PLATFORM_ADMIN_SELECT =
+  "id, slug, name, brand_name, category, tagline, description, official_url, affiliate_url, backup_url, brand_color, brand_color_verified, logo_path, logo_path_prev, logo_kind, logo_source, is_adult, featured, sort_order, active, deleted_at, created_at, updated_at";
+export const PLATFORM_ADMIN_SELECT_NO_ADULT = PLATFORM_ADMIN_SELECT.replace(", is_adult", "");
+export const PLATFORM_ADMIN_SELECT_NO_COLOR = PLATFORM_ADMIN_SELECT.replace(", brand_color_verified", "");
+export const PLATFORM_ADMIN_SELECT_NO_ADULT_COLOR = PLATFORM_ADMIN_SELECT_NO_COLOR.replace(", is_adult", "");
+export const PLATFORM_ADMIN_SELECT_LEGACY = PLATFORM_ADMIN_SELECT_NO_ADULT_COLOR.replace(", logo_path_prev", "");
+
+export async function getPlatformAdminRow(db: D1Like, id: string): Promise<Record<string, unknown> | null> {
+  let lastError: unknown = null;
+  // 旧库列缺失时逐级回退：全列 → 无 is_adult → 无 brand_color_verified →
+  // 两者皆无 → 两者皆无且无 logo_path_prev（migration-015/029 前的库）。
+  for (const select of [PLATFORM_ADMIN_SELECT, PLATFORM_ADMIN_SELECT_NO_ADULT, PLATFORM_ADMIN_SELECT_NO_COLOR, PLATFORM_ADMIN_SELECT_NO_ADULT_COLOR, PLATFORM_ADMIN_SELECT_LEGACY]) {
+    try {
+      return await db
+        .prepare(`SELECT ${select} FROM platforms WHERE id = ?`)
+        .bind(id)
+        .first<Record<string, unknown>>();
+    } catch (e) {
+      lastError = e;
+    }
+  }
+  throw lastError;
+}
 
 export type Guard = { db: D1Like; user: AdminUser };
 

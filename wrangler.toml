@@ -40,6 +40,16 @@ binding = "DB"
 database_name = "jb8-ai"
 database_id = "31ac45d1-16c7-4019-9e15-c8cfbe007b0f"
 
+# Cloudflare R2：图片上传存储（A 组，2026-11-28，migration-042）。
+# Bucket 名 jb8-ai-uploads；绑定名 UPLOADS，供 lib/uploads.ts 读取。
+# 注意：桶须先在 Dashboard 启用 R2 后创建（账号未启用时 API 报 403/10042，
+# 且开通需绑定付款方式，免费额度内费用为 $0）；桶未建好前线上该绑定
+# 无对象可用，上传接口报 503 UPLOADS_UNAVAILABLE，本地 wrangler dev
+# 用 Miniflare 本地模拟 R2。不要把任何密钥写进本文件。
+[[r2_buckets]]
+binding = "UPLOADS"
+bucket_name = "jb8-ai-uploads"
+
 [vars]
 # 首次部署后改成实际的 workers.dev 地址并重新部署。
 NEXT_PUBLIC_SITE_URL = "https://jb8-ai.tronglanh39.workers.dev"
@@ -51,4 +61,5 @@ NEXT_PUBLIC_SITE_URL = "https://jb8-ai.tronglanh39.workers.dev"
 # 以下仅服务端使用，绝不以 [vars] 提交真值：
 # SUPABASE_SERVICE_ROLE_KEY / ETHERSCAN_API_KEY / BSCSCAN_API_KEY /
 # TRONGRID_API_KEY / GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET /
-# TELEGRAM_BOT_TOKEN / TELEGRAM_BOT_ID / ADMIN_INIT_EMAIL / ADMIN_INIT_PASSWORD
+# TELEGRAM_BOT_TOKEN / TELEGRAM_BOT_ID / ADMIN_INIT_EMAIL / ADMIN_INIT_PASSWORD /
+# BLOCKCHAIR_API_KEY（B 轮 2026-11-28 占位：无免费自助 Key，见 .env.example）

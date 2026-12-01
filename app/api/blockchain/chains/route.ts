@@ -1,12 +1,13 @@
 /**
  * GET /api/blockchain/chains
- * 返回五链列表与各链配置来源。只返回“是否已配置 key”的布尔值，
- * 绝不返回任何密钥或密钥本身。RPC 端点优先取 D1 browser_chains
- *（有绑定时），无绑定时回落到环境变量 / 内置默认值。
+ * 返回 21 链列表。只返回链的公开信息与启用状态，
+ * 不返回任何密钥、密钥名或密钥配置状态。RPC 端点优先取 D1 browser_chains
+ * （有绑定时），无绑定时回落到内置默认值；status='disabled' 的链
+ * 前端选择器不显示。
  */
 import { NextResponse } from 'next/server';
-import { getChainRpcConfig } from '@/lib/blockchain/config';
-import { CHAINS, CHAIN_IDS, type ChainId } from '@/lib/blockchain/types';
+import { getChainConfig, RATE_LIMIT_PER_MIN } from '@/lib/chains/config';
+import { CHAIN_IDS20, CHAIN_METAS, type ChainId20 } from '@/lib/chains/types';
 import { getDb } from '@/lib/d1';
 
 export const dynamic = 'force-dynamic';
@@ -14,34 +15,31 @@ export const dynamic = 'force-dynamic';
 export async function GET() {
   const db = getDb();
   const chains = await Promise.all(
-    CHAIN_IDS.map(async (id: ChainId) => {
-      const config = CHAINS[id];
-      const rpc = await getChainRpcConfig(id).catch(() => null);
+    CHAIN_IDS20.map(async (id: ChainId20) => {
+      const meta = CHAIN_METAS[id];
+      const rpc = await getChainConfig(id).catch(() => null);
       return {
-        id: config.id,
-        name: config.name,
-        symbol: config.symbol,
-        explorerUrl: config.explorerUrl,
-        decimals: config.decimals,
-        source: config.source,
-        description: config.description,
+        id: meta.id,
+        name: meta.name,
+        symbol: meta.symbol,
+        explorerUrl: meta.explorerUrl,
+        decimals: meta.decimals,
+        source: meta.source,
+        description: meta.description,
+        batch: meta.batch,
+        coingeckoId: meta.coingeckoId,
+        tokenSupport: meta.tokenSupport,
+        tokenSupportNote: meta.tokenSupportNote,
         status: rpc?.status ?? 'active',
         configSource: db ? (rpc?.configSource ?? 'default') : 'default',
-        apiKeyConfigured:
-          id === 'tron'
-            ? Boolean(process.env.TRONGRID_API_KEY)
-            : id === 'eth'
-              ? Boolean(process.env.ETHERSCAN_API_KEY)
-              : id === 'bsc'
-                ? Boolean(process.env.BSCSCAN_API_KEY)
-                : false,
         /** 首选端点（向后兼容旧字段）。 */
         rpcEndpoint: rpc?.urls[0],
-        /** 全部候选端点（按尝试顺序；Solana 为 publicnode → ankr → mainnet-beta）。 */
+        /** 全部候选端点（按尝试顺序）。 */
         rpcEndpoints: rpc?.urls ?? [],
         timeoutMs: rpc?.timeoutMs ?? 8000,
-        apiBase:
-          id === 'btc' ? 'https://blockstream.info/api' : id === 'tron' ? 'https://api.trongrid.io' : undefined,
+        /** 速率限制（次/分钟，代码配置，见 lib/chains/config.ts）。 */
+        rateLimitPerMin: RATE_LIMIT_PER_MIN[id],
+        exampleAddress: meta.exampleAddress,
       };
     }),
   );

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="160" viewBox="0 0 480 160" role="img" aria-label="Phemex — JB8.ai 官方 Logo 品牌牌">
+ <!-- 官方 Logo：Phemex 官网新版 lockup（static.phemex.com，2025-11 新版双烛台图形，渐变 #87EC26→#59D9D9）；官方 lockup 字母为黑色，在深色站底不可读，故卡片仅取官方渐变图形，字标为 Arial Bold 白字重排；2026-11-27 取用 -->
+ <g transform="translate(52.6 30) scale(1.15)">
+<path xmlns="http://www.w3.org/2000/svg" d="M21.526 70.9492C21.5259 73.2115 20.4994 75.354 18.7369 76.7725L6.91658 86.2891V47.9033C6.91661 45.6501 7.94614 43.5168 9.70857 42.1133L21.526 32.7158V70.9492ZM40.7974 38.9463C40.7974 41.2087 39.771 43.352 38.0084 44.7705L26.1881 54.2832V15.8984C26.1881 13.6421 27.2145 11.5109 28.9801 10.1074L40.7974 0.710938V38.9463Z" fill="url(#paint0_linear_85_2956)" />
+
+<defs xmlns="http://www.w3.org/2000/svg">
+<linearGradient id="paint0_linear_85_2956" x1="6.90979" y1="87.1805" x2="42.0396" y2="0.354674" gradientUnits="userSpaceOnUse">
+<stop stop-color="#87EC26" />
+<stop offset="1" stop-color="#59D9D9" />
+</linearGradient>
+</defs>
+
+ </g><text x="156" y="96" font-family="Arial, Helvetica, sans-serif" font-size="44" font-weight="700" fill="#F2F5FB" letter-spacing="0.5">PHEMEX</text>
+</svg>

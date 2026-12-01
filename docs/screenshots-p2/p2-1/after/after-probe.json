@@ -1,0 +1,106 @@
+{
+  "home-zh-1440": {
+    "url": "/zh-CN",
+    "http": 200,
+    "dir": "ltr",
+    "lang": "zh-CN",
+    "trackFound": true,
+    "trackClass": "logo-track h-scroll w-full min-w-0 overflow-x-auto md:overflow-hidden",
+    "animationName": "marquee",
+    "animationPlayState": "running",
+    "animationDuration": "60s",
+    "trackOverflowX": "hidden",
+    "trackScrollWidth": 13416,
+    "trackClientWidth": 1232,
+    "dupFound": true,
+    "dupLinkCount": 43,
+    "dupLinksTabIndex": [
+      "-1"
+    ],
+    "firstLinksTabIndex": [
+      null
+    ],
+    "dupLinksFocusable": 0,
+    "sectionAriaLabel": "JB8 Web3 Partners",
+    "trackRect": "{\"x\":104,\"y\":395.1875,\"width\":1232,\"height\":110,\"top\":395.1875,\"right\":1336,\"bottom\":505.1875,\"left\":104}",
+    "hoverPlayState": "paused"
+  },
+  "home-zh-1440-reduced": {
+    "url": "/zh-CN",
+    "http": 200,
+    "dir": "ltr",
+    "lang": "zh-CN",
+    "trackFound": true,
+    "trackClass": "logo-track h-scroll w-full min-w-0 overflow-x-auto md:overflow-hidden",
+    "animationName": "none",
+    "animationPlayState": "running",
+    "animationDuration": "0s",
+    "trackOverflowX": "auto",
+    "trackScrollWidth": 13416,
+    "trackClientWidth": 1232,
+    "dupFound": true,
+    "dupLinkCount": 43,
+    "dupLinksTabIndex": [
+      "-1"
+    ],
+    "firstLinksTabIndex": [
+      null
+    ],
+    "dupLinksFocusable": 0,
+    "sectionAriaLabel": "JB8 Web3 Partners",
+    "trackRect": "{\"x\":104,\"y\":395.1875,\"width\":1232,\"height\":110,\"top\":395.1875,\"right\":1336,\"bottom\":505.1875,\"left\":104}",
+    "hoverPlayState": null
+  },
+  "home-ar-1440": {
+    "url": "/ar",
+    "http": 200,
+    "dir": "rtl",
+    "lang": "ar",
+    "trackFound": true,
+    "trackClass": "logo-track h-scroll w-full min-w-0 overflow-x-auto md:overflow-hidden",
+    "animationName": "none",
+    "animationPlayState": "running",
+    "animationDuration": "0s",
+    "trackOverflowX": "auto",
+    "trackScrollWidth": 13416,
+    "trackClientWidth": 1232,
+    "dupFound": true,
+    "dupLinkCount": 43,
+    "dupLinksTabIndex": [
+      "-1"
+    ],
+    "firstLinksTabIndex": [
+      null
+    ],
+    "dupLinksFocusable": 0,
+    "sectionAriaLabel": "JB8 Web3 Partners",
+    "trackRect": "{\"x\":104,\"y\":395.1875,\"width\":1232,\"height\":110,\"top\":395.1875,\"right\":1336,\"bottom\":505.1875,\"left\":104}",
+    "hoverPlayState": null
+  },
+  "home-en-1440": {
+    "url": "/en",
+    "http": 200,
+    "dir": "ltr",
+    "lang": "en",
+    "trackFound": true,
+    "trackClass": "logo-track h-scroll w-full min-w-0 overflow-x-auto md:overflow-hidden",
+    "animationName": "marquee",
+    "animationPlayState": "running",
+    "animationDuration": "60s",
+    "trackOverflowX": "hidden",
+    "trackScrollWidth": 13416,
+    "trackClientWidth": 1232,
+    "dupFound": true,
+    "dupLinkCount": 43,
+    "dupLinksTabIndex": [
+      "-1"
+    ],
+    "firstLinksTabIndex": [
+      null
+    ],
+    "dupLinksFocusable": 0,
+    "sectionAriaLabel": "JB8 Web3 Partners",
+    "trackRect": "{\"x\":104,\"y\":394.6875,\"width\":1232,\"height\":110,\"top\":394.6875,\"right\":1336,\"bottom\":504.6875,\"left\":104}",
+    "hoverPlayState": "paused"
+  }
+}

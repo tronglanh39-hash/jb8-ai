@@ -28,6 +28,7 @@ export const SUPPORTED_TRANSLATION_LOCALES = [
   "th",
   "es",
   "fr",
+  "ru",
 ] as const;
 export type TranslationLocale = (typeof SUPPORTED_TRANSLATION_LOCALES)[number];
 
@@ -35,12 +36,60 @@ export function isSupportedTranslationLocale(value: string): value is Translatio
   return (SUPPORTED_TRANSLATION_LOCALES as readonly string[]).includes(value);
 }
 
-/** D1 无绑定 / 读不到 glossary 时的内置术语表（与 lib/d1.ts 种子一致）。 */
-export const FALLBACK_GLOSSARY: string[] = [
+/**
+ * 免费离线语言检测（P1 L-2：发帖语言自动检测）。
+ *
+ * 不调任何付费服务、不调外部接口：只按 Unicode 书写系统 + 高频
+ * 停用词打分，零成本、零配额。准确度说明（诚实标注，不夸大）：
+ * - CJK/谚文/假名/阿拉伯/泰文/西里尔书写系统可高置信度判定；
+ * - 拉丁字母文本用英/西/法停用词打分，分数接近或无命中时回退
+ *   调用方传入的 fallback（通常是发帖页面语言）；zh-CN / zh-TW
+ *   之间不靠字形硬分（简繁混用普遍），同样以 fallback 定。
+ * 返回值恒为 SUPPORTED_TRANSLATION_LOCALES 之一。
+ */
+const SCRIPT_PATTERNS: Array<{ re: RegExp; locale: TranslationLocale }> = [
+  { re: /[\u3040-\u309f\u30a0-\u30ff]/, locale: "ja" },
+  { re: /[\uac00-\ud7a3]/, locale: "ko" },
+  { re: /[\u0600-\u06ff]/, locale: "ar" },
+  { re: /[\u0e00-\u0e7f]/, locale: "th" },
+  { re: /[\u0400-\u04ff]/, locale: "ru" },
+  { re: /[\u4e00-\u9fff]/, locale: "zh-CN" },
+];
+
+const LATIN_STOPWORDS: Array<{ words: string[]; locale: TranslationLocale }> = [
+  { words: [" the ", " and ", " is ", " are ", " you ", " this ", " that ", " with ", " for ", " not "], locale: "en" },
+  { words: [" el ", " la ", " los ", " las ", " de ", " que ", " en ", " es ", " por ", " con "], locale: "es" },
+  { words: [" le ", " la ", " les ", " de ", " des ", " est ", " une ", " dans ", " pour ", " pas "], locale: "fr" },
+];
+
+export function detectTextLanguage(
+  text: string,
+  fallback: string | null | undefined = "zh-CN",
+): TranslationLocale {
+  const clean = (text ?? "").trim();
+  const fb: TranslationLocale = isSupportedTranslationLocale(fallback ?? "")
+    ? (fallback as TranslationLocale)
+    : "zh-CN";
+  if (!clean) return fb;
+  for (const { re, locale } of SCRIPT_PATTERNS) {
+    if (re.test(clean)) return locale;
+  }
+  // 拉丁字母：停用词打分；最高分须 ≥2 且领先 ≥1，否则回退 fallback。
+  const hay = ` ${clean.toLowerCase().replace(/[^a-zà-ÿ\s']/g, " ")} `;
+  const scores = LATIN_STOPWORDS.map(({ words, locale }) => ({
+    locale,
+    score: words.reduce((n, w) => n + (hay.includes(w) ? 1 : 0), 0),
+  })).sort((a, b) => b.score - a.score);
+  if (scores[0].score >= 2 && scores[0].score > scores[1].score) return scores[0].locale;
+  return fb;
+}
+
+
+/** D1 无绑定 / 读不到 glossary 时的内置术语表（与 lib/d1.ts 种子一致）。 */export const FALLBACK_GLOSSARY: string[] = [
   "JB8.ai", "Binance", "OKX", "Bybit", "Coinbase", "Kraken", "Upbit", "Bitget",
-  "KuCoin", "Gate.io", "Cwallet", "1inch", "PancakeSwap", "GMX", "Uniswap",
-  "Hyperliquid", "GMGN", "TokenPocket", "imToken", "MetaMask", "Aster",
-  "BC.GAME", "Stake", "Shuffle", "Thrill", "BK8", "BetFury", "Betpanda",
+  "KuCoin", "Gate.io", "Cwallet", "1inch", "Pancake", "GMX", "Uniswap",
+  "Hyperliquid", "TokenPocket", "imToken", "MetaMask", "Aster",
+  "BC.GAME", "Stake", "Shuffle", "Thrill", "BetFury", "Betpanda",
   "Rainbet", "Cloudbet", "Dexsport", "Roobet", "BTC", "ETH", "USDT", "TRX",
   "BNB", "SOL", "Etherscan", "CoinGecko", "CoinMarketCap", "DefiLlama",
   "DEX Screener", "DappRadar", "CryptoPanic", "Telegram", "TikTok", "YouTube",

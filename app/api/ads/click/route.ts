@@ -7,6 +7,7 @@
  * 无有效广告时返回 404，不伪造点击。
  */
 import { NextResponse } from "next/server";
+import { apiFail } from "@/lib/api-errors";
 import {
   findCampaignByCreative,
   getAdStat,
@@ -17,16 +18,22 @@ import {
 } from "@/lib/ads";
 import { getDb } from "@/lib/d1";
 
+import { isStagingServer } from "@/lib/staging-server";
+
 export const dynamic = "force-dynamic";
 
-const SLOTS = new Set(["A", "B", "C", "D", "E"]);
+const SLOTS = new Set(["A", "B", "C", "D", "E", "F"]);
 
 export async function POST(request: Request) {
+  // Staging 只读展示（Logo 替换轮 B 组）：不写生产 D1，直接返回未计入。
+  if (isStagingServer()) {
+    return NextResponse.json({ ok: true, counted: false, staging: true });
+  }
   let body: unknown;
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json({ ok: false, error: "请求体须为 JSON" }, { status: 400 });
+    return apiFail("INVALID_JSON", "请求体须为 JSON", 400);
   }
   const { slot, adId, campaignId, locale, device } = (body ?? {}) as {
     slot?: unknown;
@@ -36,7 +43,7 @@ export async function POST(request: Request) {
     device?: unknown;
   };
   if (typeof slot !== "string" || !SLOTS.has(slot)) {
-    return NextResponse.json({ ok: false, error: "slot 须为 A–E 之一" }, { status: 400 });
+    return apiFail("INVALID_SLOT", "slot 须为 A–F 之一", 400);
   }
   const localeStr = typeof locale === "string" ? locale : "";
   const deviceStr = typeof device === "string" ? device : "";
@@ -56,7 +63,7 @@ export async function POST(request: Request) {
       targetUrl = served?.targetUrl ?? null;
     }
     if (!resolvedCampaignId) {
-      return NextResponse.json({ ok: false, error: "该广告位当前无有效广告" }, { status: 404 });
+      return apiFail("NO_AD", "该广告位当前无有效广告", 404);
     }
     if (!targetUrl && db) {
       const row = await db
@@ -69,7 +76,7 @@ export async function POST(request: Request) {
       targetUrl = SAMPLE_ADS.find((a) => a.campaignId === resolvedCampaignId)?.targetUrl ?? null;
     }
     if (!targetUrl) {
-      return NextResponse.json({ ok: false, error: "该广告活动没有配置目标链接" }, { status: 404 });
+      return apiFail("AD_UNAVAILABLE", "该广告暂不可用", 404);
     }
     const result = await recordAdEvent(db, {
       eventType: "click",
@@ -90,9 +97,7 @@ export async function POST(request: Request) {
       stat: result.recorded === "memory" ? getAdStat(slot, resolvedCampaignId) : undefined,
     });
   } catch (error) {
-    return NextResponse.json(
-      { ok: false, error: error instanceof Error ? error.message : "点击记录失败" },
-      { status: 502 },
-    );
+    console.error("[jb8 ads] 点击记录失败", error);
+    return apiFail("RECORD_FAILED", "点击记录失败", 502);
   }
 }

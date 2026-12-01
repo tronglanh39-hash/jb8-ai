@@ -12,14 +12,14 @@ export const dynamic = "force-dynamic";
  */
 export async function GET() {
   const db = getDb();
-  if (!db) return fail("DB_UNAVAILABLE", "数据库未接通（D1 未配置）", 503);
+  if (!db) return fail("DB_UNAVAILABLE", "数据库未接通", 503);
   const row = await db.prepare("SELECT COUNT(*) AS n FROM admin_users").first<{ n: number }>();
   return ok({ setupNeeded: (row?.n ?? 0) === 0 });
 }
 
 export async function POST(req: Request) {
   const db = getDb();
-  if (!db) return fail("DB_UNAVAILABLE", "数据库未接通（D1 未配置）", 503);
+  if (!db) return fail("DB_UNAVAILABLE", "数据库未接通", 503);
   const count = await db.prepare("SELECT COUNT(*) AS n FROM admin_users").first<{ n: number }>();
   if ((count?.n ?? 0) > 0) return fail("FORBIDDEN", "已存在管理员账号，首次建号入口已关闭", 403);
   const body = await parseBody(req);

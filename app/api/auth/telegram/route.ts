@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { authErrorMessageForRequest } from "@/lib/auth-errors";
 
 export const dynamic = "force-dynamic";
 
@@ -9,12 +10,15 @@ export const dynamic = "force-dynamic";
  * https://oauth.telegram.org/auth（见 docs/OAUTH.md）。
  * 注意：bot_id 不能由 token 推导，须单独配置 TELEGRAM_BOT_ID。
  */
-export async function GET() {
+export async function GET(req: Request) {
   const botToken = process.env.TELEGRAM_BOT_TOKEN;
   const botId = process.env.TELEGRAM_BOT_ID;
   if (!botToken || !botId) {
     return NextResponse.json(
-      { ok: false, error: "OAuth 未配置，见 docs/OAUTH.md" },
+      {
+        ok: false,
+        error: { code: "OAUTH_UNAVAILABLE", message: authErrorMessageForRequest("OAUTH_UNAVAILABLE", req) },
+      },
       { status: 400 },
     );
   }

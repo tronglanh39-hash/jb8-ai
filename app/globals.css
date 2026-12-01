@@ -10,6 +10,24 @@
   --color-ice: #7cc4ff;
   --color-mist: #e8ecf5;
   --color-faint: #94a3b8;
+  /* 语义 token（2026-12-01，CTO 决定）：换色 revert 删掉了 reskin 引入的
+     --color-brand / --color-surface / --color-text / --color-line /
+     --color-bg 等定义，但树里仍有 127 处引用（SEO 后台 104、分类/搜
+     索/PlatformCard 15、AdSlotClient 4、评测编辑器 bg-bg 4），无定义即
+     无样式。按 CTO 决定不改 123+4 处引用，在此用紫色原风格取值加回定
+     义（brand=#6A4FE0 主色；surface/panel、surface-2/night、
+     text/mist、text-faint/faint、bg/abyss 均对齐既有紫色 token）。 */
+  --color-brand: #6a4fe0;
+  --color-brand-ink: #ffffff;
+  --color-brand-soft: #8b7fd4;
+  --color-surface: #0e1730;
+  --color-surface-2: #0a1128;
+  --color-bg: #050914;
+  --color-text: #e8ecf5;
+  --color-text-dim: #cbd5e1;
+  --color-text-faint: #94a3b8;
+  --color-line: #1e293b;
+  --color-line-strong: #334155;
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
@@ -18,11 +36,24 @@
   color-scheme: dark;
   --background: #050914;
   --foreground: #e8ecf5;
+  /* AD-A 底部间距契约（2026-11-30，定稿 §6.4）：底部悬浮广告条内容高；
+     移动端紧凑单行 61px、桌面端单行 66px（2026-12-01 懂球帝式收紧：
+     移动端由两行 109px 改为单行——py-2 16px + 内容 44px（chevron）
+     + border-t 1px；桌面端 md:h-16 64px + border 上下各 1px 不变，
+     spacer 须同步，否则页尾内容被条盖住。只追加本变量，不改 .card
+     内边距与 overflow-x 规则（P2-E 所有）。 */
+  --jb8-floating-bar-h: 61px;
+}
+
+@media (min-width: 768px) {
+  :root {
+    --jb8-floating-bar-h: 66px;
+  }
 }
 
 html,
 body {
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 body {
@@ -73,7 +104,9 @@ textarea:focus-visible {
   animation-name: marquee-reverse;
 }
 
-.logo-track:hover .track-inner {
+/* 悬停暂停；键盘 Tab 进轨道时同样暂停（P2-1 无障碍化）。 */
+.logo-track:hover .track-inner,
+.logo-track:focus-within .track-inner {
   animation-play-state: paused;
 }
 
@@ -88,6 +121,8 @@ textarea:focus-visible {
   .logo-track .track-inner {
     animation: none;
   }
+  /* P2-1：减动效下静态展示，轨道改为横向滚动（见 rtl.css 同名媒体查询，
+     含桌面 LTR 的 overflow 与遮罩处理），全部平台仍可触达。 */
 }
 
 /* 卡片 / 按钮基础样式（组件内仍可用 Tailwind 覆盖）。 */
@@ -97,7 +132,7 @@ textarea:focus-visible {
   }
 
   .btn-primary {
-    @apply inline-flex items-center justify-center rounded-full bg-violet-500/90 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-violet-400;
+    @apply inline-flex items-center justify-center rounded-full bg-violet-600/90 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-violet-500;
   }
 
   .btn-ghost {
@@ -107,4 +142,201 @@ textarea:focus-visible {
   .chip {
     @apply inline-flex shrink-0 items-center rounded-full border border-white/10 bg-white/[0.05] px-3 py-1 text-xs text-slate-300;
   }
+}
+
+/* ---- V3.8 A 组：实时价格涨跌闪烁（涨绿闪 / 跌红闪，1.2 秒淡出） ---- */
+@keyframes price-flash-up {
+  0% {
+    background-color: rgb(52 211 153 / 0.18);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+
+@keyframes price-flash-down {
+  0% {
+    background-color: rgb(248 113 113 / 0.18);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+
+.price-flash-up {
+  animation: price-flash-up 1.2s ease-out;
+}
+
+.price-flash-down {
+  animation: price-flash-down 1.2s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .price-flash-up,
+  .price-flash-down {
+    animation: none;
+  }
+}
+
+/* ---- V3.2 A 组：动态 Logo（纯 CSS transform / opacity 动画，无 JS 定时器） ---- */
+@keyframes logo-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes logo-twinkle {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(0.8);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+}
+
+/* 卫星点 10 秒匀速环绕一圈（默认；后台品牌主题 animation_speed_s 改速，
+   见 G1）；悬停加速到 0.6 倍时长。 */
+.logo-spin {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: logo-spin var(--jb8-logo-speed, 10s) linear infinite;
+}
+
+/* 微光星点错峰闪烁。 */
+.logo-twinkle {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: logo-twinkle 2.6s ease-in-out infinite;
+}
+
+.logo-twinkle-delay {
+  animation-delay: 1.3s;
+}
+
+/* 悬停辉光：径向辉光层淡入 + 外发光。 */
+.logo-glow {
+  opacity: 0;
+  transition: opacity 200ms ease;
+}
+
+.logo-anim {
+  transition: filter 200ms ease;
+}
+
+.logo-anim:hover {
+  filter: drop-shadow(0 0 6px rgb(124 196 255 / 0.55))
+    drop-shadow(0 0 16px rgb(124 92 255 / 0.35));
+}
+
+.logo-anim:hover .logo-spin {
+  animation-duration: calc(var(--jb8-logo-speed, 10s) * 0.6);
+}
+
+.logo-anim:hover .logo-glow {
+  opacity: 0.55;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .logo-spin,
+  .logo-twinkle {
+    animation: none;
+  }
+}
+
+/* ---- G1（2026-11-26）：品牌主题前台接线 ---- */
+/* 变量由根布局按后台 brand_theme 注入（--jb8-primary / --jb8-radius / */
+/* --jb8-logo-speed），data 属性带 button_style 与动效开关；此处无层样式 */
+/* 覆盖 @layer components 里的旧写死值。缺变量时回退到当前线上外观。 */
+/* 注意：后台默认值（主色 #7C5CFF、圆角 12px、按钮 rounded）与旧外观 */
+/* （violet-500、卡片 16px、按钮胶囊）不完全相同，接线后以主题值为准； */
+/* 想恢复旧外观可在 /admin/content 品牌主题里改回（主色 #8B5CF6、 */
+/* 圆角 16、按钮样式 pill），无需改代码。 */
+
+/* 动效关闭：卫星环绕与星点闪烁全部静止（减弱动效偏好时同样静止）。 */
+[data-logo-animation="off"] .logo-spin,
+[data-logo-animation="off"] .logo-twinkle {
+  animation: none;
+}
+
+/* 卡片圆角走主题 radius。 */
+.card {
+  border-radius: var(--jb8-radius, 16px);
+}
+
+/* 主按钮底色走主题主色；悬停提亮而非换固定紫色。 */
+.btn-primary {
+  background-color: var(--jb8-primary, #6A4FE0);
+}
+
+.btn-primary:hover {
+  background-color: var(--jb8-primary, #6A4FE0);
+  filter: brightness(1.12);
+}
+
+/* 按钮圆角走后台 button_style：rounded 用主题 radius，pill 胶囊，square 直角。 */
+[data-button-style="rounded"] .btn-primary {
+  border-radius: var(--jb8-radius, 12px);
+}
+
+[data-button-style="pill"] .btn-primary {
+  border-radius: 9999px;
+}
+
+[data-button-style="square"] .btn-primary {
+  border-radius: 2px;
+}
+
+/* P2-3 Lighthouse：首屏以下区块跳过初始布局/绘制（content-visibility）。
+   只用于首屏以下内容（hero 绝不用）；浏览器滚动接近时自动渲染。
+   contain-intrinsic-size 给未渲染态一个预估高度，避免滚动条跳动。 */
+.cv-below-fold {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 480px;
+}
+
+/* ---- P2-E E-14（2026-11-30）：浏览器 H5 移动端规则 ----
+   只改本处的两项，不动 AD-A 的 --jb8-floating-bar-h 变量（见 :root）：
+   1）390px 下 .card 内边距 20px→16px，配合 min-w-0 消除卡片右侧留白；
+   2）结果页根节点 overflow-x: clip，兜底阻止整页横向溢出（html/body
+      同上；clip 而非 hidden，保留 sticky 定位行为）。 */
+@media (max-width: 767px) {
+  .card {
+    padding: 1rem;
+  }
+
+  .explorer-h5 {
+    overflow-x: clip;
+  }
+}
+
+/* ---- AD-A 底部悬浮广告条栅格（2026-12-01 懂球帝式收紧） ----
+   紧凑单行（两端同款）：缩略图 + 文案（标题/副标题上下叠放，各一行）
+   + CTA + 收起 chevron；关闭 × 已移出栅格，改为 aside 右上角绝对定位
+   小圆徽（见 components/FloatingAd.tsx）。只改布局，不动互斥逻辑与
+   7 天关闭记忆（见 components/FloatingAd.tsx / lib/floating-ad.ts）。 */
+.floating-ad-grid {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  grid-template-areas: "thumb text cta chevron";
+  column-gap: 0.75rem;
+  align-items: center;
+}
+
+.floating-ad-thumb {
+  grid-area: thumb;
+}
+
+.floating-ad-text {
+  grid-area: text;
+}
+
+.floating-ad-cta {
+  grid-area: cta;
+}
+
+.floating-ad-collapse {
+  grid-area: chevron;
 }

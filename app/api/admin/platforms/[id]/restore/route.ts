@@ -1,4 +1,4 @@
-import { guard, ok, fail, nowIso, audit } from '../../../_lib';
+import { guard, ok, fail, nowIso, audit, revalidateHome} from '../../../_lib';
 
 export const dynamic = "force-dynamic";
 
@@ -17,5 +17,6 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     : Number(row.sort_order);
   await db.prepare("UPDATE platforms SET deleted_at = NULL, active = 1, sort_order = ?, updated_at = ? WHERE id = ?").bind(sort, nowIso(), id).run();
   await audit(db, user, "platform.restore", "platforms", id, row, { restored: true, sort_order: sort }, req);
+  revalidateHome();
   return ok({ id, restored: true, sort_order: sort });
 }

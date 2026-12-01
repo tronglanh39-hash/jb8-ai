@@ -1,0 +1,149 @@
+[
+  {
+    "http": 200,
+    "hasCard": true,
+    "badgeText": "JB8.ai 最佳Web3 应用社区",
+    "badgeSingleLine": true,
+    "badgeFitsCard": true,
+    "badgeOverflowX": false,
+    "badgeRect": {
+      "w": 294,
+      "h": 28
+    },
+    "cardRect": {
+      "w": 328
+    },
+    "pageOverflowX": false,
+    "scrollW": 360,
+    "innerW": 360,
+    "h2s": [
+      "Rewards",
+      "FAQ",
+      "用户评价",
+      "Related platforms"
+    ],
+    "h3s": [
+      "BC.GAME 是什么？",
+      "您是否可以使用BC.GAME？",
+      "如何提交评价？",
+      "写评价",
+      "Stake",
+      "Shuffle",
+      "Thrill",
+      "BK8"
+    ],
+    "bodyHas360": true,
+    "name": "reward-bcgame-zh-360",
+    "url": "/zh-CN/platform/bc-game",
+    "shotBytes": 83266
+  },
+  {
+    "http": 200,
+    "hasCard": true,
+    "badgeText": "JB8.ai Best Web3 App Community",
+    "badgeSingleLine": true,
+    "badgeFitsCard": true,
+    "badgeOverflowX": false,
+    "badgeRect": {
+      "w": 294,
+      "h": 28
+    },
+    "cardRect": {
+      "w": 328
+    },
+    "pageOverflowX": false,
+    "scrollW": 360,
+    "innerW": 360,
+    "h2s": [
+      "Rewards",
+      "FAQ",
+      "User reviews",
+      "Related platforms"
+    ],
+    "h3s": [
+      "What is BC.GAME?",
+      "Can you use BC.GAME?",
+      "How do I submit a review?",
+      "Write a review",
+      "Stake",
+      "Shuffle",
+      "Thrill",
+      "BK8"
+    ],
+    "bodyHas360": true,
+    "name": "reward-bcgame-en-360",
+    "url": "/en/platform/bc-game",
+    "shotBytes": 101845
+  },
+  {
+    "http": 200,
+    "hasCard": true,
+    "badgeText": "JB8.ai Meilleure communauté d'apps Web3",
+    "badgeSingleLine": true,
+    "badgeFitsCard": true,
+    "badgeOverflowX": false,
+    "badgeRect": {
+      "w": 294,
+      "h": 28
+    },
+    "cardRect": {
+      "w": 328
+    },
+    "pageOverflowX": false,
+    "scrollW": 360,
+    "innerW": 360,
+    "h2s": [
+      "Rewards",
+      "FAQ",
+      "Avis des utilisateurs",
+      "Related platforms"
+    ],
+    "h3s": [
+      "Qu'est-ce que BC.GAME ?",
+      "Pouvez-vous utiliser BC.GAME ?",
+      "Comment envoyer un avis ?",
+      "Écrire un avis",
+      "Stake",
+      "Shuffle",
+      "Thrill",
+      "BK8"
+    ],
+    "bodyHas360": true,
+    "name": "reward-bcgame-fr-360",
+    "url": "/fr/platform/bc-game",
+    "shotBytes": 119322
+  },
+  {
+    "http": 200,
+    "hasCard": false,
+    "badgeText": null,
+    "badgeSingleLine": null,
+    "badgeFitsCard": null,
+    "badgeOverflowX": null,
+    "badgeRect": null,
+    "cardRect": null,
+    "pageOverflowX": false,
+    "scrollW": 360,
+    "innerW": 360,
+    "h2s": [
+      "Rewards",
+      "FAQ",
+      "User reviews",
+      "Related platforms"
+    ],
+    "h3s": [
+      "What is Binance?",
+      "Can you use Binance?",
+      "How do I submit a review?",
+      "Write a review",
+      "OKX",
+      "Bybit",
+      "Coinbase",
+      "Kraken"
+    ],
+    "bodyHas360": false,
+    "name": "reward-binance-en-360",
+    "url": "/en/platform/binance",
+    "shotBytes": 62767
+  }
+]

@@ -1,11 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { api, Btn, Err, Field, Ok, Pager, SelectField, useErr, type PageData } from "../client";
-import { PageHead, Section, StatusPill, Table } from "../ui";
+import { api, Btn, Err, Field, Ok, Pager, SelectField, useDirtyGuard, useErr, type PageData } from "../client";
+import { PageHead, Section, StatusPill, Table, EmptyState, ErrorState } from "../ui";
 
-interface AdminUser { id: string; email: string; display_name: string; role: string; status: string; created_at: string; last_login_at: string | null }
+interface AdminUser { id: string; email: string; display_name: string; role: string; status: string; created_at: string; last_login_at: string | null; mfa_enabled?: number | boolean }
 interface FrontUser { id: string; provider: string; provider_id: string; email: string | null; display_name: string; status: string; created_at: string }
+interface BanRow { id: string; user_id?: string; ip_hash?: string; reason: string; expires_at: string | null; created_by: string; created_at: string; revoked_at: string | null }
+interface LoginLog { id: string; actor_email: string; action: string; ip: string; created_at: string }
+interface DeletionRequest { id: string; user_id: string; email: string; reason: string; status: string; created_at: string; processed_at: string | null; processed_by: string | null; processed_by_email: string | null; note: string | null; display_name?: string | null; user_status?: string | null }
+interface Providers { google: { configured: boolean; env: string[] }; telegram: { configured: boolean; env: string[] }; email: { configured: boolean } }
 
 const ROLES = [
   { value: "super_admin", label: "超级管理员" },
@@ -15,23 +19,93 @@ const ROLES = [
   { value: "analyst", label: "分析员（只读）" },
 ];
 
-/** 用户与登录：管理员账号 CRUD（仅 super_admin）+ 前台注册用户只读/启停。 */
+/** 用户与登录：管理员账号 CRUD（仅 super_admin）+ 前台注册用户只读/启停 + 封禁记录 + 登录历史 + 注销申请受理（F2 N16）。 */
 export default function AdminUsersPage() {
-  const [tab, setTab] = useState<"admin" | "user">("admin");
+  const [tab, setTab] = useState<"admin" | "user" | "bans" | "deletion">("admin");
   const [admins, setAdmins] = useState<PageData<AdminUser> | null>(null);
   const [users, setUsers] = useState<PageData<FrontUser> | null>(null);
+  const [bans, setBans] = useState<{ userBans: BanRow[]; ipBans: BanRow[] } | null>(null);
+  const [bansMissing, setBansMissing] = useState(false);
+  const [loginLogs, setLoginLogs] = useState<PageData<LoginLog> | null>(null);
+  const [providers, setProviders] = useState<Providers | null>(null);
   const [page, setPage] = useState(1);
   const [form, setForm] = useState({ email: "", display_name: "", password: "", role: "operator" });
   const [showForm, setShowForm] = useState(false);  const [okMsg, setOkMsg] = useState("");
-  const { err, run } = useErr();
+  /** 重置密码改为页面内表单（F 组 2026-11-26，G12）：不再用 window.prompt 明文输入。 */
+  const [resetTarget, setResetTarget] = useState<AdminUser | null>(null);
+  const [resetForm, setResetForm] = useState({ password: "", confirm: "" });
+  const { err, setErr, run } = useErr();
+  // F2 N16：注销申请受理（列表/查看/处理/记审计）。处理仅超级管理员。
+  const [delStatus, setDelStatus] = useState("pending");
+  const [delReqs, setDelReqs] = useState<PageData<DeletionRequest> | null>(null);
+  const [delErr, setDelErr] = useState("");
+  const [resolving, setResolving] = useState<DeletionRequest | null>(null);
+  const [resolveNote, setResolveNote] = useState("");
+  // F2 G3：未保存离开提醒（新增管理员表单、重置密码表单、注销处理备注）。
+  useDirtyGuard(
+    (showForm && Boolean(form.email || form.display_name || form.password)) ||
+    (resetTarget !== null && Boolean(resetForm.password || resetForm.confirm)) ||
+    (resolving !== null && Boolean(resolveNote)),
+  );
+
+  const loadDeletion = useCallback(async () => {
+    setDelErr("");
+    try {
+      setDelReqs(await api<PageData<DeletionRequest>>(`/api/admin/deletion-requests?status=${delStatus}&page=${page}&limit=20`));
+    } catch (e) {
+      setDelErr(e instanceof Error ? e.message : String(e));
+      setDelReqs(null);
+    }
+  }, [delStatus, page]);
+
+  async function resolveDeletion(r: DeletionRequest, action: "approve" | "reject") {
+    if (action === "approve" && !window.confirm(`确定通过 ${r.email} 的注销申请吗？通过后账号立即停用（status=disabled，不物理删号）并吊销全部登录会话，用户会收到通知。`)) return;
+    const saved = await run(() => api(`/api/admin/deletion-requests/${r.id}/resolve`, {
+      method: "POST",
+      body: JSON.stringify({ action, note: resolveNote.trim() || undefined }),
+    }));
+    if (!saved) return;
+    setOkMsg(action === "approve" ? `${r.email} 的注销申请已通过，账号已停用。` : `${r.email} 的注销申请已驳回，账号可继续使用。`);
+    setResolving(null);
+    setResolveNote("");
+    await loadDeletion();
+  }
 
   const loadAdmins = useCallback(async () => setAdmins(await api<PageData<AdminUser>>(`/api/admin/users?kind=admin&page=${page}&limit=20`)), [page]);
   const loadUsers = useCallback(async () => setUsers(await api<PageData<FrontUser>>(`/api/admin/users?kind=user&page=${page}&limit=20`)), [page]);
+  const loadBans = useCallback(async () => {
+    setBansMissing(false);
+    try {
+      const [u, i] = await Promise.all([
+        api<PageData<BanRow>>("/api/admin/community/bans?kind=user&limit=100"),
+        api<PageData<BanRow>>("/api/admin/community/bans?kind=ip&limit=100"),
+      ]);
+      setBans({ userBans: u.items, ipBans: i.items });
+    } catch (e) {
+      if (/404/.test(e instanceof Error ? e.message : "")) setBansMissing(true);
+      else throw e;
+    }
+  }, []);
+  const loadLoginLogs = useCallback(async () => {
+    setLoginLogs(await api<PageData<LoginLog>>("/api/admin/audit?q=admin.login&entity=admin_users&page=1&limit=10"));
+  }, []);
+  const loadProviders = useCallback(async () => {
+    try {
+      setProviders(await api<Providers>("/api/admin/auth/providers"));
+    } catch {
+      setProviders(null); // 读不到时按未配置显示，不阻塞本页
+    }
+  }, []);
 
   useEffect(() => {
-    if (tab === "admin") run(loadAdmins);
-    else run(loadUsers);
-  }, [tab, loadAdmins, loadUsers, run]);
+    if (tab === "admin") {
+      run(loadAdmins);
+      run(loadLoginLogs);
+      run(loadProviders);
+    } else if (tab === "user") run(loadUsers);
+    else if (tab === "deletion") run(loadDeletion);
+    else run(loadBans);
+  }, [tab, loadAdmins, loadUsers, loadBans, loadDeletion, loadLoginLogs, loadProviders, run]);
 
   async function createAdmin(e: React.FormEvent) {
     e.preventDefault();
@@ -59,12 +133,42 @@ export default function AdminUsersPage() {
     });
   }
 
-  async function resetPassword(u: AdminUser) {
-    const pw = window.prompt(`为 ${u.email} 设置新密码（至少 8 位，含字母与数字）：`);
-    if (!pw) return;
+  async function submitReset(e: React.FormEvent) {
+    e.preventDefault();
+    if (!resetTarget) return;
+    const pw = resetForm.password;
+    if (pw.length < 8 || !/[A-Za-z]/.test(pw) || !/[0-9]/.test(pw)) {
+      setErr("新密码至少 8 位且须同时包含字母与数字。");
+      return;
+    }
+    if (pw !== resetForm.confirm) {
+      setErr("两次输入的新密码不一致。");
+      return;
+    }
     await run(async () => {
-      await api(`/api/admin/users/${u.id}`, { method: "PATCH", body: JSON.stringify({ password: pw }) });
-      setOkMsg(`${u.email} 密码已重置。`);
+      await api(`/api/admin/users/${resetTarget.id}`, { method: "PATCH", body: JSON.stringify({ password: pw }) });
+      setOkMsg(`${resetTarget.email} 密码已重置（请通过安全渠道把新密码告知对方，不要在聊天记录里明文发送）。`);
+      setResetTarget(null);
+      setResetForm({ password: "", confirm: "" });
+      await loadAdmins();
+    });
+  }
+
+  async function revokeMfa(u: AdminUser) {
+    if (!window.confirm(`确定撤销 ${u.email} 的 MFA 吗？撤销后该账号恢复仅密码登录，同时吊销其全部会话（对方须重新登录）。该操作记审计日志。`)) return;
+    await run(async () => {
+      await api(`/api/admin/users/${u.id}/mfa/revoke`, { method: "POST", body: JSON.stringify({ confirm: true }) });
+      setOkMsg(`${u.email} 的 MFA 已撤销，恢复仅密码登录；其全部会话已吊销。`);
+      await loadAdmins();
+    });
+  }
+
+  async function revokeSessions(u: AdminUser) {
+    if (!window.confirm(`确定撤销 ${u.email} 的全部登录会话吗？对方须重新登录。该操作记审计日志。`)) return;
+    await run(async () => {
+      const d = await api<{ revokedSessions: number }>(`/api/admin/users/${u.id}/sessions/revoke`, { method: "POST" });
+      setOkMsg(`${u.email} 的全部会话已撤销（共 ${d.revokedSessions} 个）。`);
+      await loadAdmins();
     });
   }
 
@@ -88,9 +192,11 @@ export default function AdminUsersPage() {
   return (
     <div>
       <PageHead title="用户与登录" intro="管理员账号由超级管理员管理；前台注册用户（Google / Telegram 登录）只读查看与启停。登录按钮只放在独立登录 / 注册页面，不放首页主视觉。" />
-      <div className="mt-4 flex gap-2">
+      <div className="mt-4 flex flex-wrap gap-2">
         <Btn kind={tab === "admin" ? "primary" : "subtle"} onClick={() => { setTab("admin"); setPage(1); }}>管理员账号</Btn>
         <Btn kind={tab === "user" ? "primary" : "subtle"} onClick={() => { setTab("user"); setPage(1); }}>注册用户</Btn>
+        <Btn kind={tab === "bans" ? "primary" : "subtle"} onClick={() => { setTab("bans"); setPage(1); }}>封禁记录</Btn>
+        <Btn kind={tab === "deletion" ? "primary" : "subtle"} onClick={() => { setTab("deletion"); setPage(1); }}>注销申请</Btn>
       </div>
       <Err text={err} />
       <Ok text={okMsg} />
@@ -110,10 +216,22 @@ export default function AdminUsersPage() {
               </div>
             </form>
           ) : null}
+          {resetTarget ? (
+            <form onSubmit={submitReset} className="mt-6 grid gap-4 rounded-xl border border-zinc-800 bg-[#111a30] p-5 sm:grid-cols-2">
+              <h3 className="text-base font-semibold text-white sm:col-span-2">重置密码：{resetTarget.email}</h3>
+              <Field label="新密码（≥8 位，含字母数字）" value={resetForm.password} onChange={(v) => setResetForm({ ...resetForm, password: v })} type="password" required autoComplete="new-password" />
+              <Field label="再次输入新密码" value={resetForm.confirm} onChange={(v) => setResetForm({ ...resetForm, confirm: v })} type="password" required autoComplete="new-password" />
+              <p className="text-xs leading-relaxed text-zinc-500 sm:col-span-2">密码以掩码输入，不在弹窗里明文显示；提交后记审计日志。请通过安全渠道把新密码告知对方，不要在聊天记录里明文发送。</p>
+              <div className="flex gap-2 sm:col-span-2">
+                <Btn type="submit">确认重置</Btn>
+                <Btn kind="ghost" onClick={() => { setResetTarget(null); setResetForm({ password: "", confirm: "" }); }}>取消</Btn>
+              </div>
+            </form>
+          ) : null}
           <Section title={`管理员（共 ${admins?.total ?? 0} 人）`}>
             {admins && admins.items.length > 0 ? (
               <Table
-                headers={["邮箱", "名称", "角色", "状态", "最后登录", "操作"]}
+                headers={["邮箱", "名称", "角色", "状态", "MFA", "最后登录", "操作"]}
                 rows={admins.items.map((u) => [
                   u.email, u.display_name,
                   <select
@@ -125,12 +243,17 @@ export default function AdminUsersPage() {
                     {ROLES.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
                   </select>,
                   <StatusPill key="s" text={u.status === "active" ? "启用" : "禁用"} />,
+                  <StatusPill key="m" text={u.mfa_enabled ? "已绑定" : "未绑定"} tone={u.mfa_enabled ? "green" : "zinc"} />,
                   u.last_login_at ? u.last_login_at.slice(0, 19).replace("T", " ") : "—",
                   <span key="op" className="flex flex-wrap gap-2">
                     <Btn kind="subtle" onClick={() => setStatus(u, u.status === "active" ? "disabled" : "active")}>
                       {u.status === "active" ? "禁用" : "启用"}
                     </Btn>
-                    <Btn kind="subtle" onClick={() => resetPassword(u)}>重置密码</Btn>
+                    <Btn kind="subtle" onClick={() => { setResetTarget(u); setResetForm({ password: "", confirm: "" }); }}>重置密码</Btn>
+                    {u.mfa_enabled ? (
+                      <Btn kind="subtle" onClick={() => void revokeMfa(u)}>撤销 MFA</Btn>
+                    ) : null}
+                    <Btn kind="subtle" onClick={() => void revokeSessions(u)}>撤销全部会话</Btn>
                     <Btn kind="danger" onClick={() => deleteAdmin(u)}>删除</Btn>
                   </span>,
                 ])}
@@ -139,7 +262,7 @@ export default function AdminUsersPage() {
           </Section>
           {admins ? <Pager page={admins.page} pages={admins.pages} total={admins.total} onPage={setPage} /> : null}
         </>
-      ) : (
+      ) : tab === "user" ? (
         <Section title={`注册用户（共 ${users?.total ?? 0} 人）`}>
           {users && users.items.length > 0 ? (
             <Table
@@ -154,16 +277,110 @@ export default function AdminUsersPage() {
           ) : <p className="bg-[#111a30] px-4 py-4 text-sm text-zinc-400">暂无注册用户。</p>}
           {users ? <Pager page={users.page} pages={users.pages} total={users.total} onPage={setPage} /> : null}
         </Section>
-      )}
-      <Section title="登录配置状态">
+      ) : null}
+      {tab === "admin" ? (
+        <>
+      <Section title="登录配置状态" desc="实时读服务端环境变量（只判断是否配置，不展示密钥值）；密钥由用户在服务端环境变量里配置。">
         <Table
           headers={["登录方式", "配置状态", "说明"]}
           rows={[
-            ["Google OAuth", <StatusPill key="a" text="见服务端环境变量" />, "需 GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET，见 docs/OAUTH.md"],
-            ["Telegram 登录", <StatusPill key="b" text="见服务端环境变量" />, "需 TELEGRAM_BOT_TOKEN / TELEGRAM_BOT_ID，见 docs/OAUTH.md"],
+            ["Google OAuth", <StatusPill key="a" text={providers?.google.configured ? "已配置" : "未配置"} tone={providers?.google.configured ? "green" : "zinc"} />, providers?.google.configured ? "GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET 已配置，前台 Google 登录可用。" : "须配置 GOOGLE_CLIENT_ID 与 GOOGLE_CLIENT_SECRET；未配置前入口明确标注“未配置”，不得模拟成功。"],
+            ["Telegram 登录", <StatusPill key="b" text={providers?.telegram.configured ? "已配置" : "未配置"} tone={providers?.telegram.configured ? "green" : "zinc"} />, providers?.telegram.configured ? "TELEGRAM_BOT_TOKEN / TELEGRAM_BOT_ID 已配置，前台 Telegram 登录可用。" : "须配置 TELEGRAM_BOT_TOKEN 与 TELEGRAM_BOT_ID；未配置前入口明确标注“未配置”。"],
+            ["邮箱密码", <StatusPill key="c" text="已开通" />, "邮箱注册登录已上线（PBKDF2 哈希存储）。"],
           ]}
         />
       </Section>
+      <Section title="管理员登录历史（最近 10 条）" desc="来源：audit_logs · action=admin.login，含登录 IP。">
+        {loginLogs && loginLogs.items.length > 0 ? (
+          <Table
+            headers={["时间", "账号", "IP"]}
+            rows={loginLogs.items.map((l) => [l.created_at.slice(0, 19).replace("T", " "), l.actor_email, l.ip || "—"])}
+          />
+        ) : (
+          <p className="bg-[#111a30] px-4 py-4 text-sm text-zinc-400">暂无登录记录。</p>
+        )}
+      </Section>
+        </>
+      ) : null}
+      {tab === "deletion" ? (
+        <>
+          <div className="mt-6 flex flex-wrap items-end gap-3">
+            <div className="w-44">
+              <SelectField label="状态" value={delStatus} onChange={(v) => { setDelStatus(v); setPage(1); }}
+                options={[
+                  { value: "pending", label: "待处理" },
+                  { value: "approved", label: "已通过" },
+                  { value: "rejected", label: "已驳回" },
+                ]} />
+            </div>
+          </div>
+          {delErr ? <ErrorState text={delErr} onRetry={() => void loadDeletion()} /> : null}
+          <Section title={`注销申请（共 ${delReqs?.total ?? 0} 条）`} desc="用户在用户中心提交注销申请后进入此处。处理仅超级管理员：通过则账号立即停用（status=disabled，不物理删号，保留审计与内容归属）并吊销全部登录会话；驳回则账号可继续使用。两种处理都会按用户语言发通知并记审计。">
+            {delReqs && delReqs.items.length > 0 ? (
+              <Table
+                headers={["申请时间", "用户", "注销原因", "状态", "处理", "操作"]}
+                rows={delReqs.items.map((r) => [
+                  r.created_at.slice(0, 19).replace("T", " "),
+                  <span key="u">{r.display_name || "—"}<span className="block text-xs text-zinc-500">{r.email}</span><span className="block text-xs text-zinc-500">账号状态：{r.user_status ?? "—"}</span></span>,
+                  <span key="r" className="block max-w-64">{r.reason || "—"}</span>,
+                  <StatusPill key="s" text={r.status === "pending" ? "待处理" : r.status === "approved" ? "已通过" : "已驳回"} tone={r.status === "pending" ? "gold" : undefined} />,
+                  r.status === "pending" ? "—" : <span key="p">{r.processed_at ? r.processed_at.slice(0, 19).replace("T", " ") : "—"}<span className="block text-xs text-zinc-500">{r.processed_by_email || ""}{r.note ? ` · ${r.note}` : ""}</span></span>,
+                  r.status === "pending" ? (
+                    <Btn key="op" kind="subtle" onClick={() => { setResolving(r); setResolveNote(""); }}>处理</Btn>
+                  ) : "—",
+                ])}
+              />
+            ) : delReqs ? <EmptyState title="暂无注销申请" desc="当前状态下没有注销申请记录；用户提交后会显示在这里。" /> : null}
+          </Section>
+          {delReqs ? <Pager page={delReqs.page} pages={delReqs.pages} total={delReqs.total} onPage={setPage} /> : null}
+          {resolving ? (
+            <form onSubmit={(e) => { e.preventDefault(); void resolveDeletion(resolving, "approve"); }} className="mt-6 grid gap-4 rounded-xl border border-zinc-800 bg-[#111a30] p-5 sm:grid-cols-2">
+              <h3 className="text-base font-semibold text-white sm:col-span-2">处理注销申请：{resolving.email}</h3>
+              <p className="text-sm text-zinc-400 sm:col-span-2">原因：{resolving.reason || "—"}</p>
+              <div className="sm:col-span-2">
+                <Field label="处理备注（可选，写入申请与通知）" value={resolveNote} onChange={setResolveNote} placeholder="如：已核对身份，通过注销" />
+              </div>
+              <div className="flex gap-2 sm:col-span-2">
+                <Btn type="submit">通过并停用账号</Btn>
+                <Btn kind="subtle" onClick={() => void resolveDeletion(resolving, "reject")}>驳回申请</Btn>
+                <Btn kind="ghost" onClick={() => { setResolving(null); setResolveNote(""); }}>取消</Btn>
+              </div>
+            </form>
+          ) : null}
+        </>
+      ) : null}
+      {tab === "bans" ? (
+        <>
+          {bansMissing ? (
+            <div className="mt-6">
+              <ErrorState text="封禁接口 /api/admin/community/bans 尚未交付（由 C 组建设中）。封禁功能在趣社区管理页统一提供；接口上线后此处同步显示。" onRetry={() => void loadBans()} />
+            </div>
+          ) : (
+            <>
+              <Section title={`用户封禁（${bans?.userBans.length ?? 0} 条）`} desc="封禁用户时立即吊销其全部登录会话；需填原因与期限，到期自动解封或手动解封。">
+                {bans && bans.userBans.length > 0 ? (
+                  <Table
+                    headers={["用户 ID", "原因", "到期", "状态", "操作人"]}
+                    rows={bans.userBans.map((b) => [b.user_id ?? "—", <span key="r" className="block max-w-64 truncate">{b.reason}</span>, b.expires_at ? b.expires_at.slice(0, 19).replace("T", " ") : "永久", <StatusPill key="s" text={b.revoked_at ? "已解封" : "封禁中"} />, b.created_by || "—"])}
+                  />
+                ) : (
+                  <EmptyState title="暂无用户封禁" desc="还没有用户封禁记录；去趣社区管理页执行封禁。" />
+                )}
+              </Section>
+              <Section title={`IP 封禁（${bans?.ipBans.length ?? 0} 条）`} desc="IP 只存哈希，不在页面展示完整 IP；默认只封写操作，不封只读访问。">
+                {bans && bans.ipBans.length > 0 ? (
+                  <Table
+                    headers={["IP 哈希", "原因", "到期", "状态", "操作人"]}
+                    rows={bans.ipBans.map((b) => [String(b.ip_hash ?? "").slice(0, 16) + "…", <span key="r" className="block max-w-64 truncate">{b.reason}</span>, b.expires_at ? b.expires_at.slice(0, 19).replace("T", " ") : "永久", <StatusPill key="s" text={b.revoked_at ? "已解封" : "封禁中"} />, b.created_by || "—"])}
+                  />
+                ) : (
+                  <EmptyState title="暂无 IP 封禁" desc="还没有 IP 封禁记录。" />
+                )}
+              </Section>
+            </>
+          )}
+        </>
+      ) : null}
       <p className="mt-4 text-sm text-zinc-400">密钥只放服务端环境变量，绝不写入前端代码或提交到仓库。</p>
     </div>
   );

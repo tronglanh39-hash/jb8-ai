@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" role="img" aria-label="中国国旗">
+  <!-- B 组 2026-11-25 重做：方形画布（FlagIcon 为正方形圆形裁切，3:2 原图会被横向裁掉一半大星）。
+       五星整体内收，避开圆角裁切区；大星居左上，小星沿弧线排布。 -->
+  <rect width="40" height="40" fill="#DE2910"/>
+  <defs>
+    <path id="star" d="M0,-10 L2.35,-3.24 L9.51,-3.09 L3.8,1.24 L5.88,8.09 L0,4 L-5.88,8.09 L-3.8,1.24 L-9.51,-3.09 L-2.35,-3.24 Z"/>
+  </defs>
+  <g fill="#FFDE00">
+    <use href="#star" transform="translate(12 12) scale(0.42)"/>
+    <use href="#star" transform="translate(24.5 7.5) scale(0.15) rotate(24)"/>
+    <use href="#star" transform="translate(27.5 12) scale(0.15) rotate(48)"/>
+    <use href="#star" transform="translate(26 17.5) scale(0.15) rotate(12)"/>
+    <use href="#star" transform="translate(21.5 21.5) scale(0.15) rotate(36)"/>
+  </g>
+</svg>

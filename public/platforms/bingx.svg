@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="160" viewBox="0 0 480 160" role="img" aria-label="BingX — JB8.ai 二次设计品牌牌">
+ <!-- JB8.ai 二次设计：原创几何图形，未复制官方图形商标；透明底，适用深色站底 -->
+ <defs><linearGradient id="g" gradientTransform="rotate(39 0.5 0.5)" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0F5FFF"/><stop offset="1" stop-color="#6B8CFF"/></linearGradient></defs>
+
+ <g transform="translate(28 28)"><rect x="36" y="18" width="52" height="52" rx="10" fill="#0F5FFF" opacity="0.55"/><rect x="16" y="34" width="52" height="52" rx="10" fill="url(#g)"/><path d="M30 62 L42 74 L58 52" fill="none" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></g><text x="156" y="96" font-family="Arial, Helvetica, sans-serif" font-size="44" font-weight="700" fill="#F2F5FB" letter-spacing="0.5">BingX</text>
+</svg>

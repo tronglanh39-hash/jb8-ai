@@ -1,0 +1,189 @@
+[
+  {
+    "name": "e-home-1440",
+    "url": "http://localhost:8787/zh-CN",
+    "width": 1440,
+    "height": 900,
+    "http": 200,
+    "bytes": 223897,
+    "scrollWidth": 1440,
+    "innerWidth": 1440,
+    "overflowX": false
+  },
+  {
+    "name": "e-home-1024",
+    "url": "http://localhost:8787/zh-CN",
+    "width": 1024,
+    "height": 800,
+    "http": 200,
+    "bytes": 211668,
+    "scrollWidth": 1024,
+    "innerWidth": 1024,
+    "overflowX": false
+  },
+  {
+    "name": "e-home-768",
+    "url": "http://localhost:8787/zh-CN",
+    "width": 768,
+    "height": 1024,
+    "http": 200,
+    "bytes": 210736,
+    "scrollWidth": 768,
+    "innerWidth": 768,
+    "overflowX": false
+  },
+  {
+    "name": "e-home-390",
+    "url": "http://localhost:8787/zh-CN",
+    "width": 390,
+    "height": 844,
+    "http": 200,
+    "bytes": 191494,
+    "scrollWidth": 390,
+    "innerWidth": 390,
+    "overflowX": false
+  },
+  {
+    "name": "e-home-360",
+    "url": "http://localhost:8787/zh-CN",
+    "width": 360,
+    "height": 800,
+    "http": 200,
+    "bytes": 187310,
+    "scrollWidth": 360,
+    "innerWidth": 360,
+    "overflowX": false
+  },
+  {
+    "name": "e-apps-1440",
+    "url": "http://localhost:8787/zh-CN/apps",
+    "width": 1440,
+    "height": 900,
+    "http": 200,
+    "bytes": 254036,
+    "scrollWidth": 1440,
+    "innerWidth": 1440,
+    "overflowX": false
+  },
+  {
+    "name": "e-apps-390",
+    "url": "http://localhost:8787/zh-CN/apps",
+    "width": 390,
+    "height": 844,
+    "http": 200,
+    "bytes": 241315,
+    "scrollWidth": 390,
+    "innerWidth": 390,
+    "overflowX": false
+  },
+  {
+    "name": "e-cex-rating-1440",
+    "url": "http://localhost:8787/zh-CN/apps/cex?sort=rating",
+    "width": 1440,
+    "height": 900,
+    "http": 200,
+    "bytes": 247060,
+    "scrollWidth": 1440,
+    "innerWidth": 1440,
+    "overflowX": false
+  },
+  {
+    "name": "e-cex-latest-1440",
+    "url": "http://localhost:8787/zh-CN/apps/cex?sort=latest",
+    "width": 1440,
+    "height": 900,
+    "http": 200,
+    "bytes": 248076,
+    "scrollWidth": 1440,
+    "innerWidth": 1440,
+    "overflowX": false
+  },
+  {
+    "name": "e-cex-clicks-1440",
+    "url": "http://localhost:8787/zh-CN/apps/cex?sort=clicks",
+    "width": 1440,
+    "height": 900,
+    "http": 200,
+    "bytes": 247078,
+    "scrollWidth": 1440,
+    "innerWidth": 1440,
+    "overflowX": false
+  },
+  {
+    "name": "e-cex-1024",
+    "url": "http://localhost:8787/zh-CN/apps/cex?sort=latest",
+    "width": 1024,
+    "height": 800,
+    "http": 200,
+    "bytes": 317990,
+    "scrollWidth": 1024,
+    "innerWidth": 1024,
+    "overflowX": false
+  },
+  {
+    "name": "e-cex-768",
+    "url": "http://localhost:8787/zh-CN/apps/cex?sort=latest",
+    "width": 768,
+    "height": 1024,
+    "http": 200,
+    "bytes": 273458,
+    "scrollWidth": 768,
+    "innerWidth": 768,
+    "overflowX": false
+  },
+  {
+    "name": "e-cex-390",
+    "url": "http://localhost:8787/zh-CN/apps/cex?sort=latest",
+    "width": 390,
+    "height": 844,
+    "http": 200,
+    "bytes": 307714,
+    "scrollWidth": 390,
+    "innerWidth": 390,
+    "overflowX": false
+  },
+  {
+    "name": "e-cex-360",
+    "url": "http://localhost:8787/zh-CN/apps/cex?sort=latest",
+    "width": 360,
+    "height": 800,
+    "http": 200,
+    "bytes": 305371,
+    "scrollWidth": 360,
+    "innerWidth": 360,
+    "overflowX": false
+  },
+  {
+    "name": "e-casino-1440",
+    "url": "http://localhost:8787/zh-CN/apps/casino?sort=rating",
+    "width": 1440,
+    "height": 900,
+    "http": 200,
+    "bytes": 240601,
+    "scrollWidth": 1440,
+    "innerWidth": 1440,
+    "overflowX": false
+  },
+  {
+    "name": "e-cex-en-1440",
+    "url": "http://localhost:8787/en/apps/cex?sort=latest",
+    "width": 1440,
+    "height": 900,
+    "http": 200,
+    "bytes": 246607,
+    "scrollWidth": 1440,
+    "innerWidth": 1440,
+    "overflowX": false
+  },
+  {
+    "name": "e-home-en-1440",
+    "url": "http://localhost:8787/en",
+    "width": 1440,
+    "height": 900,
+    "http": 200,
+    "bytes": 207751,
+    "scrollWidth": 1440,
+    "innerWidth": 1440,
+    "overflowX": false
+  }
+]

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { authErrorMessageForRequest } from "@/lib/auth-errors";
 
 export const dynamic = "force-dynamic";
 
@@ -8,12 +9,15 @@ export const dynamic = "force-dynamic";
  * 绝不假装登录成功。已配置时重定向到真实 Google 授权地址；
  * 回调地址为 https://jb8.ai/api/auth/google/callback（见 docs/OAUTH.md）。
  */
-export async function GET() {
+export async function GET(req: Request) {
   const clientId = process.env.GOOGLE_CLIENT_ID;
   const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
   if (!clientId || !clientSecret) {
     return NextResponse.json(
-      { ok: false, error: "OAuth 未配置，见 docs/OAUTH.md" },
+      {
+        ok: false,
+        error: { code: "OAUTH_UNAVAILABLE", message: authErrorMessageForRequest("OAUTH_UNAVAILABLE", req) },
+      },
       { status: 400 },
     );
   }

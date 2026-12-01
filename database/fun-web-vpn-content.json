@@ -1,0 +1,282 @@
+{
+ "disclaimer": {
+  "ar": "معلومات العروض المحددة تخضع للموقع الرسمي.",
+  "en": "Specific offers are subject to the official website.",
+  "es": "La información concreta de las ofertas está sujeta al sitio web oficial.",
+  "fr": "Les informations précises sur les offres sont celles du site officiel.",
+  "ja": "具体的な特典情報は公式サイトに準じます。",
+  "ko": "구체적인 혜택 정보는 공식 웹사이트를 기준으로 합니다.",
+  "th": "ข้อมูลข้อเสนอเฉพาะเป็นไปตามเว็บไซต์ทางการ",
+  "zh-CN": "具体优惠信息以官方网站为准。",
+  "zh-TW": "具體優惠資訊以官方網站為準。"
+ },
+ "faq_q1_question": {
+  "ar": "ما هي {name}؟",
+  "en": "What is {name}?",
+  "es": "¿Qué es {name}?",
+  "fr": "Qu'est-ce que {name} ?",
+  "ja": "{name}とは何ですか？",
+  "ko": "{name}이란 무엇인가요?",
+  "th": "{name} คืออะไร?",
+  "zh-CN": "{name} 是什么？",
+  "zh-TW": "{name} 是什麼？"
+ },
+ "faq_q2_answer": {
+  "ar": "استخدام VPN قانوني في معظم الدول، لكن بعض الدول تقيّد استخدامه أو تحظره. تحقق دائمًا من القوانين المحلية قبل الاستخدام.",
+  "en": "Using a VPN is legal in most countries, but a few countries restrict or ban VPN use. Always check your local laws before using one.",
+  "es": "Usar una VPN es legal en la mayoría de los países, pero algunos la restringen o la prohíben. Consulta siempre las leyes locales antes de usarla.",
+  "fr": "L'utilisation d'un VPN est légale dans la plupart des pays, mais quelques pays la restreignent ou l'interdisent. Vérifiez toujours les lois locales avant de l'utiliser.",
+  "ja": "ほとんどの国ではVPNの利用は合法ですが、一部の国では制限または禁止されています。利用前に現地の法律を確認してください。",
+  "ko": "대부분의 국가에서는 VPN 사용이 합법이지만, 일부 국가에서는 VPN 사용을 제한하거나 금지합니다. 사용하기 전에 현지 법규를 확인하세요.",
+  "th": "การใช้ VPN ถูกกฎหมายในประเทศส่วนใหญ่ แต่มีบางประเทศที่จำกัดหรือห้ามใช้ VPN โปรดตรวจสอบกฎหมายท้องถิ่นก่อนใช้งาน",
+  "zh-CN": "在大多数国家，使用 VPN 是合法的，但少数国家限制或禁止使用 VPN。使用前请确认当地法律法规。",
+  "zh-TW": "在大多數國家，使用 VPN 是合法的，但少數國家限制或禁止使用 VPN。使用前請確認當地法律法規。"
+ },
+ "faq_q2_question": {
+  "ar": "هل استخدام VPN قانوني؟",
+  "en": "Is using a VPN legal?",
+  "es": "¿Es legal usar una VPN?",
+  "fr": "L'utilisation d'un VPN est-elle légale ?",
+  "ja": "VPNの利用は合法ですか？",
+  "ko": "VPN 사용은 합법인가요?",
+  "th": "การใช้ VPN ถูกกฎหมายหรือไม่?",
+  "zh-CN": "使用 VPN 合法吗？",
+  "zh-TW": "使用 VPN 合法嗎？"
+ },
+ "faq_q3": {
+  "ar": {
+   "a": "اختر من نجمة إلى 5 نجوم في قسم التقييمات أدناه واكتب تجربتك لإرسالها. لا تُعرض التقييمات إلا بعد مراجعتها.",
+   "q": "كيف أرسل تقييمًا؟"
+  },
+  "en": {
+   "a": "Choose 1–5 stars in the review section below and write about your experience to submit. Reviews are shown only after moderation.",
+   "q": "How do I submit a review?"
+  },
+  "es": {
+   "a": "Elige de 1 a 5 estrellas en la sección de reseñas y escribe tu experiencia para enviarla. Las reseñas se muestran solo después de la revisión.",
+   "q": "¿Cómo envío una reseña?"
+  },
+  "fr": {
+   "a": "Choisissez de 1 à 5 étoiles dans la section des avis ci-dessous et décrivez votre expérience pour l'envoyer. Les avis ne s'affichent qu'après modération.",
+   "q": "Comment envoyer un avis ?"
+  },
+  "ja": {
+   "a": "下のレビュー欄で1〜5つ星を選択し、使用感を書いて送信してください。レビューは審査を通過した後に表示されます。",
+   "q": "レビューを投稿するにはどうすればよいですか？"
+  },
+  "ko": {
+   "a": "아래 리뷰란에서 1–5점을 선택하고 사용 경험을 작성하면 제출됩니다. 리뷰는 검토를 통과한 뒤 표시됩니다.",
+   "q": "리뷰는 어떻게 제출하나요?"
+  },
+  "th": {
+   "a": "เลือก 1–5 ดาวในส่วนรีวิวด้านล่างแล้วเขียนประสบการณ์การใช้งานเพื่อส่ง รีวิวจะแสดงหลังจากผ่านการตรวจสอบ",
+   "q": "จะส่งรีวิวได้อย่างไร?"
+  },
+  "zh-CN": {
+   "a": "在下方评价区选择 1–5 星并写下使用体验即可提交；评价须经审核通过后展示。",
+   "q": "如何提交评价？"
+  },
+  "zh-TW": {
+   "a": "在下方評價區選擇 1–5 星並寫下使用體驗即可提交；評價須經審核通過後展示。",
+   "q": "如何提交評價？"
+  }
+ },
+ "platforms": [
+  {
+   "brand_color": "#4580FF",
+   "description": {
+    "ar": "NordVPN هي خدمة VPN أُطلقت عام 2012 ومسجلة في بنما، وهي جزء من Nord Security. تشفّر حركة الإنترنت وتخفي عنوان IP وتتبع سياسة عدم الاحتفاظ بالسجلات خضعت لتدقيق مستقل. تغطي الخطط آلاف الخوادم في 225 موقعًا، وتحمي ما يصل إلى 10 أجهزة بحساب واحد، وتشمل ميزة Threat Protection التي تحجب البرمجيات الخبيثة وأدوات التتبع والمواقع الضارة. وتضيف باقات Basic وComplete وPrime تدريجيًا مكافح الفيروسات ومدير كلمات المرور والتخزين السحابي وحماية الهوية.",
+    "en": "NordVPN is a VPN service launched in 2012 and registered in Panama, part of Nord Security. It encrypts your internet traffic, hides your IP address and follows an independently audited no-logs policy. Plans cover thousands of servers across 225 locations, protect up to 10 devices on one account, and include Threat Protection against malware, trackers and malicious sites. The Basic, Complete and Prime tiers progressively add antivirus, a password manager, cloud storage and identity protection.",
+    "es": "NordVPN es un servicio de VPN lanzado en 2012 y registrado en Panamá, parte de Nord Security. Cifra el tráfico de internet, oculta la dirección IP y sigue una política de no registros auditada de forma independiente. Sus planes cubren miles de servidores en 225 ubicaciones, protegen hasta 10 dispositivos con una cuenta e incluyen Threat Protection contra malware, rastreadores y sitios maliciosos. Los niveles Basic, Complete y Prime añaden progresivamente antivirus, gestor de contraseñas, almacenamiento en la nube y protección de identidad.",
+    "fr": "NordVPN est un service VPN lancé en 2012 et enregistré au Panama, qui fait partie de Nord Security. Il chiffre le trafic internet, masque l'adresse IP et applique une politique de non-conservation des journaux auditée de manière indépendante. Les offres couvrent des milliers de serveurs dans 225 emplacements, protègent jusqu'à 10 appareils avec un seul compte et incluent Threat Protection contre les logiciels malveillants, les traqueurs et les sites malveillants. Les formules Basic, Complete et Prime ajoutent progressivement un antivirus, un gestionnaire de mots de passe, du stockage cloud et une protection de l'identité.",
+    "ja": "NordVPNは2012年に開始されたVPNサービスで、パナマに登録され、Nord Security傘下で運営されています。インターネット通信を暗号化し、IPアドレスを隠し、独立監査を受けたノーログポリシーを採用しています。225のロケーションにある数千台のサーバーを利用でき、1つのアカウントで最大10台のデバイスを保護でき、マルウェアやトラッカー、悪質サイトをブロックするThreat Protectionが付属します。Basic、Complete、Primeの3段階プランでは、ウイルス対策、パスワードマネージャー、クラウドストレージ、個人情報保護が段階的に追加されます。",
+    "ko": "NordVPN은 2012년에 출시된 VPN 서비스로, 파나마에 등록되어 있으며 Nord Security 소속입니다. 인터넷 트래픽을 암호화하고 IP 주소를 숨기며, 독립 감사를 받은 노로그 정책을 따릅니다. 225개 지역의 수천 대 서버를 이용할 수 있고, 하나의 계정으로 최대 10대의 기기를 보호할 수 있으며, 악성 소프트웨어와 추적기, 악성 사이트를 차단하는 Threat Protection이 포함됩니다. Basic, Complete, Prime 요금제는 백신, 비밀번호 관리자, 클라우드 저장소, 신원 보호를 단계적으로 추가합니다.",
+    "th": "NordVPN คือบริการ VPN ที่เปิดตัวในปี 2012 จดทะเบียนในปานามา อยู่ภายใต้ Nord Security ช่วยเข้ารหัสการรับส่งข้อมูลอินเทอร์เน็ต ซ่อนที่อยู่ IP และยึดนโยบายไม่เก็บบันทึกข้อมูลที่ผ่านการตรวจสอบโดยอิสระ แพ็กเกจครอบคลุมเซิร์ฟเวอร์หลายพันเครื่องใน 225 แห่ง ปกป้องอุปกรณ์ได้สูงสุด 10 เครื่องต่อหนึ่งบัญชี และมี Threat Protection ช่วยบล็อกมัลแวร์ ตัวติดตาม และเว็บไซต์อันตราย แพ็กเกจ Basic, Complete และ Prime เพิ่มโปรแกรมป้องกันไวรัส ตัวจัดการรหัสผ่าน พื้นที่เก็บข้อมูลบนคลาวด์ และการป้องกันข้อมูลประจำตัวตามลำดับ",
+    "zh-CN": "NordVPN 是 2012 年推出的 VPN 服务，注册地为巴拿马，隶属 Nord Security。它加密上网流量、隐藏 IP 地址，并执行经独立审计的无日志政策。套餐覆盖 225 个地点的数千台服务器，一个账号最多可同时保护 10 台设备，并附带 Threat Protection，可拦截恶意软件、追踪器与恶意网站。Basic、Complete、Prime 三档套餐逐步增加杀毒软件、密码管理器、云存储与身份保护。",
+    "zh-TW": "NordVPN 是 2012 年推出的 VPN 服務，註冊地為巴拿馬，隸屬 Nord Security。它加密上網流量、隱藏 IP 位址，並執行經獨立審計的無日誌政策。套餐覆蓋 225 個地點的數千台伺服器，一個帳號最多可同時保護 10 台裝置，並附帶 Threat Protection，可攔截惡意軟體、追蹤器與惡意網站。Basic、Complete、Prime 三檔套餐逐步增加防毒軟體、密碼管理器、雲端儲存與身份保護。"
+   },
+   "logo_kind": "official",
+   "logo_path": "/platforms/nordvpn.svg",
+   "logo_source": "Official logo: Wikimedia Commons File:NordVPN logo.svg (source nordvpn.com, author NordVPN). Dark-theme adaptation only — fill #2c3038 (dark wordmark) -> #FFFFFF, blue mountain mark #4580FF untouched.",
+   "name": "NordVPN",
+   "official_url": "https://nordvpn.com",
+   "reward": {
+    "ar": {
+     "badge": "ضمان استرداد الأموال لمدة 30 يومًا",
+     "body": "تأتي الباقات طويلة الأمد مع خصم و3 أشهر إضافية مجانًا؛ وتشمل جميع الباقات ضمان استرداد الأموال لمدة 30 يومًا. تتغير نسب الخصم مع العروض الحالية، وتُحاسَب التجديدات بالسعر القياسي.",
+     "cta_label": "احصل على العرض",
+     "terms": "يسري الخصم على فترة الاشتراك الأولى فقط؛ وتُحاسَب التجديدات بالسعر القياسي. ويخضع ضمان استرداد الأموال لمدة 30 يومًا للشروط الرسمية.",
+     "title": "عرض NordVPN للمستخدمين الجدد"
+    },
+    "en": {
+     "badge": "30-day money-back guarantee",
+     "body": "Long-term plans come with a discount and 3 extra months free, and every plan includes a 30-day money-back guarantee. Discounts change with current promotions, and renewals are billed at the standard price.",
+     "cta_label": "Claim offer",
+     "terms": "The discount applies to the first subscription term only, and renewals are charged at the standard price. The 30-day money-back guarantee follows the official terms.",
+     "title": "NordVPN new-user offer"
+    },
+    "es": {
+     "badge": "Garantía de reembolso de 30 días",
+     "body": "Los planes a largo plazo incluyen un descuento y 3 meses gratis, y todos los planes incluyen garantía de reembolso de 30 días. Los descuentos varían según las promociones vigentes y las renovaciones se cobran al precio estándar.",
+     "cta_label": "Reclamar oferta",
+     "terms": "El descuento solo se aplica al primer período de suscripción, y las renovaciones se cobran al precio estándar. La garantía de reembolso de 30 días sigue las condiciones oficiales.",
+     "title": "Oferta de NordVPN para nuevos usuarios"
+    },
+    "fr": {
+     "badge": "Garantie de remboursement de 30 jours",
+     "body": "Les formules longue durée incluent une réduction et 3 mois supplémentaires offerts, et toutes les formules incluent une garantie de remboursement de 30 jours. Les réductions varient selon les promotions en cours et les renouvellements sont facturés au tarif standard.",
+     "cta_label": "Profiter de l'offre",
+     "terms": "La réduction ne s'applique qu'à la première période d'abonnement, et les renouvellements sont facturés au tarif standard. La garantie de remboursement de 30 jours suit les conditions officielles.",
+     "title": "Offre NordVPN pour les nouveaux utilisateurs"
+    },
+    "ja": {
+     "badge": "30日間返金保証",
+     "body": "長期プランは割引と3か月無料付き。すべてのプランに30日間の返金保証があります。割引率は公式サイトのキャンペーンによって変わり、更新時は通常料金で請求されます。",
+     "cta_label": "特典を受け取る",
+     "terms": "割引は初回契約期間のみに適用され、更新時は通常料金が適用されます。30日間の返金保証は公式の利用規約に従います。",
+     "title": "NordVPN 新規ユーザー特典"
+    },
+    "ko": {
+     "badge": "30일 환불 보장",
+     "body": "장기 요금제는 할인과 3개월 무료 혜택이 제공되며, 모든 요금제에 30일 환불 보장이 포함됩니다. 할인율은 공식 사이트의 현재 프로모션에 따라 달라지며, 갱신 시에는 정상가로 청구됩니다.",
+     "cta_label": "혜택 받기",
+     "terms": "할인은 첫 구독 기간에만 적용되며, 갱신 시에는 정상가가 적용됩니다. 30일 환불 보장은 공식 약관을 따릅니다.",
+     "title": "NordVPN 신규 사용자 혜택"
+    },
+    "th": {
+     "badge": "รับประกันคืนเงินภายใน 30 วัน",
+     "body": "แพ็กเกจระยะยาวมีส่วนลดและแถมฟรี 3 เดือน ทุกแพ็กเกจมีรับประกันคืนเงินภายใน 30 วัน ส่วนลดอาจเปลี่ยนแปลงตามโปรโมชันปัจจุบันของเว็บไซต์ทางการ และการต่ออายุจะคิดตามราคามาตรฐาน",
+     "cta_label": "รับข้อเสนอ",
+     "terms": "ส่วนลดใช้ได้เฉพาะรอบการสมัครครั้งแรกเท่านั้น การต่ออายุคิดตามราคามาตรฐาน การรับประกันคืนเงินภายใน 30 วันเป็นไปตามข้อกำหนดทางการ",
+     "title": "ข้อเสนอสำหรับผู้ใช้ใหม่ของ NordVPN"
+    },
+    "zh-CN": {
+     "badge": "30 天退款保证",
+     "body": "长期套餐可享折扣并加赠 3 个月；所有套餐均享 30 天退款保证。折扣幅度随官网实时活动变化，续费按标准价计费。",
+     "cta_label": "领取优惠",
+     "terms": "优惠仅适用于首期订阅；续费按官网标准价收取；30 天退款保证按官网条款执行。",
+     "title": "NordVPN 新用户优惠"
+    },
+    "zh-TW": {
+     "badge": "30 天退款保證",
+     "body": "長期套餐可享折扣並加贈 3 個月；所有套餐均享 30 天退款保證。折扣幅度隨官網即時活動變化，續費按標準價計費。",
+     "cta_label": "領取優惠",
+     "terms": "優惠僅適用於首期訂閱；續費按官網標準價收取；30 天退款保證按官網條款執行。",
+     "title": "NordVPN 新用戶優惠"
+    }
+   },
+   "reward_source_url": "https://www.comparitech.com/blog/vpn-privacy/nordvpn-coupon-discount/",
+   "slug": "nordvpn",
+   "sort_order": 110,
+   "tagline": {
+    "ar": "VPN سريع بسياسة عدم الاحتفاظ بالسجلات خضعت للتدقيق، يغطي 225 موقعًا ويحمي 10 أجهزة بحساب واحد.",
+    "en": "Fast, audited no-logs VPN across 225 locations, with 10 devices on one account.",
+    "es": "VPN rápida y sin registros auditada, con 225 ubicaciones y 10 dispositivos por cuenta.",
+    "fr": "VPN rapide et sans journaux, auditée, couvrant 225 emplacements et 10 appareils par compte.",
+    "ja": "225のロケーションに対応する高速・監査済みノーログVPN。1つのアカウントで最大10台まで保護。",
+    "ko": "225개 지역에서 빠른 속도를 제공하는 감사받은 노로그 VPN, 하나의 계정으로 기기 10대 보호.",
+    "th": "VPN ที่รวดเร็วและไม่เก็บบันทึกข้อมูลที่ผ่านการตรวจสอบ ครอบคลุม 225 แห่ง ปกป้องอุปกรณ์ได้ 10 เครื่องต่อหนึ่งบัญชี",
+    "zh-CN": "速度快、经审计的无日志 VPN，覆盖 225 个地点，一个账号保护 10 台设备。",
+    "zh-TW": "速度快、經審計的無日誌 VPN，覆蓋 225 個地點，一個帳號保護 10 台裝置。"
+   }
+  },
+  {
+   "brand_color": "#178A9E",
+   "description": {
+    "ar": "Surfshark هي خدمة VPN أُطلقت عام 2018 ويقع مقرها في هولندا؛ ومنذ عام 2022 وهي تابعة لـ Nord Security مع استمرارها كعلامة مستقلة. يحمي اشتراك واحد عددًا غير محدود من الأجهزة، ويشمل حجب الإعلانات وأدوات التتبع CleanWeb والبريد الإلكتروني المقنّع Alternative ID؛ وتضيف باقتا One وOne+ مكافح الفيروسات وتنبيهات تسرب البيانات Alert وخدمة إزالة البيانات الشخصية Incogni. وتشمل جميع الباقات ضمان استرداد الأموال لمدة 30 يومًا.",
+    "en": "Surfshark is a VPN service launched in 2018 and headquartered in the Netherlands, and since 2022 it has belonged to Nord Security while operating as a separate brand. One subscription protects an unlimited number of devices, and includes CleanWeb ad and tracker blocking plus Alternative ID masked email, and the One and One+ tiers add antivirus, Alert data-breach monitoring and Incogni personal-data removal. All plans include a 30-day money-back guarantee.",
+    "es": "Surfshark es un servicio de VPN lanzado en 2018 con sede en los Países Bajos, y desde 2022 pertenece a Nord Security, aunque opera como marca independiente. Una suscripción protege un número ilimitado de dispositivos e incluye el bloqueo de anuncios y rastreadores CleanWeb y el correo enmascarado Alternative ID, y los niveles One y One+ añaden antivirus, alertas de filtración de datos Alert y la eliminación de datos personales Incogni. Todos los planes incluyen garantía de reembolso de 30 días.",
+    "fr": "Surfshark est un service VPN lancé en 2018 et basé aux Pays-Bas, et depuis 2022, il appartient à Nord Security tout en fonctionnant comme une marque indépendante. Un abonnement protège un nombre illimité d'appareils et comprend le blocage des publicités et des traqueurs CleanWeb ainsi que l'e-mail masqué Alternative ID, et les formules One et One+ ajoutent un antivirus, les alertes de fuite de données Alert et la suppression de données personnelles Incogni. Toutes les offres incluent une garantie de remboursement de 30 jours.",
+    "ja": "Surfsharkは2018年に開始されたVPNサービスで、オランダに本社を置き、2022年からNord Security傘下にありながら独立ブランドとして運営されています。1つのサブスクリプションで台数無制限のデバイスを保護でき、CleanWebによる広告・トラッカーのブロックとAlternative IDの匿名メールが含まれます。OneとOne+プランではウイルス対策、Alertによる情報漏洩通知、Incogniによる個人情報削除サービスが追加されます。すべてのプランに30日間の返金保証が付きます。",
+    "ko": "Surfshark는 2018년에 출시된 VPN 서비스로 네덜란드에 본사를 두고 있으며, 2022년부터 Nord Security 소속이지만 독립 브랜드로 운영됩니다. 하나의 구독으로 기기 수에 제한 없이 보호할 수 있으며, CleanWeb 광고·추적 차단과 Alternative ID 익명 이메일이 포함되고, One과 One+ 요금제에는 백신, Alert 데이터 유출 알림, Incogni 개인정보 삭제 서비스가 추가됩니다. 모든 요금제에는 30일 환불 보장이 적용됩니다.",
+    "th": "Surfshark คือบริการ VPN ที่เปิดตัวในปี 2018 มีสำนักงานใหญ่ในเนเธอร์แลนด์ ตั้งแต่ปี 2022 อยู่ภายใต้ Nord Security แต่ยังคงดำเนินงานเป็นแบรนด์อิสระ การสมัครหนึ่งครั้งปกป้องอุปกรณ์ได้ไม่จำกัดจำนวน มี CleanWeb ช่วยบล็อกโฆษณาและตัวติดตาม รวมถึง Alternative ID อีเมลนิรนาม แพ็กเกจ One และ One+ เพิ่มโปรแกรมป้องกันไวรัส การแจ้งเตือนข้อมูลรั่วไหล Alert และบริการลบข้อมูลส่วนบุคคล Incogni ทุกแพ็กเกจมีรับประกันคืนเงินภายใน 30 วัน",
+    "zh-CN": "Surfshark 是 2018 年推出的 VPN 服务，总部位于荷兰；2022 年起隶属 Nord Security，但作为独立品牌运营。一个订阅可保护不限数量的设备，含 CleanWeb 广告与追踪器拦截、Alternative ID 匿名邮箱；One 与 One+ 套餐另含杀毒软件、Alert 数据泄露提醒与 Incogni 个人信息清除服务。所有套餐均享 30 天退款保证。",
+    "zh-TW": "Surfshark 是 2018 年推出的 VPN 服務，總部位於荷蘭；2022 年起隸屬 Nord Security，但作為獨立品牌營運。一個訂閱可保護不限數量的裝置，含 CleanWeb 廣告與追蹤器攔截、Alternative ID 匿名信箱；One 與 One+ 套餐另含防毒軟體、Alert 資料外洩提醒與 Incogni 個人資訊清除服務。所有套餐均享 30 天退款保證。"
+   },
+   "logo_kind": "official",
+   "logo_path": "/platforms/surfshark.svg",
+   "logo_source": "Official logo: Wikimedia Commons File:Surfshark logo.svg (used by Surfshark). Dark-theme adaptation only — fill #222E3A (dark wordmark) -> #FFFFFF, teal shark fin #178A9E untouched.",
+   "name": "Surfshark",
+   "official_url": "https://surfshark.com",
+   "reward": {
+    "ar": {
+     "badge": "ضمان استرداد الأموال لمدة 30 يومًا",
+     "body": "تأتي الباقات طويلة الأمد مع خصم و3 أشهر إضافية مجانًا؛ وتشمل جميع الباقات ضمان استرداد الأموال لمدة 30 يومًا. تتغير نسب الخصم مع العروض الحالية، وتُحاسَب التجديدات بالسعر القياسي.",
+     "cta_label": "احصل على العرض",
+     "terms": "يسري الخصم على فترة الاشتراك الأولى فقط؛ وتُحاسَب التجديدات بالسعر القياسي. ويخضع ضمان استرداد الأموال لمدة 30 يومًا للشروط الرسمية.",
+     "title": "عرض Surfshark للمستخدمين الجدد"
+    },
+    "en": {
+     "badge": "30-day money-back guarantee",
+     "body": "Long-term plans come with a discount and 3 extra months free, and every plan includes a 30-day money-back guarantee. Discounts change with current promotions, and renewals are billed at the standard price.",
+     "cta_label": "Claim offer",
+     "terms": "The discount applies to the first subscription term only, and renewals are charged at the standard price. The 30-day money-back guarantee follows the official terms.",
+     "title": "Surfshark new-user offer"
+    },
+    "es": {
+     "badge": "Garantía de reembolso de 30 días",
+     "body": "Los planes a largo plazo incluyen un descuento y 3 meses gratis, y todos los planes incluyen garantía de reembolso de 30 días. Los descuentos varían según las promociones vigentes y las renovaciones se cobran al precio estándar.",
+     "cta_label": "Reclamar oferta",
+     "terms": "El descuento solo se aplica al primer período de suscripción, y las renovaciones se cobran al precio estándar. La garantía de reembolso de 30 días sigue las condiciones oficiales.",
+     "title": "Oferta de Surfshark para nuevos usuarios"
+    },
+    "fr": {
+     "badge": "Garantie de remboursement de 30 jours",
+     "body": "Les formules longue durée incluent une réduction et 3 mois supplémentaires offerts, et toutes les formules incluent une garantie de remboursement de 30 jours. Les réductions varient selon les promotions en cours et les renouvellements sont facturés au tarif standard.",
+     "cta_label": "Profiter de l'offre",
+     "terms": "La réduction ne s'applique qu'à la première période d'abonnement, et les renouvellements sont facturés au tarif standard. La garantie de remboursement de 30 jours suit les conditions officielles.",
+     "title": "Offre Surfshark pour les nouveaux utilisateurs"
+    },
+    "ja": {
+     "badge": "30日間返金保証",
+     "body": "長期プランは割引と3か月無料付き。すべてのプランに30日間の返金保証があります。割引率は公式サイトのキャンペーンによって変わり、更新時は通常料金で請求されます。",
+     "cta_label": "特典を受け取る",
+     "terms": "割引は初回契約期間のみに適用され、更新時は通常料金が適用されます。30日間の返金保証は公式の利用規約に従います。",
+     "title": "Surfshark 新規ユーザー特典"
+    },
+    "ko": {
+     "badge": "30일 환불 보장",
+     "body": "장기 요금제는 할인과 3개월 무료 혜택이 제공되며, 모든 요금제에 30일 환불 보장이 포함됩니다. 할인율은 공식 사이트의 현재 프로모션에 따라 달라지며, 갱신 시에는 정상가로 청구됩니다.",
+     "cta_label": "혜택 받기",
+     "terms": "할인은 첫 구독 기간에만 적용되며, 갱신 시에는 정상가가 적용됩니다. 30일 환불 보장은 공식 약관을 따릅니다.",
+     "title": "Surfshark 신규 사용자 혜택"
+    },
+    "th": {
+     "badge": "รับประกันคืนเงินภายใน 30 วัน",
+     "body": "แพ็กเกจระยะยาวมีส่วนลดและแถมฟรี 3 เดือน ทุกแพ็กเกจมีรับประกันคืนเงินภายใน 30 วัน ส่วนลดอาจเปลี่ยนแปลงตามโปรโมชันปัจจุบันของเว็บไซต์ทางการ และการต่ออายุจะคิดตามราคามาตรฐาน",
+     "cta_label": "รับข้อเสนอ",
+     "terms": "ส่วนลดใช้ได้เฉพาะรอบการสมัครครั้งแรกเท่านั้น การต่ออายุคิดตามราคามาตรฐาน การรับประกันคืนเงินภายใน 30 วันเป็นไปตามข้อกำหนดทางการ",
+     "title": "ข้อเสนอสำหรับผู้ใช้ใหม่ของ Surfshark"
+    },
+    "zh-CN": {
+     "badge": "30 天退款保证",
+     "body": "长期套餐可享折扣并加赠 3 个月；所有套餐均享 30 天退款保证。折扣幅度随官网实时活动变化，续费按标准价计费。",
+     "cta_label": "领取优惠",
+     "terms": "优惠仅适用于首期订阅；续费按官网标准价收取；30 天退款保证按官网条款执行。",
+     "title": "Surfshark 新用户优惠"
+    },
+    "zh-TW": {
+     "badge": "30 天退款保證",
+     "body": "長期套餐可享折扣並加贈 3 個月；所有套餐均享 30 天退款保證。折扣幅度隨官網即時活動變化，續費按標準價計費。",
+     "cta_label": "領取優惠",
+     "terms": "優惠僅適用於首期訂閱；續費按官網標準價收取；30 天退款保證按官網條款執行。",
+     "title": "Surfshark 新用戶優惠"
+    }
+   },
+   "reward_source_url": "https://www.comparitech.com/blog/vpn-privacy/surfshark-coupon/",
+   "slug": "surfshark",
+   "sort_order": 120,
+   "tagline": {
+    "ar": "VPN اقتصادية بعدد أجهزة غير محدود، مع حجب الإعلانات وأدوات حماية الهوية.",
+    "en": "Budget-friendly VPN with unlimited devices, ad blocking and identity tools.",
+    "es": "VPN económica con dispositivos ilimitados, bloqueo de anuncios y herramientas de identidad.",
+    "fr": "VPN abordable avec appareils illimités, blocage des publicités et outils de protection de l'identité.",
+    "ja": "台数無制限の手頃な価格のVPN。広告ブロックと個人情報保護ツールを搭載。",
+    "ko": "기기 수 제한이 없는 합리적인 가격의 VPN, 광고 차단과 신원 보호 도구 포함.",
+    "th": "VPN ราคาประหยัด ใช้อุปกรณ์ได้ไม่จำกัดจำนวน พร้อมบล็อกโฆษณาและเครื่องมือปกป้องข้อมูลประจำตัว",
+    "zh-CN": "不限设备数的平价 VPN，带广告拦截与身份保护工具。",
+    "zh-TW": "不限裝置數的平價 VPN，帶廣告攔截與身份保護工具。"
+   }
+  }
+ ]
+}

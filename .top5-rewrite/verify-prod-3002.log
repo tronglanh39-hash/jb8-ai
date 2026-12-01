@@ -1,0 +1,77 @@
+PASS [prod-3002] cover alt = 2026年亚洲五大在线赌场 — alt=2026年亚洲五大在线赌场
+PASS [prod-3002] 5 brand H2s with ids — ["brand-m88","brand-bk8","brand-fun88","brand-pinnacle","brand-mk"]
+PASS [prod-3002] cover has 5 brand chips — ["M88","BK8","FUN88","平博888 (Pinnacle888)","MK体育 (MK Sports)"]
+PASS [prod-3002] chip M88 -> #brand-m88 in viewport — hash=#brand-m88 inView=true
+PASS [prod-3002] chip BK8 -> #brand-bk8 in viewport — hash=#brand-bk8 inView=true
+PASS [prod-3002] chip FUN88 -> #brand-fun88 in viewport — hash=#brand-fun88 inView=true
+PASS [prod-3002] chip 平博888 (Pinnacle888) -> #brand-pinnacle in viewport — hash=#brand-pinnacle inView=true
+PASS [prod-3002] chip MK体育 (MK Sports) -> #brand-mk in viewport — hash=#brand-mk inView=true
+PASS [prod-3002] no section #faq
+PASS [prod-3002] no section #sources
+PASS [prod-3002] no section #comparison
+PASS [prod-3002] no section #trends
+PASS [prod-3002] no 资料卡 text
+PASS [prod-3002] no 常见问题 text
+PASS [prod-3002] no 参考资料 text
+PASS [prod-3002] no banned words in visible text
+PASS [prod-3002] JSON-LD types — ["Article","BreadcrumbList"]
+[prod-3002] brand sections: [
+ {
+  "label": "M88",
+  "kids": "div,ol,article:article,figure:figure,article:article",
+  "img": "/articles/top5-casinos-2026/m88-sponsorship.png",
+  "btnHref": "https://www.m88.io/",
+  "btnDisabled": false,
+  "btnText": "访问官网：M88 ↗"
+ },
+ {
+  "label": "BK8",
+  "kids": "div,div,article:article,figure:figure,article:article",
+  "img": "/articles/top5-casinos-2026/bk8-sponsorship.jpg",
+  "btnHref": "https://bk8.io/",
+  "btnDisabled": false,
+  "btnText": "访问官网：BK8 ↗"
+ },
+ {
+  "label": "FUN88",
+  "kids": "div,div,article:article,figure:figure,article:article",
+  "img": "/articles/top5-casinos-2026/fun88-sponsorship.jpg",
+  "btnHref": "https://global.fun88.com/",
+  "btnDisabled": false,
+  "btnText": "访问官网：FUN88 ↗"
+ },
+ {
+  "label": "平博888",
+  "kids": "div,div,article:article,figure:figure,article:article",
+  "img": "/articles/top5-casinos-2026/pinnacle-sponsorship.jpg",
+  "btnHref": "https://www.pinnacle.com/",
+  "btnDisabled": false,
+  "btnText": "访问官网：平博888 ↗"
+ },
+ {
+  "label": "MK体育",
+  "kids": "div,div,article:article,figure:figure,article:article,p",
+  "img": "/articles/top5-casinos-2026/mk-sponsorship.jpg",
+  "btnHref": null,
+  "btnDisabled": true,
+  "btnText": "访问官网：MK体育"
+ }
+]
+PASS [prod-3002] 5 brand sections — got 5
+PASS [prod-3002] M88 sponsor img + official link — img=/articles/top5-casinos-2026/m88-sponsorship.png href=https://www.m88.io/
+PASS [prod-3002] M88 figure between intro and closing — kids=div,ol,article:article,figure:figure,article:article
+PASS [prod-3002] BK8 sponsor img + official link — img=/articles/top5-casinos-2026/bk8-sponsorship.jpg href=https://bk8.io/
+PASS [prod-3002] BK8 figure between intro and closing — kids=div,div,article:article,figure:figure,article:article
+PASS [prod-3002] FUN88 sponsor img + official link — img=/articles/top5-casinos-2026/fun88-sponsorship.jpg href=https://global.fun88.com/
+PASS [prod-3002] FUN88 figure between intro and closing — kids=div,div,article:article,figure:figure,article:article
+PASS [prod-3002] 平博888 sponsor img + official link — img=/articles/top5-casinos-2026/pinnacle-sponsorship.jpg href=https://www.pinnacle.com/
+PASS [prod-3002] 平博888 figure between intro and closing — kids=div,div,article:article,figure:figure,article:article
+PASS [prod-3002] MK sponsor img + disabled button — img=/articles/top5-casinos-2026/mk-sponsorship.jpg disabled=true
+PASS [prod-3002] MK体育 figure between intro and closing — kids=div,div,article:article,figure:figure,article:article,p
+PASS [prod-3002] mobile hamburger opens nav — ["首页Home","趣社区Fun Community","Web3 App"]
+PASS [prod-3002] mobile flag opens language menu (9) — visible=true count=9
+PASS [prod-3002] mobile login -> /zh-CN/login — http://localhost:3002/zh-CN/login
+PASS [prod-3002] mobile bell -> login (unauthenticated) or panel — url=http://localhost:3002/zh-CN/login
+PASS [prod-3002] mobile chip BK8 -> #brand-bk8 in viewport — hash=#brand-bk8 inView=true
+
+[prod-3002] SUMMARY: 33/33 passed

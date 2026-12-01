@@ -1,0 +1,918 @@
+{
+  "base": "https://jb8-ai.tronglanh39.workers.dev",
+  "locales": {
+    "zh-CN": {
+      "status": 200,
+      "bytes": 113969,
+      "h1": [
+        "2026年亚洲五大在线赌场：品牌实力、体育赞助与市场评测"
+      ],
+      "h1_count": 1,
+      "dir_rtl": false,
+      "json_ld_types": [
+        "Article",
+        "BreadcrumbList"
+      ],
+      "json_ld_count": 2,
+      "canonical": "https://jb8-ai.tronglanh39.workers.dev/zh-CN/articles/top-5-asian-online-casinos-2026",
+      "hreflang_count": 9,
+      "hreflang_locales": [
+        "ar",
+        "en",
+        "es",
+        "fr",
+        "ja",
+        "ko",
+        "th",
+        "zh-CN",
+        "zh-TW"
+      ],
+      "banned_visible": [],
+      "banned_raw_html": [
+        "待核实",
+        "待确认"
+      ],
+      "faq_visible": [],
+      "chips": {
+        "m88": "M88",
+        "bk8": "BK8",
+        "fun88": "FUN88",
+        "pinnacle": "平博888 (Pinnacle888)",
+        "mk": "MK体育 (MK Sports)"
+      },
+      "brands": {
+        "m88": {
+          "img_present": true,
+          "img_in_section": true,
+          "section_present": true,
+          "link": true
+        },
+        "bk8": {
+          "img_present": true,
+          "img_in_section": true,
+          "section_present": true,
+          "link": true
+        },
+        "fun88": {
+          "img_present": true,
+          "img_in_section": true,
+          "section_present": true,
+          "link": true
+        },
+        "pinnacle": {
+          "img_present": true,
+          "img_in_section": true,
+          "section_present": true,
+          "link": true
+        },
+        "mk": {
+          "img_present": true,
+          "img_in_section": true,
+          "section_present": true,
+          "link": null
+        }
+      },
+      "has_data_card_words": false,
+      "visible_chars": 7528,
+      "banned_raw_html_note": "raw-HTML hits (where present) are site-wide i18n dictionary strings inside the RSC/script payload (e.g. rewardPending/pendingBlock), not visible article text; visible-text hits are 0 in all 9 locales"
+    },
+    "zh-TW": {
+      "status": 200,
+      "bytes": 114009,
+      "h1": [
+        "2026年亞洲五大線上賭場：品牌實力、體育贊助與市場評測"
+      ],
+      "h1_count": 1,
+      "dir_rtl": false,
+      "json_ld_types": [
+        "Article",
+        "BreadcrumbList"
+      ],
+      "json_ld_count": 2,
+      "canonical": "https://jb8-ai.tronglanh39.workers.dev/zh-TW/articles/top-5-asian-online-casinos-2026",
+      "hreflang_count": 9,
+      "hreflang_locales": [
+        "ar",
+        "en",
+        "es",
+        "fr",
+        "ja",
+        "ko",
+        "th",
+        "zh-CN",
+        "zh-TW"
+      ],
+      "banned_visible": [],
+      "banned_raw_html": [
+        "待核實",
+        "待確認"
+      ],
+      "faq_visible": [],
+      "chips": {
+        "m88": "M88",
+        "bk8": "BK8",
+        "fun88": "FUN88",
+        "pinnacle": "平博888 (Pinnacle888)",
+        "mk": "MK体育 (MK Sports)"
+      },
+      "brands": {
+        "m88": {
+          "img_present": true,
+          "img_in_section": true,
+          "section_present": true,
+          "link": true
+        },
+        "bk8": {
+          "img_present": true,
+          "img_in_section": true,
+          "section_present": true,
+          "link": true
+        },
+        "fun88": {
+          "img_present": true,
+          "img_in_section": true,
+          "section_present": true,
+          "link": true
+        },
+        "pinnacle": {
+          "img_present": true,
+          "img_in_section": true,
+          "section_present": true,
+          "link": true
+        },
+        "mk": {
+          "img_present": true,
+          "img_in_section": true,
+          "section_present": true,
+          "link": null
+        }
+      },
+      "has_data_card_words": false,
+      "visible_chars": 7521,
+      "banned_raw_html_note": "raw-HTML hits (where present) are site-wide i18n dictionary strings inside the RSC/script payload (e.g. rewardPending/pendingBlock), not visible article text; visible-text hits are 0 in all 9 locales"
+    },
+    "en": {
+      "status": 200,
+      "bytes": 149655,
+      "h1": [
+        "Top 5 Asian Online Casinos 2026: Brand Strength, Sports Sponsorships and Market Review"
+      ],
+      "h1_count": 1,
+      "dir_rtl": false,
+      "json_ld_types": [
+        "Article",
+        "BreadcrumbList"
+      ],
+      "json_ld_count": 2,
+      "canonical": "https://jb8-ai.tronglanh39.workers.dev/en/articles/top-5-asian-online-casinos-2026",
+      "hreflang_count": 9,
+      "hreflang_locales": [
+        "ar",
+        "en",
+        "es",
+        "fr",
+        "ja",
+        "ko",
+        "th",
+        "zh-CN",
+        "zh-TW"
+      ],
+      "banned_visible": [],
+      "banned_raw_html": [],
+      "faq_visible": [],
+      "chips": {
+        "m88": "M88",
+        "bk8": "BK8",
+        "fun88": "FUN88",
+        "pinnacle": "平博888 (Pinnacle888)",
+        "mk": "MK体育 (MK Sports)"
+      },
+      "brands": {
+        "m88": {
+          "img_present": true,
+          "img_in_section": true,
+          "section_present": true,
+          "link": true
+        },
+        "bk8": {
+          "img_present": true,
+          "img_in_section": true,
+          "section_present": true,
+          "link": true
+        },
+        "fun88": {
+          "img_present": true,
+          "img_in_section": true,
+          "section_present": true,
+          "link": true
+        },
+        "pinnacle": {
+          "img_present": true,
+          "img_in_section": true,
+          "section_present": true,
+          "link": true
+        },
+        "mk": {
+          "img_present": true,
+          "img_in_section": true,
+          "section_present": true,
+          "link": null
+        }
+      },
+      "has_data_card_words": null,
+      "visible_chars": 18358,
+      "banned_raw_html_note": "raw-HTML hits (where present) are site-wide i18n dictionary strings inside the RSC/script payload (e.g. rewardPending/pendingBlock), not visible article text; visible-text hits are 0 in all 9 locales"
+    },
+    "ko": {
+      "status": 200,
+      "bytes": 124798,
+      "h1": [
+        "2026 아시아 5대 온라인 카지노: 브랜드 파워, 스포츠 스폰서십, 시장 리뷰"
+      ],
+      "h1_count": 1,
+      "dir_rtl": false,
+      "json_ld_types": [
+        "Article",
+        "BreadcrumbList"
+      ],
+      "json_ld_count": 2,
+      "canonical": "https://jb8-ai.tronglanh39.workers.dev/ko/articles/top-5-asian-online-casinos-2026",
+      "hreflang_count": 9,
+      "hreflang_locales": [
+        "ar",
+        "en",
+        "es",
+        "fr",
+        "ja",
+        "ko",
+        "th",
+        "zh-CN",
+        "zh-TW"
+      ],
+      "banned_visible": [],
+      "banned_raw_html": [
+        "확인 대기"
+      ],
+      "faq_visible": [],
+      "chips": {
+        "m88": "M88",
+        "bk8": "BK8",
+        "fun88": "FUN88",
+        "pinnacle": "平博888 (Pinnacle888)",
+        "mk": "MK体育 (MK Sports)"
+      },
+      "brands": {
+        "m88": {
+          "img_present": true,
+          "img_in_section": true,
+          "section_present": true,
+          "link": true
+        },
+        "bk8": {
+          "img_present": true,
+          "img_in_section": true,
+          "section_present": true,
+          "link": true
+        },
+        "fun88": {
+          "img_present": true,
+          "img_in_section": true,
+          "section_present": true,
+          "link": true
+        },
+        "pinnacle": {
+          "img_present": true,
+          "img_in_section": true,
+          "section_present": true,
+          "link": true
+        },
+        "mk": {
+          "img_present": true,
+          "img_in_section": true,
+          "section_present": true,
+          "link": null
+        }
+      },
+      "has_data_card_words": null,
+      "visible_chars": 11011,
+      "banned_raw_html_note": "raw-HTML hits (where present) are site-wide i18n dictionary strings inside the RSC/script payload (e.g. rewardPending/pendingBlock), not visible article text; visible-text hits are 0 in all 9 locales"
+    },
+    "ja": {
+      "status": 200,
+      "bytes": 123573,
+      "h1": [
+        "2026年アジア5大オンラインカジノ：ブランド力、スポーツスポンサー、市場レビュー"
+      ],
+      "h1_count": 1,
+      "dir_rtl": false,
+      "json_ld_types": [
+        "Article",
+        "BreadcrumbList"
+      ],
+      "json_ld_count": 2,
+      "canonical": "https://jb8-ai.tronglanh39.workers.dev/ja/articles/top-5-asian-online-casinos-2026",
+      "hreflang_count": 9,
+      "hreflang_locales": [
+        "ar",
+        "en",
+        "es",
+        "fr",
+        "ja",
+        "ko",
+        "th",
+        "zh-CN",
+        "zh-TW"
+      ],
+      "banned_visible": [],
+      "banned_raw_html": [
+        "確認待ち"
+      ],
+      "faq_visible": [],
+      "chips": {
+        "m88": "M88",
+        "bk8": "BK8",
+        "fun88": "FUN88",
+        "pinnacle": "平博888 (Pinnacle888)",
+        "mk": "MK体育 (MK Sports)"
+      },
+      "brands": {
+        "m88": {
+          "img_present": true,
+          "img_in_section": true,
+          "section_present": true,
+          "link": true
+        },
+        "bk8": {
+          "img_present": true,
+          "img_in_section": true,
+          "section_present": true,
+          "link": true
+        },
+        "fun88": {
+          "img_present": true,
+          "img_in_section": true,
+          "section_present": true,
+          "link": true
+        },
+        "pinnacle": {
+          "img_present": true,
+          "img_in_section": true,
+          "section_present": true,
+          "link": true
+        },
+        "mk": {
+          "img_present": true,
+          "img_in_section": true,
+          "section_present": true,
+          "link": null
+        }
+      },
+      "has_data_card_words": null,
+      "visible_chars": 10473,
+      "banned_raw_html_note": "raw-HTML hits (where present) are site-wide i18n dictionary strings inside the RSC/script payload (e.g. rewardPending/pendingBlock), not visible article text; visible-text hits are 0 in all 9 locales"
+    },
+    "ar": {
+      "status": 200,
+      "bytes": 146989,
+      "h1": [
+        "أفضل 5 كازينوهات أونلاين في آسيا 2026: قوة العلامة والرعاية الرياضية ومراجعة السوق"
+      ],
+      "h1_count": 1,
+      "dir_rtl": true,
+      "json_ld_types": [
+        "Article",
+        "BreadcrumbList"
+      ],
+      "json_ld_count": 2,
+      "canonical": "https://jb8-ai.tronglanh39.workers.dev/ar/articles/top-5-asian-online-casinos-2026",
+      "hreflang_count": 9,
+      "hreflang_locales": [
+        "ar",
+        "en",
+        "es",
+        "fr",
+        "ja",
+        "ko",
+        "th",
+        "zh-CN",
+        "zh-TW"
+      ],
+      "banned_visible": [],
+      "banned_raw_html": [],
+      "faq_visible": [],
+      "chips": {
+        "m88": "M88",
+        "bk8": "BK8",
+        "fun88": "FUN88",
+        "pinnacle": "平博888 (Pinnacle888)",
+        "mk": "MK体育 (MK Sports)"
+      },
+      "brands": {
+        "m88": {
+          "img_present": true,
+          "img_in_section": true,
+          "section_present": true,
+          "link": true
+        },
+        "bk8": {
+          "img_present": true,
+          "img_in_section": true,
+          "section_present": true,
+          "link": true
+        },
+        "fun88": {
+          "img_present": true,
+          "img_in_section": true,
+          "section_present": true,
+          "link": true
+        },
+        "pinnacle": {
+          "img_present": true,
+          "img_in_section": true,
+          "section_present": true,
+          "link": true
+        },
+        "mk": {
+          "img_present": true,
+          "img_in_section": true,
+          "section_present": true,
+          "link": null
+        }
+      },
+      "has_data_card_words": null,
+      "visible_chars": 17587,
+      "banned_raw_html_note": "raw-HTML hits (where present) are site-wide i18n dictionary strings inside the RSC/script payload (e.g. rewardPending/pendingBlock), not visible article text; visible-text hits are 0 in all 9 locales"
+    },
+    "th": {
+      "status": 200,
+      "bytes": 146674,
+      "h1": [
+        "5 คาสิโนออนไลน์ชั้นนำของเอเชีย 2026: ความแข็งแกร่งของแบรนด์ สปอนเซอร์กีฬา และภาพรวมตลาด"
+      ],
+      "h1_count": 1,
+      "dir_rtl": false,
+      "json_ld_types": [
+        "Article",
+        "BreadcrumbList"
+      ],
+      "json_ld_count": 2,
+      "canonical": "https://jb8-ai.tronglanh39.workers.dev/th/articles/top-5-asian-online-casinos-2026",
+      "hreflang_count": 9,
+      "hreflang_locales": [
+        "ar",
+        "en",
+        "es",
+        "fr",
+        "ja",
+        "ko",
+        "th",
+        "zh-CN",
+        "zh-TW"
+      ],
+      "banned_visible": [],
+      "banned_raw_html": [
+        "รอการยืนยัน"
+      ],
+      "faq_visible": [],
+      "chips": {
+        "m88": "M88",
+        "bk8": "BK8",
+        "fun88": "FUN88",
+        "pinnacle": "平博888 (Pinnacle888)",
+        "mk": "MK体育 (MK Sports)"
+      },
+      "brands": {
+        "m88": {
+          "img_present": true,
+          "img_in_section": true,
+          "section_present": true,
+          "link": true
+        },
+        "bk8": {
+          "img_present": true,
+          "img_in_section": true,
+          "section_present": true,
+          "link": true
+        },
+        "fun88": {
+          "img_present": true,
+          "img_in_section": true,
+          "section_present": true,
+          "link": true
+        },
+        "pinnacle": {
+          "img_present": true,
+          "img_in_section": true,
+          "section_present": true,
+          "link": true
+        },
+        "mk": {
+          "img_present": true,
+          "img_in_section": true,
+          "section_present": true,
+          "link": null
+        }
+      },
+      "has_data_card_words": null,
+      "visible_chars": 17385,
+      "banned_raw_html_note": "raw-HTML hits (where present) are site-wide i18n dictionary strings inside the RSC/script payload (e.g. rewardPending/pendingBlock), not visible article text; visible-text hits are 0 in all 9 locales"
+    },
+    "es": {
+      "status": 200,
+      "bytes": 158623,
+      "h1": [
+        "Los 5 grandes casinos en línea de Asia en 2026: marcas, patrocinios deportivos y mercado"
+      ],
+      "h1_count": 1,
+      "dir_rtl": false,
+      "json_ld_types": [
+        "Article",
+        "BreadcrumbList"
+      ],
+      "json_ld_count": 2,
+      "canonical": "https://jb8-ai.tronglanh39.workers.dev/es/articles/top-5-asian-online-casinos-2026",
+      "hreflang_count": 9,
+      "hreflang_locales": [
+        "ar",
+        "en",
+        "es",
+        "fr",
+        "ja",
+        "ko",
+        "th",
+        "zh-CN",
+        "zh-TW"
+      ],
+      "banned_visible": [],
+      "banned_raw_html": [],
+      "faq_visible": [],
+      "chips": {
+        "m88": "M88",
+        "bk8": "BK8",
+        "fun88": "FUN88",
+        "pinnacle": "平博888 (Pinnacle888)",
+        "mk": "MK体育 (MK Sports)"
+      },
+      "brands": {
+        "m88": {
+          "img_present": true,
+          "img_in_section": true,
+          "section_present": true,
+          "link": true
+        },
+        "bk8": {
+          "img_present": true,
+          "img_in_section": true,
+          "section_present": true,
+          "link": true
+        },
+        "fun88": {
+          "img_present": true,
+          "img_in_section": true,
+          "section_present": true,
+          "link": true
+        },
+        "pinnacle": {
+          "img_present": true,
+          "img_in_section": true,
+          "section_present": true,
+          "link": true
+        },
+        "mk": {
+          "img_present": true,
+          "img_in_section": true,
+          "section_present": true,
+          "link": null
+        }
+      },
+      "has_data_card_words": null,
+      "visible_chars": 20837,
+      "banned_raw_html_note": "raw-HTML hits (where present) are site-wide i18n dictionary strings inside the RSC/script payload (e.g. rewardPending/pendingBlock), not visible article text; visible-text hits are 0 in all 9 locales"
+    },
+    "fr": {
+      "status": 200,
+      "bytes": 161837,
+      "h1": [
+        "Top 5 des casinos en ligne d'Asie 2026 : marques, parrainages sportifs et marché"
+      ],
+      "h1_count": 1,
+      "dir_rtl": false,
+      "json_ld_types": [
+        "Article",
+        "BreadcrumbList"
+      ],
+      "json_ld_count": 2,
+      "canonical": "https://jb8-ai.tronglanh39.workers.dev/fr/articles/top-5-asian-online-casinos-2026",
+      "hreflang_count": 9,
+      "hreflang_locales": [
+        "ar",
+        "en",
+        "es",
+        "fr",
+        "ja",
+        "ko",
+        "th",
+        "zh-CN",
+        "zh-TW"
+      ],
+      "banned_visible": [],
+      "banned_raw_html": [],
+      "faq_visible": [],
+      "chips": {
+        "m88": "M88",
+        "bk8": "BK8",
+        "fun88": "FUN88",
+        "pinnacle": "平博888 (Pinnacle888)",
+        "mk": "MK体育 (MK Sports)"
+      },
+      "brands": {
+        "m88": {
+          "img_present": true,
+          "img_in_section": true,
+          "section_present": true,
+          "link": true
+        },
+        "bk8": {
+          "img_present": true,
+          "img_in_section": true,
+          "section_present": true,
+          "link": true
+        },
+        "fun88": {
+          "img_present": true,
+          "img_in_section": true,
+          "section_present": true,
+          "link": true
+        },
+        "pinnacle": {
+          "img_present": true,
+          "img_in_section": true,
+          "section_present": true,
+          "link": true
+        },
+        "mk": {
+          "img_present": true,
+          "img_in_section": true,
+          "section_present": true,
+          "link": null
+        }
+      },
+      "has_data_card_words": null,
+      "visible_chars": 21720,
+      "banned_raw_html_note": "raw-HTML hits (where present) are site-wide i18n dictionary strings inside the RSC/script payload (e.g. rewardPending/pendingBlock), not visible article text; visible-text hits are 0 in all 9 locales"
+    }
+  },
+  "images": {
+    "m88": {
+      "status": 200,
+      "bytes": 310862,
+      "content_type": "image/png"
+    },
+    "bk8": {
+      "status": 200,
+      "bytes": 73848,
+      "content_type": "image/jpeg"
+    },
+    "fun88": {
+      "status": 200,
+      "bytes": 175971,
+      "content_type": "image/jpeg"
+    },
+    "pinnacle": {
+      "status": 200,
+      "bytes": 48393,
+      "content_type": "image/jpeg"
+    },
+    "mk": {
+      "status": 200,
+      "bytes": 74966,
+      "content_type": "image/jpeg"
+    }
+  },
+  "homepage": {
+    "status": 200,
+    "bytes": 186576,
+    "slug_present": true,
+    "slug_first_pos": 85416,
+    "first_article_link_pos": 85406,
+    "partners_count_match": "43 家",
+    "partners_43": true,
+    "partners_44": false,
+    "featured_label": true,
+    "casino_review_label": true,
+    "visible_snippet_around_slug": null
+  },
+  "ads": {
+    "A": {
+      "status": 200,
+      "body": {
+        "ok": true,
+        "slot": "A",
+        "ad": {
+          "campaignId": "camp-top5-a-zh-cn",
+          "campaignName": "TOP5 专题 A zh-CN",
+          "creativeId": "crea-top5-zh-cn",
+          "title": "2026年亚洲五大在线赌场评测",
+          "body": "M88、BK8、FUN88、平博与MK体育：品牌实力、体育赞助与市场评测。",
+          "imageUrl": "/articles/top5-casinos-2026/cover.svg",
+          "targetUrl": "https://jb8.ai/zh-CN/articles/top-5-asian-online-casinos-2026",
+          "advertiser": "JB8.ai",
+          "slotCode": "A",
+          "locale": "zh-CN",
+          "device": "desktop",
+          "priority": 20,
+          "weight": 1,
+          "source": "d1"
+        }
+      }
+    },
+    "B": {
+      "status": 200,
+      "body": {
+        "ok": true,
+        "slot": "B",
+        "ad": {
+          "campaignId": "camp-top5-b-zh-cn",
+          "campaignName": "TOP5 专题 B zh-CN",
+          "creativeId": "crea-top5-zh-cn",
+          "title": "2026年亚洲五大在线赌场评测",
+          "body": "M88、BK8、FUN88、平博与MK体育：品牌实力、体育赞助与市场评测。",
+          "imageUrl": "/articles/top5-casinos-2026/cover.svg",
+          "targetUrl": "https://jb8.ai/zh-CN/articles/top-5-asian-online-casinos-2026",
+          "advertiser": "JB8.ai",
+          "slotCode": "B",
+          "locale": "zh-CN",
+          "device": "desktop",
+          "priority": 20,
+          "weight": 1,
+          "source": "d1"
+        }
+      }
+    },
+    "C": {
+      "status": 200,
+      "body": {
+        "ok": true,
+        "slot": "C",
+        "ad": {
+          "campaignId": "camp-top5-c-zh-cn",
+          "campaignName": "TOP5 专题 C zh-CN",
+          "creativeId": "crea-top5-zh-cn",
+          "title": "2026年亚洲五大在线赌场评测",
+          "body": "M88、BK8、FUN88、平博与MK体育：品牌实力、体育赞助与市场评测。",
+          "imageUrl": "/articles/top5-casinos-2026/cover.svg",
+          "targetUrl": "https://jb8.ai/zh-CN/articles/top-5-asian-online-casinos-2026",
+          "advertiser": "JB8.ai",
+          "slotCode": "C",
+          "locale": "zh-CN",
+          "device": "desktop",
+          "priority": 20,
+          "weight": 1,
+          "source": "d1"
+        }
+      }
+    },
+    "D": {
+      "status": 200,
+      "body": {
+        "ok": true,
+        "slot": "D",
+        "ad": {
+          "campaignId": "camp-top5-d-zh-cn",
+          "campaignName": "TOP5 专题 D zh-CN",
+          "creativeId": "crea-top5-zh-cn",
+          "title": "2026年亚洲五大在线赌场评测",
+          "body": "M88、BK8、FUN88、平博与MK体育：品牌实力、体育赞助与市场评测。",
+          "imageUrl": "/articles/top5-casinos-2026/cover.svg",
+          "targetUrl": "https://jb8.ai/zh-CN/articles/top-5-asian-online-casinos-2026",
+          "advertiser": "JB8.ai",
+          "slotCode": "D",
+          "locale": "zh-CN",
+          "device": "desktop",
+          "priority": 20,
+          "weight": 1,
+          "source": "d1"
+        }
+      }
+    },
+    "E": {
+      "status": 200,
+      "body": {
+        "ok": true,
+        "slot": "E",
+        "ad": {
+          "campaignId": "camp-top5-e-zh-cn",
+          "campaignName": "TOP5 专题 E zh-CN",
+          "creativeId": "crea-top5-zh-cn",
+          "title": "2026年亚洲五大在线赌场评测",
+          "body": "M88、BK8、FUN88、平博与MK体育：品牌实力、体育赞助与市场评测。",
+          "imageUrl": "/articles/top5-casinos-2026/cover.svg",
+          "targetUrl": "https://jb8.ai/zh-CN/articles/top-5-asian-online-casinos-2026",
+          "advertiser": "JB8.ai",
+          "slotCode": "E",
+          "locale": "zh-CN",
+          "device": "desktop",
+          "priority": 20,
+          "weight": 1,
+          "source": "d1"
+        }
+      }
+    }
+  },
+  "popup": {
+    "pc": {
+      "status": 200,
+      "body": {
+        "ok": true,
+        "data": {
+          "ad": {
+            "id": "popup",
+            "locale": "zh-CN",
+            "title": "2026年亚洲五大在线赌场评测",
+            "body": "M88、BK8、FUN88、平博与MK体育：品牌实力、体育赞助与市场评测。",
+            "image_url": "/articles/top5-casinos-2026/cover.svg",
+            "target_url": "https://jb8.ai/zh-CN/articles/top-5-asian-online-casinos-2026",
+            "position": "center",
+            "delay_seconds": 5,
+            "trigger": "delay"
+          },
+          "reason": "ok"
+        }
+      }
+    },
+    "h5": {
+      "status": 200,
+      "body": {
+        "ok": true,
+        "data": {
+          "ad": {
+            "id": "popup",
+            "locale": "zh-CN",
+            "title": "2026年亚洲五大在线赌场评测",
+            "body": "M88、BK8、FUN88、平博与MK体育：品牌实力、体育赞助与市场评测。",
+            "image_url": "/articles/top5-casinos-2026/cover.svg",
+            "target_url": "https://jb8.ai/zh-CN/articles/top-5-asian-online-casinos-2026",
+            "position": "center",
+            "delay_seconds": 5,
+            "trigger": "delay"
+          },
+          "reason": "ok"
+        }
+      }
+    }
+  },
+  "homepage_en": {
+    "status": 200,
+    "partners_43": true,
+    "slug_present": true
+  },
+  "topbar": {
+    "login_href": true,
+    "has_bell": true,
+    "has_language_switch": true,
+    "has_hamburger_menu_button": true
+  },
+  "method": {
+    "kind": "HTTP-level (curl + HTML analysis, no browser)",
+    "date": "2026-11-28T12:35-12:50 CST (04:35-04:50 UTC)",
+    "visible_text_rule": "scripts/styles/comments stripped before banned-word search; raw-HTML hits reported separately",
+    "hreflang_correction": "initial regex was case-sensitive and missed camelCase hrefLang in RSC payload; recount (case-insensitive) = 9 per locale",
+    "not_measured_here": [
+      "viewport overflow",
+      "JS console errors",
+      "image naturalWidth/rendering",
+      "anchor click-jump",
+      "top-bar button clicks",
+      "popup 5s display",
+      "1/day frequency enforcement",
+      "screenshots"
+    ]
+  },
+  "image_bytes_match_local": {
+    "m88": 310862,
+    "bk8": 73848,
+    "fun88": 175971,
+    "pinnacle": 48393,
+    "mk": 74966,
+    "note": "live byte sizes identical to repo public/articles/top5-casinos-2026/ files"
+  },
+  "sitemap": {
+    "slug_occurrences": 90,
+    "note": "9 locale URLs x 10 (1 loc + 9 hreflang), same as local acceptance"
+  },
+  "cover": {
+    "status": 200
+  },
+  "version_check": {
+    "deployment_id_claimed": "36338d02-fe97-4107-8868-bfee15fbc95e",
+    "independently_confirmed": false,
+    "reason": "no version endpoint/header on site; wrangler deployments list needs CLOUDFLARE_API_TOKEN (not available to this subagent); live content (rewritten body, datePublished 2026-11-28, TOP5 ads/popup serving) is consistent with the new build"
+  },
+  "popup_other_locales": {
+    "en": "Test Popup Ad (TEST), locale en",
+    "ja": "Test Popup Ad (TEST), locale en (fallback)",
+    "zh-TW": "Test Popup Ad (TEST), locale en (fallback)",
+    "note": "only zh-CN returns the TOP5 popup; test popup row (id='popup', locale='en') still enabled"
+  },
+  "ads_note": "A-E return TOP5 campaigns in zh-CN/en/ar (spot-checked); seed priority 20 outranks test campaigns (priority 10) - §9 blocker 2 resolved at serve level. Ad target_url uses https://jb8.ai/... per seed file (not workers.dev) - by seed design, flagged as observation."
+}

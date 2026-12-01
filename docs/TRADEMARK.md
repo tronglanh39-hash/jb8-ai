@@ -7,6 +7,8 @@
 
 ## 1. 设计方式（二次设计）
 
+> GMGN 已于 2026-11-27 按用户决定下线，本表不再列出；其品牌牌文件 `public/platforms/gmgn.svg` 保留备查。
+
 - 统一 JB8.ai 品牌系统：深蓝黑底（#0B1220）、低饱和紫（#7B61FF）+ 冰蓝（#7CC4FF）点缀；
 - 每个平台一个原创 SVG（`public/platforms/{slug}.svg`，480×160）：
   首字母/缩写字母标 + 平台全名文字字标 + 该平台品牌主色点缀，
@@ -33,11 +35,10 @@
 | Gate.io | CEX | https://www.gate.io | `#2354E6`（展示 `#2354E6`） | Gate Technology Inc. | 官方网站 gate.io 已核验；品牌蓝 #2354E6 为公开品牌色。 |
 | Cwallet（1000X） | CEX | https://cwallet.com | `#7C6CFF`（展示 `#8B7CFF`） | Cwallet（以官方网站披露为准） | 官方网站 cwallet.com 已核验（2026-11-25 检索）；注意 cwalleet.com 为仿冒域名，不要使用；品牌紫为展示近似色，待官方品牌指南最终确认。 |
 | 1inch | Chain DEX | https://1inch.io | `#2F8AF1`（展示 `#2F8AF1`） | 1inch Network | 官方网站 1inch.io 已核验；品牌蓝 #2F8AF1 为公开品牌色。 |
-| PancakeSwap | Chain DEX | https://pancakeswap.finance | `#1FC7D4`（展示 `#1FC7D4`） | PancakeSwap（去中心化项目） | 官方网站 pancakeswap.finance 已核验；品牌青色 #1FC7D4 为公开品牌色。 |
+| Pancake | Chain DEX | https://pancake.xyz | `#FFA158`（展示 `#FFA158`） | Pancake（去中心化项目） | 官方网站 pancake.xyz 已核验；品牌橙 #FFA158 为公开品牌色。 |
 | GMX | Chain DEX | https://gmx.io | `#2D42FC`（展示 `#5B6CFF`） | GMX DAO | 官方网站 gmx.io 已核验；品牌蓝 #2D42FC 为公开品牌色，展示已提亮。 |
 | Uniswap | Chain DEX | https://uniswap.org | `#FF007A`（展示 `#FF007A`） | Uniswap Labs | 官方网站 uniswap.org 已核验；品牌粉 #FF007A 为公开品牌色。 |
 | Hyperliquid | Chain DEX | https://hyperliquid.xyz | `#00D18F`（展示 `#00D18F`） | Hyperliquid Labs | 官方网站 hyperliquid.xyz 已核验；品牌青绿为展示近似色，待官方品牌指南最终确认。 |
-| GMGN | Chain DEX | https://gmgn.ai | `#FFC800`（展示 `#FFC800`） | GMGN（以官方网站披露为准） | 官方网站 gmgn.ai 已核验；品牌金黄为展示近似色，待官方品牌指南最终确认。 |
 | TokenPocket | Chain DEX | https://www.tokenpocket.pro | `#29A3E5`（展示 `#29A3E5`） | TokenPocket | 官方网站 tokenpocket.pro 已核验；品牌蓝 #29A3E5 为公开品牌色。 |
 | imToken | Chain DEX | https://token.im | `#11C4D3`（展示 `#11C4D3`） | imToken PTE. LTD. | 官方网站 token.im 已核验；品牌青色 #11C4D3 为公开品牌色。 |
 | MetaMask | Chain DEX | https://metamask.io | `#F6851B`（展示 `#F6851B`） | ConsenSys | 官方网站 metamask.io 已核验；品牌橙 #F6851B 为公开品牌色。 |

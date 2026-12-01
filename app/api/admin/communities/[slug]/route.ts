@@ -1,4 +1,4 @@
-import { guard, ok, fail, parseBody, asStr, asInt, asBool, isHttpUrl, nowIso, audit } from '../../_lib';
+import { guard, ok, fail, parseBody, asStr, asInt, asBool, isHttpUrl, nowIso, audit, revalidateHome} from '../../_lib';
 
 export const dynamic = "force-dynamic";
 
@@ -25,6 +25,7 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ slug: string 
   if (body.enabled !== undefined) patch.enabled = asBool(body.enabled) ? 1 : 0;
   if (body.sort_order !== undefined) patch.sort_order = asInt(body.sort_order, 0);
   if (body.icon !== undefined) patch.icon = asStr(body.icon);
+  if (body.note !== undefined) patch.note = asStr(body.note);
   if (Object.keys(patch).length === 0) return fail("VALIDATION", "没有可更新的字段", 400);
   if (patch.enabled === 1 && (patch.url ?? before.url) == null) {
     return fail("VALIDATION", "启用前须先配置官方社区链接", 400);
@@ -33,5 +34,6 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ slug: string 
   await db.prepare(`UPDATE communities SET ${Object.keys(patch).map((k) => `${k} = ?`).join(", ")} WHERE slug = ?`).bind(...Object.values(patch), slug).run();
   const after = await db.prepare("SELECT * FROM communities WHERE slug = ?").bind(slug).first<Record<string, unknown>>();
   await audit(db, user, "community.update", "communities", slug, before, after, req);
+  revalidateHome();
   return ok(after);
 }

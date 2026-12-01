@@ -1,0 +1,153 @@
+{
+  "base": "http://localhost:3000",
+  "thresholds": {
+    "axeCriticalMax": 0,
+    "axeSeriousMax": 0,
+    "cls": 0.1,
+    "lcpMs": 2500
+  },
+  "at": "2026-11-29T23:35:57.729Z",
+  "lighthouse": [
+    {
+      "page": "/zh-CN",
+      "url": "http://localhost:3000/zh-CN",
+      "perf": 54,
+      "a11y": 100,
+      "bp": 96,
+      "seo": 100,
+      "lcpMs": 4209,
+      "cls": 0,
+      "fcpMs": 1713,
+      "tbtMs": 3407,
+      "pass": false
+    },
+    {
+      "page": "/en",
+      "url": "http://localhost:3000/en",
+      "perf": 54,
+      "a11y": 100,
+      "bp": 96,
+      "seo": 100,
+      "lcpMs": 4567,
+      "cls": 0,
+      "fcpMs": 1298,
+      "tbtMs": 3109,
+      "pass": false
+    },
+    {
+      "page": "/zh-CN/apps",
+      "url": "http://localhost:3000/zh-CN/apps",
+      "perf": 71,
+      "a11y": 100,
+      "bp": 96,
+      "seo": 100,
+      "lcpMs": 1261,
+      "cls": 0,
+      "fcpMs": 1261,
+      "tbtMs": 2530,
+      "pass": true
+    },
+    {
+      "page": "/zh-CN/platform/bybit",
+      "url": "http://localhost:3000/zh-CN/platform/bybit",
+      "perf": 64,
+      "a11y": 100,
+      "bp": 96,
+      "seo": 100,
+      "lcpMs": 3382,
+      "cls": 0,
+      "fcpMs": 1469,
+      "tbtMs": 1734,
+      "pass": false
+    },
+    {
+      "page": "/zh-CN/explorer/result",
+      "url": "http://localhost:3000/zh-CN/explorer/result",
+      "perf": 73,
+      "a11y": 100,
+      "bp": 96,
+      "seo": 66,
+      "lcpMs": 1224,
+      "cls": 0,
+      "fcpMs": 1224,
+      "tbtMs": 1825,
+      "pass": true
+    },
+    {
+      "page": "/zh-CN/community",
+      "url": "http://localhost:3000/zh-CN/community",
+      "perf": 71,
+      "a11y": 100,
+      "bp": 96,
+      "seo": 100,
+      "lcpMs": 1462,
+      "cls": 0,
+      "fcpMs": 1462,
+      "tbtMs": 2177,
+      "pass": true
+    }
+  ],
+  "axe": [
+    {
+      "page": "/zh-CN",
+      "violations": 0,
+      "critical": 0,
+      "serious": 0,
+      "moderate": 0,
+      "minor": 0,
+      "pass": true,
+      "top": []
+    },
+    {
+      "page": "/en",
+      "violations": 0,
+      "critical": 0,
+      "serious": 0,
+      "moderate": 0,
+      "minor": 0,
+      "pass": true,
+      "top": []
+    },
+    {
+      "page": "/zh-CN/apps",
+      "violations": 0,
+      "critical": 0,
+      "serious": 0,
+      "moderate": 0,
+      "minor": 0,
+      "pass": true,
+      "top": []
+    },
+    {
+      "page": "/zh-CN/platform/bybit",
+      "violations": 0,
+      "critical": 0,
+      "serious": 0,
+      "moderate": 0,
+      "minor": 0,
+      "pass": true,
+      "top": []
+    },
+    {
+      "page": "/zh-CN/explorer/result",
+      "violations": 0,
+      "critical": 0,
+      "serious": 0,
+      "moderate": 0,
+      "minor": 0,
+      "pass": true,
+      "top": []
+    },
+    {
+      "page": "/zh-CN/community",
+      "violations": 0,
+      "critical": 0,
+      "serious": 0,
+      "moderate": 0,
+      "minor": 0,
+      "pass": true,
+      "top": []
+    }
+  ],
+  "overallPass": false
+}

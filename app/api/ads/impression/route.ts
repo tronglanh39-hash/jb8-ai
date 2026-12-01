@@ -7,6 +7,7 @@
  * + 当天（UTC），同一 IP 当天重复曝光只计一次。
  */
 import { NextResponse } from "next/server";
+import { apiFail } from "@/lib/api-errors";
 import {
   findCampaignByCreative,
   getAdStat,
@@ -16,16 +17,22 @@ import {
 } from "@/lib/ads";
 import { getDb } from "@/lib/d1";
 
+import { isStagingServer } from "@/lib/staging-server";
+
 export const dynamic = "force-dynamic";
 
-const SLOTS = new Set(["A", "B", "C", "D", "E"]);
+const SLOTS = new Set(["A", "B", "C", "D", "E", "F"]);
 
 export async function POST(request: Request) {
+  // Staging 只读展示（Logo 替换轮 B 组）：不写生产 D1，直接返回未计入。
+  if (isStagingServer()) {
+    return NextResponse.json({ ok: true, counted: false, staging: true });
+  }
   let body: unknown;
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json({ ok: false, error: "请求体须为 JSON" }, { status: 400 });
+    return apiFail("INVALID_JSON", "请求体须为 JSON", 400);
   }
   const { slot, adId, campaignId, locale, device } = (body ?? {}) as {
     slot?: unknown;
@@ -35,7 +42,7 @@ export async function POST(request: Request) {
     device?: unknown;
   };
   if (typeof slot !== "string" || !SLOTS.has(slot)) {
-    return NextResponse.json({ ok: false, error: "slot 须为 A–E 之一" }, { status: 400 });
+    return apiFail("INVALID_SLOT", "slot 须为 A–F 之一", 400);
   }
   const localeStr = typeof locale === "string" ? locale : "";
   const deviceStr = typeof device === "string" ? device : "";
@@ -79,9 +86,7 @@ export async function POST(request: Request) {
       stat: result.recorded === "memory" ? getAdStat(slot, resolvedCampaignId) : undefined,
     });
   } catch (error) {
-    return NextResponse.json(
-      { ok: false, error: error instanceof Error ? error.message : "曝光记录失败" },
-      { status: 502 },
-    );
+    console.error("[jb8 ads] 曝光记录失败", error);
+    return apiFail("RECORD_FAILED", "曝光记录失败", 502);
   }
 }

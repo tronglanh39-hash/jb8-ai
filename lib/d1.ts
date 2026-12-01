@@ -10,7 +10,7 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { PLATFORMS, PLATFORM_CATEGORIES } from "./data/platforms";
 import { SITES, SITE_CATEGORIES } from "./data/sites";
-import { AD_SLOTS, ADS_SAMPLE } from "./data/ads";
+import { AD_SLOTS } from "./data/ads";
 import { COMMUNITIES } from "./data/communities";
 
 export interface D1Like {
@@ -46,6 +46,21 @@ export function nowIso(): string {
   return new Date().toISOString();
 }
 
+/**
+ * 是否“缺列”错误（F3，2026-11-28）：查询引用了迁移尚未应用的列时
+ * SQLite/D1 报 `no such column: <列>`。读路径遇此错误时回退到无该列
+ * 的查询（旧库兼容；新列视为 NULL），而不是 500——部署顺序（先应用
+ * 迁移再部署代码，见 docs/DEPLOY_CLOUDFLARE.md）之外，旧夹具/旧库
+ * 也能继续工作。写路径遇此错误且要写的值为空时同样可回退；要写
+ * 非空值时须报 503 提示先应用迁移，不得静默丢弃用户输入。
+ */
+export function isMissingColumnError(e: unknown): boolean {
+  const m = e instanceof Error ? e.message : String(e);
+  // 读路径：`no such column: <列>`；写路径（INSERT/UPDATE 引用不存在的列）：
+  // `table <表> has no column named <列>`。
+  return /no such column|has no column named/i.test(m);
+}
+
 /** One-time seed from the reviewed static seed files. Idempotent. */
 export async function seedIfEmpty(db: D1Like): Promise<void> {
   const row = await db.prepare("SELECT COUNT(*) AS n FROM platforms").first<{ n: number }>();
@@ -67,11 +82,13 @@ export async function seedIfEmpty(db: D1Like): Promise<void> {
     await db
       .prepare(
         `INSERT OR IGNORE INTO platforms (id, slug, name, brand_name, category, tagline, description, official_url, affiliate_url, brand_color, logo_path, logo_kind, logo_source, featured, sort_order, active)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'jb8', 'JB8.ai 二次设计展示素材（首字母标 + 文字字标，不复制官方图形商标）', ?, ?, 1)`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
       )
       .bind(
         `seed_${p.slug}`, p.slug, p.name, p.name, p.category, p.tagline, p.description,
-        p.officialUrl, p.affiliateUrl ?? "", p.brandColor, `/platforms/${p.slug}.svg`,
+        p.officialUrl, p.affiliateUrl ?? "", p.brandColor, p.logoPath ?? `/platforms/${p.slug}.svg`,
+        p.logoKind ?? "jb8",
+        p.logoSource ?? "JB8.ai 二次设计展示素材（首字母标 + 文字字标，不复制官方图形商标）",
         p.featured ? 1 : 0, sortOrder,
       )
       .run();
@@ -98,36 +115,22 @@ export async function seedIfEmpty(db: D1Like): Promise<void> {
       .bind(slot.id, slot.code, slot.name, slot.placement, JSON.stringify(slot.sizes))
       .run();
   }
-  for (const ad of ADS_SAMPLE) {
-    const slot = AD_SLOTS.find((s) => s.code === ad.slotCode);
-    if (!slot) continue;
-    await db
-      .prepare(
-        `INSERT OR IGNORE INTO ad_creatives (id, slot_id, advertiser, title, body, image_url, target_url, locale, status, version)
-         VALUES (?, ?, ?, ?, ?, '', ?, 'zh-CN', 'approved', 1)`,
-      )
-      .bind(ad.id, slot.id, ad.advertiser, ad.title, ad.description, ad.targetUrl)
-      .run();
-    await db
-      .prepare(
-        `INSERT OR IGNORE INTO ad_campaigns (id, name, slot_id, creative_id, status, starts_at, ends_at, priority, weight, device, locale)
-         VALUES (?, ?, ?, ?, 'active', NULL, NULL, 0, 1, 'all', '')`,
-      )
-      .bind(`camp_${ad.id}`, ad.title, slot.id, ad.id)
-      .run();
-  }
+  // 注意（2026-11-25 质量审计）：不再往 ad_creatives/ad_campaigns 里种任何
+  // 示例广告。广告只由后台人工创建；无广告时前台广告位直接隐藏。
+  // 旧代码曾把 ADS_SAMPLE（含虚构“示例广告主”）INSERT OR IGNORE 进空库，
+  // 等于用假广告主冒充真实投放，已删除。广告位定义（AD_SLOTS）仍正常种。
   for (const c of COMMUNITIES) {
     await db
-      .prepare("INSERT OR IGNORE INTO communities (slug, name, url, enabled, sort_order) VALUES (?, ?, ?, ?, ?)")
-      .bind(c.slug, c.name, c.url, c.enabled ? 1 : 0, c.sortOrder)
+      .prepare("INSERT OR IGNORE INTO communities (slug, name, url, enabled, sort_order, icon) VALUES (?, ?, ?, ?, ?, ?)")
+      .bind(c.slug, c.name, c.url, c.enabled ? 1 : 0, c.sortOrder, c.icon)
       .run();
   }
   const chains: Array<[string, string, string[]]> = [
-    ["btc", "Bitcoin", ["https://blockstream.info/api"]],
-    ["eth", "Ethereum", ["https://ethereum.publicnode.com", "https://rpc.ankr.com/eth"]],
-    ["tron", "TRON", ["https://api.trongrid.io", "https://api.tronscan.org"]],
+    ["btc", "Bitcoin", ["https://blockstream.info/api", "https://mempool.space/api", "https://btcscan.org/api"]],
+    ["eth", "Ethereum", ["https://ethereum.publicnode.com", "https://eth.drpc.org", "https://1rpc.io/eth"]],
+    ["tron", "TRON", ["https://api.trongrid.io", "https://apilist.tronscanapi.com"]],
     ["bsc", "BNB Smart Chain", ["https://bsc-dataseed.binance.org", "https://bsc.publicnode.com"]],
-    ["solana", "Solana", ["https://solana.publicnode.com", "https://rpc.ankr.com/solana", "https://api.mainnet-beta.solana.com"]],
+    ["solana", "Solana", ["https://solana.publicnode.com", "https://api.mainnet-beta.solana.com"]],
   ];
   for (const [chain, name, urls] of chains) {
     await db
@@ -135,12 +138,20 @@ export async function seedIfEmpty(db: D1Like): Promise<void> {
       .bind(chain, name, JSON.stringify(urls))
       .run();
   }
-  const glossary = ["JB8.ai", "Binance", "OKX", "Bybit", "Coinbase", "Kraken", "Upbit", "Bitget", "KuCoin", "Gate.io", "Cwallet", "1inch", "PancakeSwap", "GMX", "Uniswap", "Hyperliquid", "GMGN", "TokenPocket", "imToken", "MetaMask", "Aster", "BC.GAME", "Stake", "Shuffle", "Thrill", "BK8", "BetFury", "Betpanda", "Rainbet", "Cloudbet", "Dexsport", "Roobet", "BTC", "ETH", "USDT", "TRX", "BNB", "SOL", "Etherscan", "CoinGecko", "CoinMarketCap", "DefiLlama", "DEX Screener", "DappRadar", "CryptoPanic", "Telegram", "TikTok", "YouTube", "X", "Facebook", "Instagram", "Threads", "WhatsApp"];
+  const glossary = ["JB8.ai", "Binance", "OKX", "Bybit", "Coinbase", "Kraken", "Upbit", "Bitget", "KuCoin", "Gate.io", "Cwallet", "1inch", "Pancake", "GMX", "Uniswap", "Hyperliquid", "TokenPocket", "imToken", "MetaMask", "Aster", "BC.GAME", "Stake", "Shuffle", "Thrill", "BetFury", "Betpanda", "Rainbet", "Cloudbet", "Dexsport", "Roobet", "BTC", "ETH", "USDT", "TRX", "BNB", "SOL", "Etherscan", "CoinGecko", "CoinMarketCap", "DefiLlama", "DEX Screener", "DappRadar", "CryptoPanic", "Telegram", "TikTok", "YouTube", "X", "Facebook", "Instagram", "Threads", "WhatsApp"];
   for (const term of glossary) {
     await db.prepare("INSERT OR IGNORE INTO glossary (term, protected, note) VALUES (?, 1, '专有名词，翻译时不得改动')").bind(term).run();
   }
-  await db.prepare("INSERT OR IGNORE INTO system_settings (key, value) VALUES ('default_locale', 'zh-CN')").run();
-  await db.prepare("INSERT OR IGNORE INTO system_settings (key, value) VALUES ('fallback_locale', 'zh-CN')").run();
+  // 旧独立键 default_locale / fallback_locale 自 F 组 2026-11-26（G2 统一）起
+  // 不再播种：它们从未被任何代码读取，与 language_settings JSON 并存只会
+  // 造成“两处默认值不一致”的混乱；唯一事实来源是 language_settings
+  //（lib/site-config.ts getLanguageSettings）。历史库里的旧行视为遗留，不再读取。
   await db.prepare("INSERT OR IGNORE INTO system_settings (key, value) VALUES ('translation_provider', 'mymemory')").run();
   await db.prepare("INSERT OR IGNORE INTO system_settings (key, value) VALUES ('site_name', 'JB8.ai')").run();
+  // 市场行情后台配置（G3，2026-11-26）：币种清单与刷新间隔；空字符串 = 用内置默认。
+  // 种子只在空库时跑（本函数开头即 return），已有库缺键时 getMarketConfig 回默认，
+  // 管理员在系统设置页首次保存后即建键——无须迁移。
+  await db.prepare("INSERT OR IGNORE INTO system_settings (key, value) VALUES ('market_coins_default', '')").run();
+  await db.prepare("INSERT OR IGNORE INTO system_settings (key, value) VALUES ('market_coins_expanded', '')").run();
+  await db.prepare("INSERT OR IGNORE INTO system_settings (key, value) VALUES ('market_refresh_seconds', '30')").run();
 }

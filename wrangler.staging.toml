@@ -1,0 +1,45 @@
+# Cloudflare Workers 配置 — JB8.ai 测试环境（Logo 替换轮 B 组，2026-11-30）。
+# 仅 staging 用：worker 名 jb8-ai-staging，绝不碰正式站 jb8-ai。
+# 其余绑定照抄生产 wrangler.toml：读生产 D1 做展示、不写生产数据；
+# R2 沿用 jb8-ai-uploads（staging 不上传）；自引用服务绑定指向自身。
+# 运行期变量 STAGING="1"：服务端路由（/api/track/*、/api/ads/*、
+# /api/affiliate/click）据此短路，拒绝一切写生产 D1 的行为。
+# 构建期另须 NEXT_PUBLIC_STAGING=1（打进浏览器 bundle，供客户端埋点
+# 组件跳过上报）与 NEXT_PUBLIC_SITE_URL=https://jb8-ai-staging.tronglanh39.workers.dev。
+# 部署命令（不要用正式站 deploy.py）：
+#   NEXT_PUBLIC_STAGING=1 NEXT_PUBLIC_SITE_URL=https://jb8-ai-staging.tronglanh39.workers.dev npm run cf:build
+#   python3 scripts/cf-run.py deploy --config wrangler.staging.toml
+name = "jb8-ai-staging"
+compatibility_date = "2026-11-01"
+compatibility_flags = ["nodejs_compat", "global_fetch_strictly_public"]
+
+main = ".open-next/worker.js"
+
+[assets]
+binding = "ASSETS"
+directory = ".open-next/assets"
+
+# OpenNext 增量缓存的自引用服务绑定（指向 staging 自身，不指生产 worker）。
+[[services]]
+binding = "WORKER_SELF_REFERENCE"
+service = "jb8-ai-staging"
+
+# 生产 D1（只读展示；写路径由 lib/staging.ts 的 STAGING 开关在服务端短路）。
+# 2026-11-30 已改绑：旧绑定为生产 D1 jb8-ai（31ac45d1-16c7-4019-9e15-c8cfbe007b0f，
+# 只读展示）；新绑定为专用 staging D1 jb8-ai-staging，种子为 2026-11-30 15:17
+# 生产导出（d1-jb8-ai-20261130-1517.sql，84 表 / 3795 INSERT；7 条超长
+# audit_logs 行因 D1 单语句 60–100KB 上限未导入，见 docs/MIGRATION_QUEUE_20261130.md）。
+[[d1_databases]]
+binding = "DB"
+database_name = "jb8-ai-staging"
+database_id = "afb2bf95-25b1-4820-a561-6387b6ce2c1c"
+
+# R2（沿用生产桶；staging 不做上传写操作）。
+[[r2_buckets]]
+binding = "UPLOADS"
+bucket_name = "jb8-ai-uploads"
+
+[vars]
+STAGING = "1"
+NEXT_PUBLIC_STAGING = "1"
+NEXT_PUBLIC_SITE_URL = "https://jb8-ai-staging.tronglanh39.workers.dev"

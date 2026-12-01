@@ -1,0 +1,110 @@
+{
+  "base": "http://localhost:3000 (pre-fix baseline)",
+  "at": "2026-11-30T07:06+08:00",
+  "lighthouse": [
+    {
+      "page": "/en",
+      "perf": 59,
+      "a11y": 93,
+      "lcpMs": 3512,
+      "cls": 0,
+      "fcpMs": 1405,
+      "tbtMs": 3900
+    },
+    {
+      "page": "/zh-CN/apps",
+      "perf": 74,
+      "a11y": 97,
+      "lcpMs": 1353,
+      "cls": 0,
+      "fcpMs": 1353,
+      "tbtMs": 1420
+    },
+    {
+      "page": "/zh-CN/community",
+      "perf": 72,
+      "a11y": 96,
+      "lcpMs": 1520,
+      "cls": 0,
+      "fcpMs": 1520,
+      "tbtMs": 1833
+    },
+    {
+      "page": "/zh-CN/explorer/result",
+      "perf": 73,
+      "a11y": 96,
+      "lcpMs": 1243,
+      "cls": 0,
+      "fcpMs": 1243,
+      "tbtMs": 1681
+    },
+    {
+      "page": "/zh-CN/platform/bybit",
+      "perf": 64,
+      "a11y": 96,
+      "lcpMs": 3466,
+      "cls": 0,
+      "fcpMs": 1192,
+      "tbtMs": 1851
+    },
+    {
+      "page": "/zh-CN",
+      "perf": 56,
+      "a11y": 93,
+      "lcpMs": 4029,
+      "cls": 0,
+      "fcpMs": 1346,
+      "tbtMs": 4399
+    }
+  ],
+  "axe": [
+    {
+      "page": "en",
+      "violations": 1,
+      "critical": 0,
+      "serious": 0,
+      "moderate": 1,
+      "minor": 0
+    },
+    {
+      "page": "zh-CN-apps",
+      "violations": 0,
+      "critical": 0,
+      "serious": 0,
+      "moderate": 0,
+      "minor": 0
+    },
+    {
+      "page": "zh-CN-community",
+      "violations": 0,
+      "critical": 0,
+      "serious": 0,
+      "moderate": 0,
+      "minor": 0
+    },
+    {
+      "page": "zh-CN-explorer-result",
+      "violations": 3,
+      "critical": 0,
+      "serious": 0,
+      "moderate": 3,
+      "minor": 0
+    },
+    {
+      "page": "zh-CN-platform-bybit",
+      "violations": 0,
+      "critical": 0,
+      "serious": 0,
+      "moderate": 0,
+      "minor": 0
+    },
+    {
+      "page": "zh-CN",
+      "violations": 1,
+      "critical": 0,
+      "serious": 0,
+      "moderate": 1,
+      "minor": 0
+    }
+  ]
+}

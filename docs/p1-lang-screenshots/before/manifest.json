@@ -1,0 +1,98 @@
+[
+  {
+    "page": "en-home",
+    "url": "/en",
+    "status": 200,
+    "htmlLang": "en",
+    "htmlDir": "ltr",
+    "shot": "docs/p1-lang-screenshots/before/en-home.png"
+  },
+  {
+    "page": "zh-home",
+    "url": "/zh-CN",
+    "status": 200,
+    "htmlLang": "zh-CN",
+    "htmlDir": "ltr",
+    "shot": "docs/p1-lang-screenshots/before/zh-home.png"
+  },
+  {
+    "page": "en-apps",
+    "url": "/en/apps",
+    "status": 200,
+    "htmlLang": "zh-CN",
+    "htmlDir": "",
+    "shot": "docs/p1-lang-screenshots/before/en-apps.png"
+  },
+  {
+    "page": "zh-apps",
+    "url": "/zh-CN/apps",
+    "status": 200,
+    "htmlLang": "zh-CN",
+    "htmlDir": "ltr",
+    "shot": "docs/p1-lang-screenshots/before/zh-apps.png"
+  },
+  {
+    "page": "en-apps-dex",
+    "url": "/en/apps/dex",
+    "status": 200,
+    "htmlLang": "en",
+    "htmlDir": "ltr",
+    "shot": "docs/p1-lang-screenshots/before/en-apps-dex.png"
+  },
+  {
+    "page": "en-platform-bybit",
+    "url": "/en/platform/bybit",
+    "status": 200,
+    "htmlLang": "en",
+    "htmlDir": "ltr",
+    "shot": "docs/p1-lang-screenshots/before/en-platform-bybit.png"
+  },
+  {
+    "page": "zh-platform-bybit",
+    "url": "/zh-CN/platform/bybit",
+    "status": 200,
+    "htmlLang": "zh-CN",
+    "htmlDir": "ltr",
+    "shot": "docs/p1-lang-screenshots/before/zh-platform-bybit.png"
+  },
+  {
+    "page": "en-community",
+    "url": "/en/community",
+    "status": 200,
+    "htmlLang": "en",
+    "htmlDir": "ltr",
+    "shot": "docs/p1-lang-screenshots/before/en-community.png"
+  },
+  {
+    "page": "zh-community",
+    "url": "/zh-CN/community",
+    "status": 200,
+    "htmlLang": "zh-CN",
+    "htmlDir": "ltr",
+    "shot": "docs/p1-lang-screenshots/before/zh-community.png"
+  },
+  {
+    "page": "en-community-new",
+    "url": "/en/community/new",
+    "status": 200,
+    "htmlLang": "en",
+    "htmlDir": "ltr",
+    "shot": "docs/p1-lang-screenshots/before/en-community-new.png"
+  },
+  {
+    "page": "ar-apps",
+    "url": "/ar/apps",
+    "status": 200,
+    "htmlLang": "ar",
+    "htmlDir": "rtl",
+    "shot": "docs/p1-lang-screenshots/before/ar-apps.png"
+  },
+  {
+    "page": "en-login",
+    "url": "/en/login",
+    "status": 200,
+    "htmlLang": "en",
+    "htmlDir": "ltr",
+    "shot": "docs/p1-lang-screenshots/before/en-login.png"
+  }
+]

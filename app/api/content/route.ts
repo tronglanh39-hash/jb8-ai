@@ -1,11 +1,18 @@
 import { NextResponse } from "next/server";
 import { getDb, seedIfEmpty } from "@/lib/d1";
 import { PLATFORMS, PLATFORM_CATEGORIES } from "@/lib/data/platforms";
+import { normalizeAffiliateUrl } from "@/lib/link-fallback";
 import { SITES } from "@/lib/data/sites";
 import { AD_SLOTS, ADS_SAMPLE } from "@/lib/data/ads";
 import { COMMUNITIES } from "@/lib/data/communities";
 
 export const dynamic = "force-dynamic";
+
+// 公开内容短缓存（V3.8 P0-5）：s-maxage=60，与前台 revalidate=60 对齐；
+// 后台写后主动失效由 F 组在写接口加 revalidatePath（见协调说明）。
+const CACHE_HEADERS = {
+  "Cache-Control": "public, s-maxage=60, stale-while-revalidate=30",
+};
 
 const TYPES = ["platforms", "fun_sites", "communities", "articles", "ad_slots"] as const;
 
@@ -23,12 +30,12 @@ export async function GET(req: Request) {
     return NextResponse.json({ ok: false, error: { code: "VALIDATION", message: `type 须为 ${TYPES.join(" / ")} 之一` } }, { status: 400 });
   }
   const db = getDb();
-  if (!db) return NextResponse.json({ ok: true, data: fallback(type, category), source: "static" });
+  if (!db) return NextResponse.json({ ok: true, data: fallback(type, category), source: "static" }, { headers: CACHE_HEADERS });
 
   try {
     await seedIfEmpty(db);
   } catch {
-    return NextResponse.json({ ok: true, data: fallback(type, category), source: "static" });
+    return NextResponse.json({ ok: true, data: fallback(type, category), source: "static" }, { headers: CACHE_HEADERS });
   }
 
   if (type === "platforms") {
@@ -55,7 +62,7 @@ export async function GET(req: Request) {
         })),
       },
       source: "d1",
-    });
+    }, { headers: CACHE_HEADERS });
   }
   if (type === "fun_sites") {
     const conds = ["deleted_at IS NULL", "status = 'approved'"];
@@ -64,24 +71,26 @@ export async function GET(req: Request) {
     const { results } = await db
       .prepare(`SELECT id, slug, title, summary, url, category, cover_color, logo_path, views, likes, featured, sort_order FROM fun_sites WHERE ${conds.join(" AND ")} ORDER BY sort_order, created_at DESC`)
       .bind(...args).all<Record<string, unknown>>();
-    return NextResponse.json({ ok: true, data: { items: results }, source: "d1" });
+    return NextResponse.json({ ok: true, data: { items: results }, source: "d1" }, { headers: CACHE_HEADERS });
   }
   if (type === "communities") {
     const { results } = await db.prepare("SELECT slug, name, url, enabled, sort_order, icon FROM communities ORDER BY sort_order").all<Record<string, unknown>>();
-    return NextResponse.json({ ok: true, data: { items: results }, source: "d1" });
+    return NextResponse.json({ ok: true, data: { items: results }, source: "d1" }, { headers: CACHE_HEADERS });
   }
   if (type === "articles") {
-    const conds = ["deleted_at IS NULL", "status = 'published'"];
+    // 合并后唯一表 cms_articles / cms_article_translations；响应字段形态不变
+    //（title 取已发布翻译 h1，否则 seo_title，否则 slug；body 取 body_markdown）。
+    const conds = ["a.deleted_at IS NULL", "a.status = 'published'", "a.category != 'legal'"];
     const args: unknown[] = [];
     if (category) { conds.push("category = ?"); args.push(category); }
     const { results } = await db
-      .prepare(`SELECT a.*, t.title AS t_title, t.body AS t_body FROM articles a LEFT JOIN article_translations t ON t.article_id = a.id AND t.locale = ? AND t.status = 'published' WHERE ${conds.join(" AND ")} ORDER BY published_at DESC`)
+      .prepare(`SELECT a.id, a.slug, a.category, a.status, a.author, a.publish_at, a.created_at, a.updated_at, t.h1 AS t_h1, t.seo_title AS t_seo_title, t.body_markdown AS t_body_markdown FROM cms_articles a LEFT JOIN cms_article_translations t ON t.article_id = a.id AND t.locale = ? AND t.status = 'published' WHERE ${conds.join(" AND ")} ORDER BY publish_at DESC`)
       .bind(locale, ...args).all<Record<string, unknown>>();
     return NextResponse.json({
       ok: true,
-      data: { items: results.map((a) => ({ ...a, title: (a.t_title as string) || a.title, body: (a.t_body as string) || a.body })) },
+      data: { items: results.map((a) => ({ ...a, title: (a.t_h1 as string) || (a.t_seo_title as string) || a.slug, body: (a.t_body_markdown as string) || "" })) },
       source: "d1",
-    });
+    }, { headers: CACHE_HEADERS });
   }
   // ad_slots：广告位 + 该位 active 活动（素材须 approved）。
   const { results: slots } = await db
@@ -90,10 +99,10 @@ export async function GET(req: Request) {
   const { results: campaigns } = await db
     .prepare(`SELECT c.*, cr.title AS creative_title, cr.body AS creative_body, cr.image_url, cr.target_url, cr.advertiser
       FROM ad_campaigns c JOIN ad_creatives cr ON cr.id = c.creative_id AND cr.status = 'approved'
-      WHERE c.status = 'active' AND (c.starts_at IS NULL OR c.starts_at <= datetime('now')) AND (c.ends_at IS NULL OR c.ends_at >= datetime('now'))
+      WHERE c.status = 'active' AND (c.starts_at IS NULL OR datetime(c.starts_at) <= datetime('now')) AND (c.ends_at IS NULL OR datetime(c.ends_at) >= datetime('now'))
       ORDER BY c.priority DESC, c.weight DESC`)
     .all<Record<string, unknown>>();
-  return NextResponse.json({ ok: true, data: { items: slots, campaigns }, source: "d1" });
+  return NextResponse.json({ ok: true, data: { items: slots, campaigns }, source: "d1" }, { headers: CACHE_HEADERS });
 }
 
 function fallback(type: string, category: string): unknown {
@@ -103,7 +112,7 @@ function fallback(type: string, category: string): unknown {
       items: PLATFORMS.filter((p) => p.active && (!category || p.category === category)).map((p) => ({
         id: `seed_${p.slug}`, slug: p.slug, name: p.name, brand_name: p.name, category: p.category,
         tagline: p.tagline, description: p.description, official_url: p.officialUrl,
-        affiliate_url: p.affiliateUrl ?? "", brand_color: p.brandColor,
+        affiliate_url: normalizeAffiliateUrl(p.affiliateUrl ?? "", p.officialUrl), brand_color: p.brandColor,
         logo_path: `/platforms/${p.slug}.svg`, logo_kind: "jb8", featured: p.featured ? 1 : 0,
         sort_order: p.sortOrder, active: 1,
       })),

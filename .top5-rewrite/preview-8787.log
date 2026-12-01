@@ -1,0 +1,550 @@
+
+> jb8-ai@0.1.0 cf:preview
+> opennextjs-cloudflare preview
+
+
+┌───────────────────────────────┐
+│ OpenNext — Cloudflare preview │
+└───────────────────────────────┘
+
+[33m▲ [43;33m[[43;30mWARNING[43;33m][0m [1mProxy environment variables detected. We'll use your proxy for fetch requests.[0m
+
+
+Incremental cache does not need populating
+Tag cache does not need populating
+
+ ⛅️ wrangler 4.168.0 (update available 4.169.0)
+───────────────────────────────────────────────
+Your Worker has access to the following bindings:
+Binding                                                                   Resource                  Mode
+env.DB (jb8-ai)                                                           D1 Database               local
+env.UPLOADS (jb8-ai-uploads)                                              R2 Bucket                 local
+env.WORKER_SELF_REFERENCE (jb8-ai)                                        Worker                    local [connected]
+env.ASSETS                                                                Assets                    local
+env.NEXT_PUBLIC_SITE_URL ("https://jb8-ai.tronglanh39.workers.dev")       Environment Variable      local
+
+
+Service bindings, Durable Object bindings, and Tail consumers connect to other Wrangler or Vite dev processes running locally, with their connection status indicated by [connected] or [not connected]. For more details, refer to https://developers.cloudflare.com/workers/runtime-apis/bindings/service-bindings/#local-development
+
+⎔ Starting local server...
+[wrangler:info] Ready on http://localhost:8787
+[wrangler:info] GET /api/health 200 OK (546ms)
+[wrangler:info] GET /zh-CN/articles/top-5-asian-online-casinos-2026 200 OK (577ms)
+[wrangler:info] GET /_next/static/media/07a39a8a4660cc7c-s.p.0r6juujl39pe6.woff2 200 OK (169ms)
+[wrangler:info] GET /_next/static/chunks/2cyo39i213ra5.css 200 OK (161ms)
+[wrangler:info] GET /_next/static/media/605ce01b664af129-s.p.0wgildi0cnwt9.woff2 200 OK (161ms)
+[wrangler:info] GET /_next/static/chunks/3s2lzfajbfz-x.css 200 OK (162ms)
+[wrangler:info] GET /articles/top5-casinos-2026/cover.svg 200 OK (162ms)
+[wrangler:info] GET /flags/zh-cn.svg 200 OK (101ms)
+[wrangler:info] GET /_next/static/chunks/310vm2bl3xxpt.js 200 OK (20ms)
+[wrangler:info] GET /_next/static/chunks/1d-3ziz_810o8.js 200 OK (25ms)
+[wrangler:info] GET /_next/static/chunks/3qfy96eoyh-ek.js 200 OK (186ms)
+[wrangler:info] GET /_next/static/chunks/3uofvzts0gknp.js 200 OK (174ms)
+[wrangler:info] GET /_next/static/chunks/39_j1bdzreq0m.js 200 OK (191ms)
+[wrangler:info] GET /_next/static/chunks/0gy1dczh8t-w0.js 200 OK (191ms)
+[wrangler:info] GET /_next/static/chunks/turbopack-2u1d16houkiyo.js 200 OK (190ms)
+[wrangler:info] GET /_next/static/chunks/1t4nkn2gtn1im.js 200 OK (128ms)
+[wrangler:info] GET /_next/static/chunks/3_fqffmnp_nma.js 200 OK (74ms)
+[wrangler:info] GET /_next/static/chunks/1zli4rz2c8ym4.js 200 OK (86ms)
+[wrangler:info] GET /_next/static/chunks/2mmqf8h1j1dtr.js 200 OK (85ms)
+[wrangler:info] POST /api/cms-articles/top-5-asian-online-casinos-2026/view 200 OK (114ms)
+[wrangler:info] GET /zh-CN/articles 200 OK (356ms)
+[wrangler:info] GET /zh-CN 200 OK (363ms)
+[wrangler:info] GET /zh-CN/login 200 OK (360ms)
+[wrangler:info] GET /api/notifications/unread 401 Unauthorized (373ms)
+[wrangler:info] GET /api/ads/popup/serve 200 OK (386ms)
+[wrangler:info] POST /api/track/pageview 200 OK (402ms)
+[wrangler:info] GET /zh-CN/login 200 OK (275ms)
+[wrangler:info] GET /zh-CN/articles 200 OK (302ms)
+[wrangler:info] GET /zh-CN 200 OK (284ms)
+[wrangler:info] GET /zh-CN/apps 200 OK (103ms)
+[wrangler:info] GET /zh-CN/community 200 OK (104ms)
+[wrangler:info] GET /zh-CN/apps 200 OK (75ms)
+[wrangler:info] GET /zh-CN/community 200 OK (169ms)
+[wrangler:info] GET /zh-CN/articles/top-5-asian-online-casinos-2026 200 OK (366ms)
+[wrangler:info] GET /zh-CN/articles/top-5-asian-online-casinos-2026 200 OK (107ms)
+[wrangler:info] GET /_next/static/chunks/2cyo39i213ra5.css 200 OK (108ms)
+[wrangler:info] GET /_next/static/media/07a39a8a4660cc7c-s.p.0r6juujl39pe6.woff2 200 OK (111ms)
+[wrangler:info] GET /_next/static/media/605ce01b664af129-s.p.0wgildi0cnwt9.woff2 200 OK (110ms)
+[wrangler:info] GET /_next/static/chunks/3s2lzfajbfz-x.css 200 OK (107ms)
+[wrangler:info] GET /articles/top5-casinos-2026/cover.svg 200 OK (106ms)
+[wrangler:info] GET /flags/zh-cn.svg 200 OK (99ms)
+[wrangler:info] GET /_next/static/chunks/310vm2bl3xxpt.js 200 OK (66ms)
+[wrangler:info] GET /_next/static/chunks/1d-3ziz_810o8.js 200 OK (82ms)
+[wrangler:info] GET /_next/static/chunks/turbopack-2u1d16houkiyo.js 200 OK (158ms)
+[wrangler:info] GET /_next/static/chunks/3qfy96eoyh-ek.js 200 OK (159ms)
+[wrangler:info] GET /_next/static/chunks/39_j1bdzreq0m.js 200 OK (162ms)
+[wrangler:info] GET /_next/static/chunks/0gy1dczh8t-w0.js 200 OK (162ms)
+[wrangler:info] GET /_next/static/chunks/3uofvzts0gknp.js 200 OK (123ms)
+[wrangler:info] GET /_next/static/chunks/1t4nkn2gtn1im.js 200 OK (33ms)
+[wrangler:info] GET /_next/static/chunks/3_fqffmnp_nma.js 200 OK (65ms)
+[wrangler:info] GET /_next/static/chunks/1zli4rz2c8ym4.js 200 OK (22ms)
+[wrangler:info] GET /_next/static/chunks/2mmqf8h1j1dtr.js 200 OK (73ms)
+[wrangler:info] POST /api/cms-articles/top-5-asian-online-casinos-2026/view 200 OK (155ms)
+[wrangler:info] GET /zh-CN/login 200 OK (347ms)
+[wrangler:info] GET /zh-CN 200 OK (359ms)
+[wrangler:info] GET /zh-CN/community 200 OK (350ms)
+[wrangler:info] GET /zh-CN/apps 200 OK (355ms)
+[wrangler:info] GET /api/ads/popup/serve 200 OK (377ms)
+[wrangler:info] GET /api/notifications/unread 401 Unauthorized (317ms)
+[wrangler:info] POST /api/track/pageview 200 OK (305ms)
+[wrangler:info] GET /zh-CN/apps 200 OK (291ms)
+[wrangler:info] GET /zh-CN/articles 200 OK (303ms)
+[wrangler:info] GET /zh-CN 200 OK (300ms)
+[wrangler:info] GET /zh-CN/community 200 OK (296ms)
+[wrangler:info] GET /zh-CN/login 200 OK (66ms)
+[wrangler:info] GET /zh-CN/articles 200 OK (100ms)
+[wrangler:info] GET /articles/top5-casinos-2026/m88-sponsorship.png 200 OK (30ms)
+[wrangler:info] GET /articles/top5-casinos-2026/bk8-sponsorship.jpg 200 OK (13ms)
+[wrangler:info] GET /articles/top5-casinos-2026/fun88-sponsorship.jpg 200 OK (13ms)
+[wrangler:info] GET /articles/top5-casinos-2026/pinnacle-sponsorship.jpg 200 OK (16ms)
+[wrangler:info] GET /articles/top5-casinos-2026/mk-sponsorship.jpg 200 OK (11ms)
+[wrangler:info] GET /zh-CN/articles/top-5-asian-online-casinos-2026 200 OK (69ms)
+[wrangler:info] GET /_next/static/media/605ce01b664af129-s.p.0wgildi0cnwt9.woff2 200 OK (75ms)
+[wrangler:info] GET /articles/top5-casinos-2026/cover.svg 200 OK (75ms)
+[wrangler:info] GET /_next/static/media/07a39a8a4660cc7c-s.p.0r6juujl39pe6.woff2 200 OK (76ms)
+[wrangler:info] GET /flags/zh-cn.svg 200 OK (7ms)
+[wrangler:info] GET /_next/static/chunks/2cyo39i213ra5.css 200 OK (10ms)
+[wrangler:info] GET /_next/static/chunks/3s2lzfajbfz-x.css 200 OK (10ms)
+[wrangler:info] GET /_next/static/chunks/310vm2bl3xxpt.js 200 OK (8ms)
+[wrangler:info] GET /_next/static/chunks/0gy1dczh8t-w0.js 200 OK (81ms)
+[wrangler:info] GET /_next/static/chunks/turbopack-2u1d16houkiyo.js 200 OK (81ms)
+[wrangler:info] GET /_next/static/chunks/1d-3ziz_810o8.js 200 OK (82ms)
+[wrangler:info] GET /_next/static/chunks/39_j1bdzreq0m.js 200 OK (82ms)
+[wrangler:info] GET /_next/static/chunks/3qfy96eoyh-ek.js 200 OK (109ms)
+[wrangler:info] GET /_next/static/chunks/3uofvzts0gknp.js 200 OK (106ms)
+[wrangler:info] GET /_next/static/chunks/1t4nkn2gtn1im.js 200 OK (16ms)
+[wrangler:info] GET /_next/static/chunks/3_fqffmnp_nma.js 200 OK (16ms)
+[wrangler:info] GET /_next/static/chunks/1zli4rz2c8ym4.js 200 OK (10ms)
+[wrangler:info] GET /_next/static/chunks/2mmqf8h1j1dtr.js 200 OK (12ms)
+[wrangler:info] POST /api/cms-articles/top-5-asian-online-casinos-2026/view 200 OK (104ms)
+[wrangler:info] GET /zh-CN/articles 200 OK (163ms)
+[wrangler:info] GET /zh-CN 200 OK (214ms)
+[wrangler:info] GET /zh-CN/login 200 OK (211ms)
+[wrangler:info] GET /api/notifications/unread 401 Unauthorized (224ms)
+[wrangler:info] GET /api/ads/popup/serve 200 OK (225ms)
+[wrangler:info] POST /api/track/pageview 200 OK (173ms)
+[wrangler:info] GET /zh-CN/login 200 OK (158ms)
+[wrangler:info] GET /zh-CN/articles 200 OK (168ms)
+[wrangler:info] GET /zh-CN 200 OK (158ms)
+[wrangler:info] GET /zh-CN/community 200 OK (29ms)
+[wrangler:info] GET /zh-CN/apps 200 OK (97ms)
+[wrangler:info] GET /zh-CN/community 200 OK (158ms)
+[wrangler:info] GET /zh-CN/apps 200 OK (135ms)
+[wrangler:info] GET /flags/gb.svg 200 OK (5ms)
+[wrangler:info] GET /flags/jp.svg 200 OK (11ms)
+[wrangler:info] GET /flags/kr.svg 200 OK (9ms)
+[wrangler:info] GET /flags/zh-tw.svg 200 OK (19ms)
+[wrangler:info] GET /flags/th.svg 200 OK (18ms)
+[wrangler:info] GET /flags/es.svg 200 OK (18ms)
+[wrangler:info] GET /flags/sa.svg 200 OK (14ms)
+[wrangler:info] GET /flags/fr.svg 200 OK (10ms)
+[wrangler:info] GET /zh-CN/login 200 OK (43ms)
+[wrangler:info] GET /_next/static/chunks/00509l-ecmqrf.js 200 OK (10ms)
+[wrangler:info] GET /_next/static/chunks/00509l-ecmqrf.js 304 Not Modified (6ms)
+[wrangler:info] GET /api/ads/popup/serve 200 OK (96ms)
+[wrangler:info] POST /api/track/pageview 200 OK (166ms)
+[wrangler:info] GET /zh-CN/articles/top-5-asian-online-casinos-2026 200 OK (52ms)
+[wrangler:info] GET /_next/static/chunks/3s2lzfajbfz-x.css 304 Not Modified (19ms)
+[wrangler:info] GET /articles/top5-casinos-2026/cover.svg 304 Not Modified (19ms)
+[wrangler:info] GET /_next/static/media/07a39a8a4660cc7c-s.p.0r6juujl39pe6.woff2 304 Not Modified (32ms)
+[wrangler:info] GET /_next/static/media/605ce01b664af129-s.p.0wgildi0cnwt9.woff2 304 Not Modified (31ms)
+[wrangler:info] GET /_next/static/chunks/2cyo39i213ra5.css 304 Not Modified (22ms)
+[wrangler:info] GET /flags/zh-cn.svg 304 Not Modified (13ms)
+[wrangler:info] GET /_next/static/chunks/310vm2bl3xxpt.js 304 Not Modified (85ms)
+[wrangler:info] GET /_next/static/chunks/0gy1dczh8t-w0.js 304 Not Modified (98ms)
+[wrangler:info] GET /_next/static/chunks/turbopack-2u1d16houkiyo.js 304 Not Modified (98ms)
+[wrangler:info] GET /_next/static/chunks/1d-3ziz_810o8.js 304 Not Modified (98ms)
+[wrangler:info] GET /_next/static/chunks/39_j1bdzreq0m.js 304 Not Modified (99ms)
+[wrangler:info] GET /_next/static/chunks/3qfy96eoyh-ek.js 304 Not Modified (114ms)
+[wrangler:info] GET /_next/static/chunks/3uofvzts0gknp.js 304 Not Modified (99ms)
+[wrangler:info] GET /_next/static/chunks/1t4nkn2gtn1im.js 304 Not Modified (10ms)
+[wrangler:info] GET /_next/static/chunks/3_fqffmnp_nma.js 304 Not Modified (16ms)
+[wrangler:info] GET /_next/static/chunks/1zli4rz2c8ym4.js 304 Not Modified (68ms)
+[wrangler:info] GET /_next/static/chunks/2mmqf8h1j1dtr.js 304 Not Modified (70ms)
+[wrangler:info] POST /api/cms-articles/top-5-asian-online-casinos-2026/view 200 OK (117ms)
+[wrangler:info] POST /api/track/pageview 200 OK (219ms)
+[wrangler:info] GET /zh-CN/login 200 OK (296ms)
+[wrangler:info] GET /zh-CN/articles 200 OK (225ms)
+[wrangler:info] GET /api/notifications/unread 401 Unauthorized (225ms)
+[wrangler:info] GET /api/ads/popup/serve 200 OK (305ms)
+[wrangler:info] GET /zh-CN 200 OK (250ms)
+[wrangler:info] GET /zh-CN/articles 200 OK (184ms)
+[wrangler:info] GET /zh-CN 200 OK (188ms)
+[wrangler:info] GET /zh-CN/login 200 OK (185ms)
+[wrangler:info] GET /zh-CN/login 200 OK (42ms)
+[wrangler:info] GET /_next/static/chunks/00509l-ecmqrf.js 304 Not Modified (4ms)
+[wrangler:info] GET /_next/static/chunks/00509l-ecmqrf.js 304 Not Modified (22ms)
+[wrangler:info] GET /api/ads/popup/serve 200 OK (91ms)
+[wrangler:info] POST /api/track/pageview 200 OK (164ms)
+[wrangler:info] GET /zh-CN/articles/top-5-asian-online-casinos-2026 200 OK (87ms)
+[wrangler:info] GET /_next/static/media/07a39a8a4660cc7c-s.p.0r6juujl39pe6.woff2 200 OK (61ms)
+[wrangler:info] GET /_next/static/media/605ce01b664af129-s.p.0wgildi0cnwt9.woff2 200 OK (60ms)
+[wrangler:info] GET /articles/top5-casinos-2026/cover.svg 200 OK (63ms)
+[wrangler:info] GET /_next/static/chunks/2cyo39i213ra5.css 200 OK (15ms)
+[wrangler:info] GET /_next/static/chunks/3s2lzfajbfz-x.css 200 OK (13ms)
+[wrangler:info] GET /flags/zh-cn.svg 200 OK (70ms)
+[wrangler:info] GET /_next/static/chunks/1d-3ziz_810o8.js 200 OK (78ms)
+[wrangler:info] GET /_next/static/chunks/39_j1bdzreq0m.js 200 OK (79ms)
+[wrangler:info] GET /_next/static/chunks/310vm2bl3xxpt.js 200 OK (80ms)
+[wrangler:info] GET /_next/static/chunks/0gy1dczh8t-w0.js 200 OK (102ms)
+[wrangler:info] GET /_next/static/chunks/turbopack-2u1d16houkiyo.js 200 OK (103ms)
+[wrangler:info] GET /_next/static/chunks/3qfy96eoyh-ek.js 200 OK (108ms)
+[wrangler:info] GET /_next/static/chunks/3uofvzts0gknp.js 200 OK (27ms)
+[wrangler:info] GET /_next/static/chunks/1t4nkn2gtn1im.js 200 OK (27ms)
+[wrangler:info] GET /_next/static/chunks/1zli4rz2c8ym4.js 200 OK (10ms)
+[wrangler:info] GET /_next/static/chunks/2mmqf8h1j1dtr.js 200 OK (9ms)
+[wrangler:info] GET /_next/static/chunks/3_fqffmnp_nma.js 200 OK (13ms)
+[wrangler:info] POST /api/cms-articles/top-5-asian-online-casinos-2026/view 200 OK (90ms)
+[wrangler:info] GET /zh-CN/articles 200 OK (325ms)
+[wrangler:info] GET /zh-CN 200 OK (326ms)
+[wrangler:info] GET /zh-CN/login 200 OK (326ms)
+[wrangler:info] GET /api/notifications/unread 401 Unauthorized (332ms)
+[wrangler:info] GET /api/ads/popup/serve 200 OK (334ms)
+[wrangler:info] POST /api/track/pageview 200 OK (284ms)
+[wrangler:info] GET /zh-CN/login 200 OK (102ms)
+[wrangler:info] GET /zh-CN/articles 200 OK (106ms)
+[wrangler:info] GET /zh-CN 200 OK (105ms)
+[wrangler:info] GET /articles/top5-casinos-2026/m88-sponsorship.png 200 OK (5ms)
+⎔ Reloading local server...
+⎔ Local server updated and ready
+⎔ Reloading local server...
+⎔ Local server updated and ready
+⎔ Reloading local server...
+⎔ Local server updated and ready
+⎔ Reloading local server...
+
+[32mIf you think this is a bug then please create an issue at https://github.com/cloudflare/workers-sdk/issues/new/choose[0m
+Note that there is a newer version of Wrangler available (4.169.0). Consider checking whether upgrading resolves this error.
+[33m▲ [43;33m[[43;30mWARNING[43;33m][0m [1mProxy environment variables detected. We'll use your proxy for fetch requests.[0m
+
+
+[31m✘ [41;31m[[41;97mERROR[41;31m][0m [1mBuild failed with 7 errors:[0m
+
+  [31m✘ [41;31m[[41;97mERROR[41;31m][0m [1mCould not resolve "./cloudflare/images.js"[0m
+  
+      .open-next/worker.js:2:83:
+  [37m      2 │ ...ImageRequest, isCdnCgiImageRequest } from [32m"./cloudflare/images.js"[37m;
+          ╵                                              [32m~~~~~~~~~~~~~~~~~~~~~~~~[0m
+  
+  
+  [31m✘ [41;31m[[41;97mERROR[41;31m][0m [1mCould not resolve "./cloudflare/init.js"[0m
+  
+      .open-next/worker.js:4:48:
+  [37m      4 │ ...rt { runWithCloudflareRequestContext } from [32m"./cloudflare/init.js"[37m;
+          ╵                                                [32m~~~~~~~~~~~~~~~~~~~~~~[0m
+  
+  
+  [31m✘ [41;31m[[41;97mERROR[41;31m][0m [1mCould not resolve "./cloudflare/skew-protection.js"[0m
+  
+      .open-next/worker.js:6:47:
+  [37m      6 │ ...GetSkewProtectionResponse } from [32m"./cloudflare/skew-protection.js"[37m;
+          ╵                                     [32m~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~[0m
+  
+  
+  [31m✘ [41;31m[[41;97mERROR[41;31m][0m [1mCould not resolve "./middleware/handler.mjs"[0m
+  
+      .open-next/worker.js:8:45:
+  [37m      8 │ ...t { handler as middlewareHandler } from [32m"./middleware/handler.mjs"[37m;
+          ╵                                            [32m~~~~~~~~~~~~~~~~~~~~~~~~~~[0m
+  
+  
+  [31m✘ [41;31m[[41;97mERROR[41;31m][0m [1mCould not resolve "./.build/durable-objects/queue.js"[0m
+  
+      .open-next/worker.js:10:31:
+  [37m      10 │ export { DOQueueHandler } from [32m"./.build/durable-objects/queue.js"[37m;
+           ╵                                [32m~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~[0m
+  
+  
+  [31m✘ [41;31m[[41;97mERROR[41;31m][0m [1mCould not resolve "./.build/durable-objects/sharded-tag-cache.js"[0m
+  
+      .open-next/worker.js:12:34:
+  [37m      12 │ ...edTagCache } from [32m"./.build/durable-objects/sharded-tag-cache.js"[37m;
+           ╵                      [32m~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~[0m
+  
+  
+  [31m✘ [41;31m[[41;97mERROR[41;31m][0m [1mCould not resolve "./.build/durable-objects/bucket-cache-purge.js"[0m
+  
+      .open-next/worker.js:14:33:
+  [37m      14 │ ...achePurge } from [32m"./.build/durable-objects/bucket-cache-purge.js"[37m;
+           ╵                     [32m~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~[0m
+  
+  
+
+
+[31m✘ [41;31m[[41;97mERROR[41;31m][0m [1mBuild failed with 1 error:[0m
+
+  [31m✘ [41;31m[[41;97mERROR[41;31m][0m [1mCould not resolve "/home/hatch/workspace/jb8-ai/.open-next/worker.js"[0m
+  
+      .wrangler/tmp/bundle-nbPUKa/middleware-insertion-facade.js:1:43:
+  [37m      1 │ ...R_EXPORTS from [32m"/home/hatch/workspace/jb8-ai/.open-next/worker.js"[37m;
+          ╵                   [32m~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~[0m
+  
+  
+
+
+[31m✘ [41;31m[[41;97mERROR[41;31m][0m [1mBuild failed with 1 error:[0m
+
+  [31m✘ [41;31m[[41;97mERROR[41;31m][0m [1mCould not resolve "./server-functions/default/handler.mjs"[0m
+  
+      .open-next/worker.js:38:45:
+  [37m      38 │ ...andler } = await import([32m"./server-functions/default/handler.mjs"[37m);
+           ╵                            [32m~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~[0m
+  
+  
+
+
+[31m✘ [41;31m[[41;97mERROR[41;31m][0m [1mBuild failed with 7 errors:[0m
+
+  [31m✘ [41;31m[[41;97mERROR[41;31m][0m [1mCould not resolve "./cloudflare/images.js"[0m
+  
+      .open-next/worker.js:2:83:
+  [37m      2 │ ...ImageRequest, isCdnCgiImageRequest } from [32m"./cloudflare/images.js"[37m;
+          ╵                                              [32m~~~~~~~~~~~~~~~~~~~~~~~~[0m
+  
+  
+  [31m✘ [41;31m[[41;97mERROR[41;31m][0m [1mCould not resolve "./cloudflare/init.js"[0m
+  
+      .open-next/worker.js:4:48:
+  [37m      4 │ ...rt { runWithCloudflareRequestContext } from [32m"./cloudflare/init.js"[37m;
+          ╵                                                [32m~~~~~~~~~~~~~~~~~~~~~~[0m
+  
+  
+  [31m✘ [41;31m[[41;97mERROR[41;31m][0m [1mCould not resolve "./cloudflare/skew-protection.js"[0m
+  
+      .open-next/worker.js:6:47:
+  [37m      6 │ ...GetSkewProtectionResponse } from [32m"./cloudflare/skew-protection.js"[37m;
+          ╵                                     [32m~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~[0m
+  
+  
+  [31m✘ [41;31m[[41;97mERROR[41;31m][0m [1mCould not resolve "./middleware/handler.mjs"[0m
+  
+      .open-next/worker.js:8:45:
+  [37m      8 │ ...t { handler as middlewareHandler } from [32m"./middleware/handler.mjs"[37m;
+          ╵                                            [32m~~~~~~~~~~~~~~~~~~~~~~~~~~[0m
+  
+  
+  [31m✘ [41;31m[[41;97mERROR[41;31m][0m [1mCould not resolve "./.build/durable-objects/queue.js"[0m
+  
+      .open-next/worker.js:10:31:
+  [37m      10 │ export { DOQueueHandler } from [32m"./.build/durable-objects/queue.js"[37m;
+           ╵                                [32m~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~[0m
+  
+  
+  [31m✘ [41;31m[[41;97mERROR[41;31m][0m [1mCould not resolve "./.build/durable-objects/sharded-tag-cache.js"[0m
+  
+      .open-next/worker.js:12:34:
+  [37m      12 │ ...edTagCache } from [32m"./.build/durable-objects/sharded-tag-cache.js"[37m;
+           ╵                      [32m~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~[0m
+  
+  
+  [31m✘ [41;31m[[41;97mERROR[41;31m][0m [1mCould not resolve "./.build/durable-objects/bucket-cache-purge.js"[0m
+  
+      .open-next/worker.js:14:33:
+  [37m      14 │ ...achePurge } from [32m"./.build/durable-objects/bucket-cache-purge.js"[37m;
+           ╵                     [32m~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~[0m
+  
+  
+
+
+[31m✘ [41;31m[[41;97mERROR[41;31m][0m [1mBuild failed with 1 error:[0m
+
+  [31m✘ [41;31m[[41;97mERROR[41;31m][0m [1mCould not resolve "/home/hatch/workspace/jb8-ai/.open-next/worker.js"[0m
+  
+      .wrangler/tmp/bundle-nbPUKa/middleware-insertion-facade.js:1:43:
+  [37m      1 │ ...R_EXPORTS from [32m"/home/hatch/workspace/jb8-ai/.open-next/worker.js"[37m;
+          ╵                   [32m~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~[0m
+  
+  
+
+
+[31m✘ [41;31m[[41;97mERROR[41;31m][0m [1mBuild failed with 1 error:[0m
+
+  [31m✘ [41;31m[[41;97mERROR[41;31m][0m [1mCould not resolve "./server-functions/default/handler.mjs"[0m
+  
+      .open-next/worker.js:38:45:
+  [37m      38 │ ...andler } = await import([32m"./server-functions/default/handler.mjs"[37m);
+           ╵                            [32m~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~[0m
+  
+  
+
+
+[31m✘ [41;31m[[41;97mERROR[41;31m][0m [1m*** Uncaught exception ***[0m
+
+  workerd/util/sqlite.c++:914: failed: SQLite failed; dbErrorMessage(prepareResult, db) = database is locked: SQLITE_BUSY (extended: SQLITE_BUSY_RECOVERY)
+
+
+[31m✘ [41;31m[[41;97mERROR[41;31m][0m [1mThe Workers runtime failed to start. There was likely a problem with the workerd binary or your configuration.[0m
+
+  Runtime stderr:
+  {"timestamp":"1795840113975","level":"error","source":"src/workerd/server/server/entry.rs:171","message":"*** Uncaught exception ***\nworkerd/util/sqlite.c++:914: failed: SQLite failed; dbErrorMessage(prepareResult, db) = database is locked: SQLITE_BUSY (extended: SQLITE_BUSY_RECOVERY)","context_depth":0}
+
+
+🪵  Logs were written to "/home/hatch/.config/.wrangler/logs/wrangler-2026-11-28_03-32-19_858.log"
+ERROR Wrangler dev command failed:
+[33m▲ [43;33m[[43;30mWARNING[43;33m][0m [1mProxy environment variables detected. We'll use your proxy for fetch requests.[0m
+
+
+[31m✘ [41;31m[[41;97mERROR[41;31m][0m [1mBuild failed with 7 errors:[0m
+
+  [31m✘ [41;31m[[41;97mERROR[41;31m][0m [1mCould not resolve "./cloudflare/images.js"[0m
+  
+      .open-next/worker.js:2:83:
+  [37m      2 │ ...ImageRequest, isCdnCgiImageRequest } from [32m"./cloudflare/images.js"[37m;
+          ╵                                              [32m~~~~~~~~~~~~~~~~~~~~~~~~[0m
+  
+  
+  [31m✘ [41;31m[[41;97mERROR[41;31m][0m [1mCould not resolve "./cloudflare/init.js"[0m
+  
+      .open-next/worker.js:4:48:
+  [37m      4 │ ...rt { runWithCloudflareRequestContext } from [32m"./cloudflare/init.js"[37m;
+          ╵                                                [32m~~~~~~~~~~~~~~~~~~~~~~[0m
+  
+  
+  [31m✘ [41;31m[[41;97mERROR[41;31m][0m [1mCould not resolve "./cloudflare/skew-protection.js"[0m
+  
+      .open-next/worker.js:6:47:
+  [37m      6 │ ...GetSkewProtectionResponse } from [32m"./cloudflare/skew-protection.js"[37m;
+          ╵                                     [32m~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~[0m
+  
+  
+  [31m✘ [41;31m[[41;97mERROR[41;31m][0m [1mCould not resolve "./middleware/handler.mjs"[0m
+  
+      .open-next/worker.js:8:45:
+  [37m      8 │ ...t { handler as middlewareHandler } from [32m"./middleware/handler.mjs"[37m;
+          ╵                                            [32m~~~~~~~~~~~~~~~~~~~~~~~~~~[0m
+  
+  
+  [31m✘ [41;31m[[41;97mERROR[41;31m][0m [1mCould not resolve "./.build/durable-objects/queue.js"[0m
+  
+      .open-next/worker.js:10:31:
+  [37m      10 │ export { DOQueueHandler } from [32m"./.build/durable-objects/queue.js"[37m;
+           ╵                                [32m~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~[0m
+  
+  
+  [31m✘ [41;31m[[41;97mERROR[41;31m][0m [1mCould not resolve "./.build/durable-objects/sharded-tag-cache.js"[0m
+  
+      .open-next/worker.js:12:34:
+  [37m      12 │ ...edTagCache } from [32m"./.build/durable-objects/sharded-tag-cache.js"[37m;
+           ╵                      [32m~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~[0m
+  
+  
+  [31m✘ [41;31m[[41;97mERROR[41;31m][0m [1mCould not resolve "./.build/durable-objects/bucket-cache-purge.js"[0m
+  
+      .open-next/worker.js:14:33:
+  [37m      14 │ ...achePurge } from [32m"./.build/durable-objects/bucket-cache-purge.js"[37m;
+           ╵                     [32m~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~[0m
+  
+  
+
+
+[31m✘ [41;31m[[41;97mERROR[41;31m][0m [1mBuild failed with 1 error:[0m
+
+  [31m✘ [41;31m[[41;97mERROR[41;31m][0m [1mCould not resolve "/home/hatch/workspace/jb8-ai/.open-next/worker.js"[0m
+  
+      .wrangler/tmp/bundle-nbPUKa/middleware-insertion-facade.js:1:43:
+  [37m      1 │ ...R_EXPORTS from [32m"/home/hatch/workspace/jb8-ai/.open-next/worker.js"[37m;
+          ╵                   [32m~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~[0m
+  
+  
+
+
+[31m✘ [41;31m[[41;97mERROR[41;31m][0m [1mBuild failed with 1 error:[0m
+
+  [31m✘ [41;31m[[41;97mERROR[41;31m][0m [1mCould not resolve "./server-functions/default/handler.mjs"[0m
+  
+      .open-next/worker.js:38:45:
+  [37m      38 │ ...andler } = await import([32m"./server-functions/default/handler.mjs"[37m);
+           ╵                            [32m~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~[0m
+  
+  
+
+
+[31m✘ [41;31m[[41;97mERROR[41;31m][0m [1mBuild failed with 7 errors:[0m
+
+  [31m✘ [41;31m[[41;97mERROR[41;31m][0m [1mCould not resolve "./cloudflare/images.js"[0m
+  
+      .open-next/worker.js:2:83:
+  [37m      2 │ ...ImageRequest, isCdnCgiImageRequest } from [32m"./cloudflare/images.js"[37m;
+          ╵                                              [32m~~~~~~~~~~~~~~~~~~~~~~~~[0m
+  
+  
+  [31m✘ [41;31m[[41;97mERROR[41;31m][0m [1mCould not resolve "./cloudflare/init.js"[0m
+  
+      .open-next/worker.js:4:48:
+  [37m      4 │ ...rt { runWithCloudflareRequestContext } from [32m"./cloudflare/init.js"[37m;
+          ╵                                                [32m~~~~~~~~~~~~~~~~~~~~~~[0m
+  
+  
+  [31m✘ [41;31m[[41;97mERROR[41;31m][0m [1mCould not resolve "./cloudflare/skew-protection.js"[0m
+  
+      .open-next/worker.js:6:47:
+  [37m      6 │ ...GetSkewProtectionResponse } from [32m"./cloudflare/skew-protection.js"[37m;
+          ╵                                     [32m~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~[0m
+  
+  
+  [31m✘ [41;31m[[41;97mERROR[41;31m][0m [1mCould not resolve "./middleware/handler.mjs"[0m
+  
+      .open-next/worker.js:8:45:
+  [37m      8 │ ...t { handler as middlewareHandler } from [32m"./middleware/handler.mjs"[37m;
+          ╵                                            [32m~~~~~~~~~~~~~~~~~~~~~~~~~~[0m
+  
+  
+  [31m✘ [41;31m[[41;97mERROR[41;31m][0m [1mCould not resolve "./.build/durable-objects/queue.js"[0m
+  
+      .open-next/worker.js:10:31:
+  [37m      10 │ export { DOQueueHandler } from [32m"./.build/durable-objects/queue.js"[37m;
+           ╵                                [32m~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~[0m
+  
+  
+  [31m✘ [41;31m[[41;97mERROR[41;31m][0m [1mCould not resolve "./.build/durable-objects/sharded-tag-cache.js"[0m
+  
+      .open-next/worker.js:12:34:
+  [37m      12 │ ...edTagCache } from [32m"./.build/durable-objects/sharded-tag-cache.js"[37m;
+           ╵                      [32m~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~[0m
+  
+  
+  [31m✘ [41;31m[[41;97mERROR[41;31m][0m [1mCould not resolve "./.build/durable-objects/bucket-cache-purge.js"[0m
+  
+      .open-next/worker.js:14:33:
+  [37m      14 │ ...achePurge } from [32m"./.build/durable-objects/bucket-cache-purge.js"[37m;
+           ╵                     [32m~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~[0m
+  
+  
+
+
+[31m✘ [41;31m[[41;97mERROR[41;31m][0m [1mBuild failed with 1 error:[0m
+
+  [31m✘ [41;31m[[41;97mERROR[41;31m][0m [1mCould not resolve "/home/hatch/workspace/jb8-ai/.open-next/worker.js"[0m
+  
+      .wrangler/tmp/bundle-nbPUKa/middleware-insertion-facade.js:1:43:
+  [37m      1 │ ...R_EXPORTS from [32m"/home/hatch/workspace/jb8-ai/.open-next/worker.js"[37m;
+          ╵                   [32m~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~[0m
+  
+  
+
+
+[31m✘ [41;31m[[41;97mERROR[41;31m][0m [1mBuild failed with 1 error:[0m
+
+  [31m✘ [41;31m[[41;97mERROR[41;31m][0m [1mCould not resolve "./server-functions/default/handler.mjs"[0m
+  
+      .open-next/worker.js:38:45:
+  [37m      38 │ ...andler } = await import([32m"./server-functions/default/handler.mjs"[37m);
+           ╵                            [32m~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~[0m
+  
+  
+
+
+[31m✘ [41;31m[[41;97mERROR[41;31m][0m [1m*** Uncaught exception ***[0m
+
+  workerd/util/sqlite.c++:914: failed: SQLite failed; dbErrorMessage(prepareResult, db) = database is locked: SQLITE_BUSY (extended: SQLITE_BUSY_RECOVERY)
+
+
+[31m✘ [41;31m[[41;97mERROR[41;31m][0m [1mThe Workers runtime failed to start. There was likely a problem with the workerd binary or your configuration.[0m
+
+  Runtime stderr:
+  {"timestamp":"1795840113975","level":"error","source":"src/workerd/server/server/entry.rs:171","message":"*** Uncaught exception ***\nworkerd/util/sqlite.c++:914: failed: SQLite failed; dbErrorMessage(prepareResult, db) = database is locked: SQLITE_BUSY (extended: SQLITE_BUSY_RECOVERY)","context_depth":0}
+
+
+🪵  Logs were written to "/home/hatch/.config/.wrangler/logs/wrangler-2026-11-28_03-32-19_858.log"
+

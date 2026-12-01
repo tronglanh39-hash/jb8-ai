@@ -1,0 +1,416 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ADMIN_MENU, type AdminMenuItem } from "@/lib/admin";
+import Logo from "@/components/Logo";
+
+/**
+ * V3.8 新增后台模块（F 组）：内容编辑、趣社区管理、点击榜单、弹窗广告。
+ * lib/admin.ts 不在 F 组所有权内，故在此合并，不改共享菜单定义。
+ */
+const V38_MENU: AdminMenuItem[] = [
+  { slug: "content", label: "内容编辑", href: "/admin/content", icon: "文", description: "全站文案、导航、排布、品牌主题" },
+  { slug: "community", label: "趣社区管理", href: "/admin/community", icon: "趣", description: "帖子审核、分类、举报、封禁、积分等级" },
+  { slug: "notifications", label: "站内通知", href: "/admin/notifications", icon: "信", description: "用户通知记录查询（只读）" },
+  { slug: "reviews", label: "评价审核", href: "/admin/reviews", icon: "评", description: "平台评价审核、官方回复、举报处理" },
+  { slug: "display-overrides", label: "数据调整", href: "/admin/display-overrides", icon: "数", description: "帖子/平台展示数据手动改值与改回自动" },
+  { slug: "leaderboard", label: "点击榜单", href: "/admin/leaderboard", icon: "榜", description: "榜单显示、数量、置顶/隐藏/排除" },
+  { slug: "popup", label: "弹窗广告", href: "/admin/popup", icon: "弹", description: "一条弹窗广告，中央/右下角二选一" },
+  { slug: "platform-rewards", label: "奖励与平台内容", href: "/admin/platforms/rewards", icon: "奖", description: "奖励卡、FAQ、平台公告（按平台、按语言）" },
+  { slug: "tags", label: "标签管理", href: "/admin/tags", icon: "标", description: "平台标签：九语言名称、打标与筛选" },
+];
+const FULL_MENU: AdminMenuItem[] = [...ADMIN_MENU.slice(0, 3), ...V38_MENU, ...ADMIN_MENU.slice(3)];
+
+interface Me {
+  id: string;
+  email: string;
+  display_name: string;
+  role: string;
+  status: string;
+}
+
+interface Notice {
+  funSitesPending: number;
+  auditRecent: Array<{ id: string; actor_email: string; action: string; entity: string; created_at: string }>;
+}
+
+/** 后台外壳：左侧主导航（可折叠）+ 顶部搜索/通知/管理员菜单 + 主内容区；H5 导航收进抽屉。 */
+export default function AdminShell({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const publicPage = pathname === "/admin/login" || pathname === "/admin/setup";
+  const [me, setMe] = useState<Me | null>(null);
+  const [checking, setChecking] = useState(!publicPage);
+  const [collapsed, setCollapsed] = useState(false);
+  const [drawer, setDrawer] = useState(false);
+  const [query, setQuery] = useState("");
+  const [showSearch, setShowSearch] = useState(false);
+  const [showNotice, setShowNotice] = useState(false);
+  const [showAdmin, setShowAdmin] = useState(false);
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (publicPage) return;
+    let alive = true;
+    fetch("/api/admin/auth/me")
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error("unauth"))))
+      .then((b: { data: { user: Me } }) => {
+        if (alive) setMe(b.data.user);
+      })
+      .catch(() => {
+        if (alive) router.replace("/admin/login");
+      })
+      .finally(() => {
+        if (alive) setChecking(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [pathname, publicPage, router]);
+
+  useEffect(() => {
+    if (publicPage || !me) return;
+    fetch("/api/admin/dashboard")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((b) => {
+        if (b?.data) setNotice({ funSitesPending: b.data.funSitesPending ?? 0, auditRecent: b.data.auditRecent ?? [] });
+      })
+      .catch(() => undefined);
+  }, [publicPage, me]);
+
+  // 导航变化时关闭抽屉与下拉（在导航点击处同步关闭，不用 effect 同步 setState）。
+  function closeOverlays() {
+    setDrawer(false);
+    setShowSearch(false);
+    setShowNotice(false);
+    setShowAdmin(false);
+  }
+
+  async function logout() {
+    await fetch("/api/admin/auth/logout", { method: "POST" });
+    router.replace("/admin/login");
+  }
+
+  const filteredMenu = useMemo(() => {
+    const q = query.trim();
+    if (!q) return FULL_MENU;
+    return FULL_MENU.filter(
+      (m) => m.label.includes(q) || m.description.includes(q) || m.slug.includes(q),
+    );
+  }, [query]);
+
+  function goFirstMatch() {
+    if (filteredMenu.length > 0) {
+      closeOverlays();
+      router.push(filteredMenu[0].href);
+    }
+  }
+
+  const isActive = (href: string) =>
+    href === "/admin" ? pathname === "/admin" : pathname === href || pathname.startsWith(`${href}/`);
+
+  const navList = (inDrawer: boolean) => (
+    <ul className="space-y-1">
+      {filteredMenu.map((item) => {
+        const active = isActive(item.href);
+        return (
+          <li key={item.slug}>
+            <Link
+              href={item.href}
+              title={collapsed && !inDrawer ? `${item.label} — ${item.description}` : undefined}
+              onClick={closeOverlays}
+              className={`group flex items-center gap-3 rounded-xl px-3 py-2 text-sm transition-all duration-150 ${
+                active
+                  ? "bg-[#7C5CFF]/15 text-white shadow-[inset_2px_0_0_#7C5CFF]"
+                  : "text-zinc-400 hover:bg-white/[0.05] hover:text-white"
+              }`}
+            >
+              <span
+                aria-hidden
+                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-xs font-bold transition-all ${
+                  active
+                    ? "bg-[#7C5CFF] text-white shadow-[0_0_14px_rgba(124,92,255,0.55)]"
+                    : "bg-white/[0.06] text-[#7cc4ff] group-hover:bg-white/10"
+                }`}
+              >
+                {item.icon}
+              </span>
+              {collapsed && !inDrawer ? null : (
+                <span className="min-w-0">
+                  <span className="block leading-tight font-medium">{item.label}</span>
+                  <span className="block truncate text-[11px] leading-tight text-zinc-500">
+                    {item.description}
+                  </span>
+                </span>
+              )}
+              {active && !collapsed ? (
+                <span aria-hidden className="ml-auto h-1.5 w-1.5 shrink-0 rounded-full bg-[#7cc4ff]" />
+              ) : null}
+            </Link>
+            {/* 文章 CMS 为独立顶层菜单（2026-11-28 合并），趣站资讯不再设子标签 */}
+          </li>
+        );
+      })}
+      {filteredMenu.length === 0 ? (
+        <li className="px-3 py-4 text-sm text-zinc-500">没有匹配「{query}」的模块。</li>
+      ) : null}
+    </ul>
+  );
+
+  if (publicPage) {
+    return <div className="min-h-screen bg-[#050914] text-zinc-100">{children}</div>;
+  }
+
+  const pending = notice?.funSitesPending ?? 0;
+
+  return (
+    <div className="flex min-h-screen bg-[#050914] text-zinc-100">
+      {/* 桌面侧栏 */}
+      <aside
+        className={`sticky top-0 hidden h-screen shrink-0 flex-col border-r border-white/10 bg-[#0d1428] transition-all duration-200 md:flex ${
+          collapsed ? "w-[76px]" : "w-60"
+        }`}
+      >
+        <div className="flex items-center gap-2.5 border-b border-white/10 px-4 py-4">
+          <Logo size={36} showWordmark={false} />
+          {collapsed ? null : (
+            <Link href="/" className="min-w-0">
+              <span className="block text-base leading-tight font-bold tracking-tight text-white">
+                JB8.ai <span className="text-sm font-medium text-[#7cc4ff]">后台</span>
+              </span>
+              <span className="block truncate text-[11px] text-zinc-500">全球 Web3 综合门户 · 管理端</span>
+            </Link>
+          )}
+        </div>
+        <nav className="flex-1 overflow-y-auto px-3 py-4" aria-label="后台主导航">
+          {navList(false)}
+        </nav>
+        <div className="border-t border-white/10 px-3 py-3">
+          <button
+            onClick={() => setCollapsed((v) => !v)}
+            aria-label={collapsed ? "展开导航" : "折叠导航"}
+            className="flex w-full items-center justify-center gap-2 rounded-xl border border-white/10 px-2 py-2 text-xs text-zinc-300 hover:bg-white/5"
+          >
+            {collapsed ? "›" : "‹ 收起导航"}
+          </button>
+          {collapsed ? null : me ? (
+            <div className="mt-3 px-1 text-xs text-zinc-500">
+              <p className="truncate font-medium text-zinc-300">{me.display_name || me.email}</p>
+              <p className="truncate">{me.email}</p>
+              <p className="mt-0.5">角色：{me.role}</p>
+            </div>
+          ) : (
+            <p className="mt-3 px-1 text-xs text-zinc-500">JB8.ai 管理后台</p>
+          )}
+        </div>
+      </aside>
+
+      {/* H5 抽屉导航 */}
+      {drawer ? (
+        <div className="fixed inset-0 z-50 md:hidden" role="dialog" aria-modal="true" aria-label="后台导航">
+          <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={closeOverlays} />
+          <div className="absolute top-0 left-0 flex h-full w-72 flex-col bg-[#0d1428] shadow-2xl">
+            <div className="flex items-center justify-between border-b border-white/10 px-4 py-3.5">
+              <span className="flex items-center gap-2">
+                <Logo size={30} showWordmark={false} />
+                <span className="font-bold text-white">JB8.ai 后台</span>
+              </span>
+              <button
+                onClick={closeOverlays}
+                aria-label="关闭导航"
+                className="rounded-lg px-2.5 py-1 text-lg text-zinc-300 hover:bg-white/10"
+              >
+                ×
+              </button>
+            </div>
+            <nav className="flex-1 overflow-y-auto px-3 py-4" aria-label="后台主导航（移动端）">
+              {navList(true)}
+            </nav>
+            <div className="border-t border-white/10 px-4 py-3 text-xs text-zinc-500">
+              {me ? `${me.display_name || me.email} · ${me.role}` : "JB8.ai 管理后台"}
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* 顶部栏：全局搜索 / 通知 / 管理员菜单 */}
+        <header className="sticky top-0 z-40 flex items-center gap-3 border-b border-white/10 bg-[#0d1428]/90 px-4 py-3 backdrop-blur md:px-5">
+          <button
+            onClick={() => setDrawer(true)}
+            aria-label="打开导航菜单"
+            className="rounded-xl border border-white/10 px-3 py-1.5 text-lg text-zinc-200 hover:bg-white/5 md:hidden"
+          >
+            ☰
+          </button>
+          <div className="relative min-w-0 flex-1 md:max-w-md">
+            <span aria-hidden className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-zinc-500">
+              ⌕
+            </span>
+            <input
+              ref={searchRef}
+              value={query}
+              placeholder="全局搜索：输入模块名，如 平台 / 广告 / 社区…"
+              aria-label="全局搜索后台模块"
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setShowSearch(true);
+              }}
+              onFocus={() => setShowSearch(true)}
+              onBlur={() => setTimeout(() => setShowSearch(false), 150)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") goFirstMatch();
+                if (e.key === "Escape") {
+                  setQuery("");
+                  setShowSearch(false);
+                }
+              }}
+              className="w-full rounded-xl border border-white/10 bg-[#050914] py-2 pr-3 pl-9 text-sm text-zinc-100 outline-none placeholder:text-zinc-600 focus:border-[#7C5CFF] focus:ring-2 focus:ring-[#7C5CFF]/30"
+            />
+            {showSearch && query.trim() ? (
+              <div className="absolute top-full right-0 left-0 z-50 mt-2 overflow-hidden rounded-xl border border-white/10 bg-[#0d1428] shadow-2xl">
+                {filteredMenu.length === 0 ? (
+                  <p className="px-4 py-3 text-sm text-zinc-500">没有匹配「{query}」的模块。</p>
+                ) : (
+                  filteredMenu.map((m) => (
+                    <Link
+                      key={m.slug}
+                      href={m.href}
+                      onClick={() => {
+                        setQuery("");
+                        setShowSearch(false);
+                      }}
+                      className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-zinc-200 hover:bg-[#7C5CFF]/15"
+                    >
+                      <span aria-hidden className="flex h-6 w-6 items-center justify-center rounded-md bg-white/[0.06] text-[11px] font-bold text-[#7cc4ff]">
+                        {m.icon}
+                      </span>
+                      {m.label}
+                      <span className="truncate text-xs text-zinc-500">{m.description}</span>
+                    </Link>
+                  ))
+                )}
+              </div>
+            ) : null}
+          </div>
+
+          <div className="ml-auto flex shrink-0 items-center gap-2">
+            {/* 通知：待审趣站 + 最新审计动态（真实 D1 数据） */}
+            <div className="relative">
+              <button
+                onClick={() => {
+                  setShowNotice((v) => !v);
+                  setShowAdmin(false);
+                }}
+                aria-label={`通知${pending > 0 ? `，${pending} 条待审` : ""}`}
+                aria-expanded={showNotice}
+                className="relative rounded-xl border border-white/10 px-3 py-2 text-sm text-zinc-200 hover:bg-white/5"
+              >
+                🔔
+                {pending > 0 ? (
+                  <span className="absolute -top-1.5 -right-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#e8b64c] px-1 text-[11px] font-bold text-[#050914]">
+                    {pending}
+                  </span>
+                ) : null}
+              </button>
+              {showNotice ? (
+                <div className="absolute right-0 z-50 mt-2 w-80 overflow-hidden rounded-2xl border border-white/10 bg-[#0d1428] shadow-2xl">
+                  <p className="border-b border-white/10 px-4 py-2.5 text-sm font-semibold text-white">通知</p>
+                  {notice ? (
+                    <div className="max-h-80 overflow-y-auto py-1 text-sm">
+                      <Link
+                        href="/admin/sites?tab=fun"
+                        onClick={() => setShowNotice(false)}
+                        className="block px-4 py-2.5 hover:bg-white/5"
+                      >
+                        <span className="text-zinc-200">
+                          待审趣站：<b className="text-[#e8b64c]">{pending}</b> 条
+                        </span>
+                        <span className="block text-xs text-zinc-500">来源：D1 fun_sites（status=pending）</span>
+                      </Link>
+                      {notice.auditRecent.slice(0, 5).map((a) => (
+                        <div key={a.id} className="border-t border-white/5 px-4 py-2.5">
+                          <p className="text-zinc-200">
+                            {a.action} · {a.entity}
+                          </p>
+                          <p className="text-xs text-zinc-500">
+                            {a.actor_email} · {a.created_at.slice(0, 19).replace("T", " ")}
+                          </p>
+                        </div>
+                      ))}
+                      {notice.auditRecent.length === 0 ? (
+                        <p className="px-4 py-2.5 text-xs text-zinc-500">暂无审计记录。</p>
+                      ) : null}
+                    </div>
+                  ) : (
+                    <p className="px-4 py-3 text-sm text-zinc-500">正在加载通知…</p>
+                  )}
+                </div>
+              ) : null}
+            </div>
+
+            {/* 管理员菜单 */}
+            <div className="relative">
+              <button
+                onClick={() => {
+                  setShowAdmin((v) => !v);
+                  setShowNotice(false);
+                }}
+                aria-label="管理员菜单"
+                aria-expanded={showAdmin}
+                className="flex items-center gap-2 rounded-xl border border-white/10 bg-[#7C5CFF]/10 px-3 py-2 text-sm text-zinc-100 hover:bg-[#7C5CFF]/20"
+              >
+                <span aria-hidden className="flex h-6 w-6 items-center justify-center rounded-full bg-[#7C5CFF] text-xs font-bold text-white">
+                  {(me?.display_name || me?.email || "管")?.slice(0, 1)}
+                </span>
+                <span className="hidden max-w-32 truncate sm:block">{me?.display_name || me?.email || "管理员"}</span>
+                <span aria-hidden className="text-zinc-500">▾</span>
+              </button>
+              {showAdmin ? (
+                <div className="absolute right-0 z-50 mt-2 w-64 overflow-hidden rounded-2xl border border-white/10 bg-[#0d1428] shadow-2xl">
+                  <div className="border-b border-white/10 px-4 py-3">
+                    <p className="truncate text-sm font-medium text-white">{me?.display_name || me?.email}</p>
+                    <p className="truncate text-xs text-zinc-500">{me?.email}</p>
+                    <p className="mt-0.5 text-xs text-zinc-500">角色：{me?.role ?? "—"}</p>
+                  </div>
+                  <div className="py-1 text-sm">
+                    <Link href="/" className="block px-4 py-2.5 text-zinc-200 hover:bg-white/5">
+                      ← 返回前台
+                    </Link>
+                    <Link href="/admin/audit" className="block px-4 py-2.5 text-zinc-200 hover:bg-white/5">
+                      查看审计日志
+                    </Link>
+                    <button onClick={logout} className="block w-full px-4 py-2.5 text-left text-red-300 hover:bg-white/5">
+                      退出登录
+                    </button>
+                  </div>
+                </div>
+              ) : null}
+            </div>
+          </div>
+        </header>
+
+        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 md:px-6">
+          {checking ? (
+            <div className="space-y-4" aria-label="正在验证登录状态">
+              <div className="h-8 w-48 animate-pulse rounded-xl bg-white/[0.06]" />
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {Array.from({ length: 6 }).map((_, i) => (
+                  <div key={i} className="h-28 animate-pulse rounded-2xl bg-white/[0.06]" />
+                ))}
+              </div>
+            </div>
+          ) : (
+            children
+          )}
+        </main>
+        <footer className="border-t border-white/5 px-5 py-3 text-center text-xs text-zinc-600">
+          JB8.ai 管理后台 · 数据来自 D1，全部写操作记审计日志
+        </footer>
+      </div>
+    </div>
+  );
+}

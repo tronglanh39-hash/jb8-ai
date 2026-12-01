@@ -1,13 +1,11 @@
 /**
  * lib/admin.ts — JB8.ai 后台菜单、角色权限矩阵、审计日志
  *
- * 依据：需求书第 12 节（后台管理）与第 14 节（admin_roles /
- * admin_audit_logs 表）、第 15 节（RLS、服务端鉴权、操作日志）。
- *
- * 注意：当前后台为演示后台，不做真实鉴权。生产必须接 Supabase Auth +
- * RLS，见 docs/ADMIN_INIT.md。auditLog() 目前只写服务端内存，
- * 真实入库替换点：INSERT INTO admin_audit_logs
- *   (actor_id, action, detail, created_at)，并由 RLS 限制只有管理员可读。
+ * 注意：本文件只保留菜单定义与旧版权限矩阵（供参考）；真实鉴权在
+ * lib/auth.ts（D1 + PBKDF2 + 会话 Token，ROLE_PERMISSIONS），写接口
+ * 一律经 app/api/admin/_lib.ts 的 requireAdmin(权限) + writeAudit，
+ * 审计日志真实写入 D1 audit_logs（lib/audit.ts）。不要再按“演示后台”
+ * 的旧说法理解本文件。
  */
 
 export interface AdminMenuItem {
@@ -28,85 +26,32 @@ export const ADMIN_MENU: AdminMenuItem[] = [
   { slug: "users", label: "用户与登录", href: "/admin/users", icon: "用", description: "用户状态、Google / Telegram 配置、账号安全" },
   { slug: "platforms", label: "平台管理", href: "/admin/platforms", icon: "平", description: "CEX、DEX、Casino 分类、Logo、链接、排序、上下线" },
   { slug: "communities", label: "社区生态", href: "/admin/communities", icon: "社", description: "八个社交入口、账号链接、图标、排序、启用状态" },
-  { slug: "sites", label: "趣站资讯", href: "/admin/sites", icon: "趣", description: "分类、内容、投稿审核、评论举报、文章发布" },
+  { slug: "sites", label: "趣站资讯", href: "/admin/sites", icon: "趣", description: "分类、内容、投稿审核、评论举报" },
+  { slug: "articles", label: "文章 CMS", href: "/admin/articles", icon: "文", description: "文章、翻译、审核、定时发布、撤回、删除恢复" },
   { slug: "ads", label: "广告系统", href: "/admin/ads", icon: "广", description: "广告位、广告主、素材、活动、排期、定向、统计、账单" },
+  { slug: "traffic", label: "流量统计", href: "/admin/traffic", icon: "流", description: "页面浏览、访客、来源、设备、浏览器分布" },
   { slug: "affiliate", label: "Affiliate", href: "/admin/affiliate", icon: "推", description: "推广链接、渠道、点击追踪、回传记录" },
-  { slug: "chains", label: "区块链 API", href: "/admin/chains", icon: "链", description: "五链数据源、密钥配置、额度、状态、错误日志" },
-  { slug: "seo", label: "语言 SEO", href: "/admin/seo", icon: "语", description: "翻译、标题、描述、hreflang、sitemap" },
+  { slug: "chains", label: "区块链 API", href: "/admin/chains", icon: "链", description: "21 条链数据源、密钥配置、额度、状态、错误日志" },
+  { slug: "seo", label: "SEO 管理", href: "/admin/seo", icon: "语", description: "翻译、标题、描述、hreflang、sitemap" },
   { slug: "audit", label: "权限日志", href: "/admin/audit", icon: "志", description: "角色权限、管理员、敏感操作审计日志" },
   { slug: "settings", label: "系统设置", href: "/admin/settings", icon: "设", description: "备份、监控、通知、环境配置" },
 ];
 
-export const ROLES = ["admin", "editor", "viewer"] as const;
-export type Role = (typeof ROLES)[number];
+import { ROLE_PERMISSIONS, ROLE_LABELS, type AdminRole } from "@/lib/role-permissions";
+
+export type Role = AdminRole;
+export { ROLE_LABELS };
 
 /**
- * 权限矩阵：Record<role, string[]>。
- * - admin：全部权限（含用户与角色管理、系统设置、审计日志）。
- * - editor：内容与投放类操作（平台、社区、趣站资讯、广告、Affiliate、
- *   语言 SEO），不可改角色、不可看审计日志、不可改系统设置。
- * - viewer：只读总览与各模块查看，无写操作。
- * 权限字符串形如 "platforms:write"；生产由 Supabase admin_roles 表 +
- * RLS 强制执行，前端菜单隐藏不能代替服务端校验。
+ * 权限矩阵：唯一事实来源见 lib/role-permissions.ts（与 lib/auth.ts 服务端
+ * 鉴权同一份数据）。旧的 admin/editor/viewer 三角色矩阵已删除：那三个角色
+ * 在系统里不存在，继续保留只会误导。前端菜单隐藏不能代替服务端校验。
  */
-export const PERMISSIONS: Record<Role, string[]> = {
-  admin: [
-    "overview:read",
-    "users:read",
-    "users:write",
-    "platforms:read",
-    "platforms:write",
-    "communities:read",
-    "communities:write",
-    "sites:read",
-    "sites:write",
-    "sites:review",
-    "ads:read",
-    "ads:write",
-    "ads:billing",
-    "affiliate:read",
-    "affiliate:write",
-    "chains:read",
-    "chains:write",
-    "seo:read",
-    "seo:write",
-    "audit:read",
-    "roles:write",
-    "settings:write",
-  ],
-  editor: [
-    "overview:read",
-    "users:read",
-    "platforms:read",
-    "platforms:write",
-    "communities:read",
-    "communities:write",
-    "sites:read",
-    "sites:write",
-    "sites:review",
-    "ads:read",
-    "ads:write",
-    "affiliate:read",
-    "affiliate:write",
-    "chains:read",
-    "seo:read",
-    "seo:write",
-  ],
-  viewer: [
-    "overview:read",
-    "users:read",
-    "platforms:read",
-    "communities:read",
-    "sites:read",
-    "ads:read",
-    "affiliate:read",
-    "chains:read",
-    "seo:read",
-  ],
-};
+export const PERMISSIONS: Record<Role, string[]> = ROLE_PERMISSIONS;
 
 export function hasPermission(role: Role, permission: string): boolean {
-  return PERMISSIONS[role]?.includes(permission) ?? false;
+  const perms = PERMISSIONS[role] ?? [];
+  return perms.includes("*") || perms.includes(permission) || perms.includes(`${permission}:read`);
 }
 
 export interface AuditLogEntry {

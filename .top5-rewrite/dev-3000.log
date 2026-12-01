@@ -1,0 +1,40 @@
+▲ Next.js 16.4.6 (Turbopack)
+- Local:         http://localhost:3000
+- Network:       http://198.19.0.2:3000
+✓ Ready in 847ms
+✓ Running next.config.ts took 244ms
+
+○ Compiling /[locale]/articles/[slug] ...
+ GET /zh-CN/articles/top-5-asian-online-casinos-2026 200 in 1653ms (next.js: 1097ms, application-code: 556ms)
+ GET /zh-CN/articles/top-5-asian-online-casinos-2026 200 in 369ms (next.js: 32ms, application-code: 337ms)
+⚠ Blocked cross-origin request to Next.js dev resource /_next/hmr from "127.0.0.1".
+Cross-origin access to Next.js dev resources is blocked by default for safety.
+
+To allow this host in development, add it to "allowedDevOrigins" in next.config.js and restart the dev server:
+
+// next.config.js
+module.exports = {
+  allowedDevOrigins: ['127.0.0.1'],
+}
+
+Read more: https://nextjs.org/docs/app/api-reference/config/next-config-js/allowedDevOrigins
+ GET /zh-CN/articles/top-5-asian-online-casinos-2026 200 in 359ms (next.js: 17ms, application-code: 342ms)
+○ Compiling /[locale]/login ...
+ GET /zh-CN/login 200 in 806ms (next.js: 651ms, application-code: 156ms)
+ GET /zh-CN/articles/top-5-asian-online-casinos-2026 200 in 375ms (next.js: 25ms, application-code: 349ms)
+ GET /zh-CN/articles/top-5-asian-online-casinos-2026 200 in 451ms (next.js: 20ms, application-code: 431ms)
+ GET /zh-CN/articles/top-5-asian-online-casinos-2026 200 in 457ms (next.js: 21ms, application-code: 436ms)
+ GET /zh-CN/articles/top-5-asian-online-casinos-2026 200 in 289ms (next.js: 21ms, application-code: 268ms)
+ GET /zh-CN/articles/top-5-asian-online-casinos-2026 200 in 294ms (next.js: 28ms, application-code: 265ms)
+ GET /zh-CN/articles/top-5-asian-online-casinos-2026 200 in 226ms (next.js: 23ms, application-code: 203ms)
+ GET /zh-CN/articles/top-5-asian-online-casinos-2026 200 in 285ms (next.js: 24ms, application-code: 261ms)
+ GET /zh-CN/articles/top-5-asian-online-casinos-2026 200 in 290ms (next.js: 21ms, application-code: 269ms)
+ GET /zh-CN/articles/top-5-asian-online-casinos-2026 200 in 285ms (next.js: 22ms, application-code: 264ms)
+ GET /zh-CN/login 200 in 518ms (next.js: 25ms, application-code: 493ms)
+ GET /zh-CN/articles/top-5-asian-online-casinos-2026 200 in 280ms (next.js: 22ms, application-code: 258ms)
+ GET /zh-CN/articles/top-5-asian-online-casinos-2026 200 in 340ms (next.js: 27ms, application-code: 313ms)
+ GET /en/articles/top-5-asian-online-casinos-2026 200 in 411ms (next.js: 29ms, application-code: 382ms)
+ GET /en/articles/top-5-asian-online-casinos-2026 200 in 326ms (next.js: 2ms, application-code: 324ms)
+ GET /ar/articles/top-5-asian-online-casinos-2026 200 in 258ms (next.js: 45ms, application-code: 213ms)
+ GET /ar/articles/top-5-asian-online-casinos-2026 200 in 234ms (next.js: 27ms, application-code: 207ms)
+[?25h

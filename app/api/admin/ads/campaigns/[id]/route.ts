@@ -1,4 +1,4 @@
-import { guard, ok, fail, parseBody, asStr, asInt, nowIso, audit } from '../../../_lib';
+import { guard, ok, fail, parseBody, asStr, asInt, nowIso, audit, revalidateHome} from '../../../_lib';
 
 export const dynamic = "force-dynamic";
 
@@ -28,9 +28,16 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
     if (!STATUSES.includes(asStr(body.status))) return fail("VALIDATION", "status 非法", 400);
     patch.status = asStr(body.status);
   }
-  for (const f of ["starts_at", "ends_at", "device", "locale", "country"] as const) {
+  // 注意：country / locale 在 D1 里是 NOT NULL DEFAULT ''，device 有 CHECK 约束，
+  // 空串须原样保存，绝不能写 NULL（否则 UPDATE 报 NOT NULL 约束错 500）；
+  // 只有 starts_at / ends_at 可为空。
+  for (const f of ["starts_at", "ends_at"] as const) {
     if (body[f] !== undefined) patch[f] = asStr(body[f]) || null;
   }
+  for (const f of ["locale", "country"] as const) {
+    if (body[f] !== undefined) patch[f] = asStr(body[f]);
+  }
+  if (body.device !== undefined) patch.device = asStr(body.device) || "all";
   for (const f of ["priority", "weight"] as const) {
     if (body[f] !== undefined) patch[f] = asInt(body[f], 0);
   }
@@ -49,6 +56,7 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
   await db.prepare(`UPDATE ad_campaigns SET ${Object.keys(patch).map((k) => `${k} = ?`).join(", ")} WHERE id = ?`).bind(...Object.values(patch), id).run();
   const after = await db.prepare("SELECT * FROM ad_campaigns WHERE id = ?").bind(id).first<Record<string, unknown>>();
   await audit(db, user, "ad_campaign.update", "ad_campaigns", id, before, after, req);
+  revalidateHome();
   return ok(after);
 }
 
@@ -62,5 +70,6 @@ export async function DELETE(req: Request, ctx: { params: Promise<{ id: string }
   if (!before) return fail("NOT_FOUND", "活动不存在", 404);
   await db.prepare("DELETE FROM ad_campaigns WHERE id = ?").bind(id).run();
   await audit(db, user, "ad_campaign.delete", "ad_campaigns", id, before, null, req);
+  revalidateHome();
   return ok({ id, deleted: true });
 }

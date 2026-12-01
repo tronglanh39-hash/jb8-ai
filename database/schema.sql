@@ -187,7 +187,7 @@ CREATE INDEX IF NOT EXISTS idx_click_events_click_id ON public.click_events (cli
 -- ----------------------------------------------------------- 11. 广告位
 CREATE TABLE IF NOT EXISTS public.ad_slots (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  code text NOT NULL UNIQUE, -- 'A' | 'B' | 'C' | 'D' | 'E'
+  code text NOT NULL UNIQUE, -- 'A' | 'B' | 'C' | 'D' | 'E' | 'F'
   name text NOT NULL,
   placement text,
   sizes text[] NOT NULL DEFAULT '{}',
@@ -195,7 +195,7 @@ CREATE TABLE IF NOT EXISTS public.ad_slots (
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
-COMMENT ON TABLE public.ad_slots IS '广告位：A 浏览器地址详情右侧、B 首页 Banner、C 分类页、D 详情页、E 移动端卡片';
+COMMENT ON TABLE public.ad_slots IS '广告位：A 浏览器地址详情右侧、B 首页 Banner、C 分类页、D 详情页、E 移动端卡片、F 底部悬浮广告条';
 
 -- ----------------------------------------------------------- 12. 广告主
 CREATE TABLE IF NOT EXISTS public.advertisers (

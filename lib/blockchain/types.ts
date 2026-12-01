@@ -212,7 +212,7 @@ export interface ChainAdapter {
   getAddress: (address: string) => Promise<AddressInfo>;
   getTx: (hash: string) => Promise<TxInfo>;
   getToken: (contractAddress: string) => Promise<TokenInfo>;
-  getBlock: (height: number | string) => Promise<BlockInfo>;
+  getBlock: (height: number | string, options?: { maxAttempts?: number }) => Promise<BlockInfo>;
 }
 
 const BASE58 = '1-9A-HJ-NP-Za-km-z';

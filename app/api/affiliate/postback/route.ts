@@ -11,10 +11,11 @@
  * - 签名校验仅当服务端配置了 AFFILIATE_POSTBACK_SECRET 时执行：
  *   签名 = HMAC-SHA256(secret, `${click_id}|${event_type}|${amount}|${currency}`)
  *   （十六进制小写），校验失败返回 401，不记录。
- * - 未配置密钥时不校验签名，记录 status='pending'，并在响应中明确标注
- *   “未校验签名，待配置密钥”。点击绝不被当作注册/收入。
+ * - 未提供密钥时不校验签名，记录 status='pending'，并在响应中标注
+ *   “签名未校验”。点击绝不被当作注册/收入。
  */
 import { NextResponse } from "next/server";
+import { apiFail } from "@/lib/api-errors";
 import {
   handleAffiliatePostback,
   verifyPostbackSignature,
@@ -26,13 +27,13 @@ export const dynamic = "force-dynamic";
 export async function POST(request: Request) {
   const db = getDb();
   if (!db) {
-    return NextResponse.json({ ok: false, error: "数据库未接通（D1 未配置）" }, { status: 503 });
+    return apiFail("DB_UNAVAILABLE", "数据库未接通", 503);
   }
   let body: unknown;
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json({ ok: false, error: "请求体须为 JSON" }, { status: 400 });
+    return apiFail("INVALID_JSON", "请求体须为 JSON", 400);
   }
   const { click_id, event_type, amount, currency, note, sig, signature } = (body ?? {}) as {
     click_id?: unknown;
@@ -44,18 +45,15 @@ export async function POST(request: Request) {
     signature?: unknown;
   };
   if (typeof click_id !== "string" || click_id.trim() === "") {
-    return NextResponse.json({ ok: false, error: "click_id 不能为空" }, { status: 400 });
+    return apiFail("MISSING_CLICK_ID", "click_id 不能为空", 400);
   }
   if (event_type !== "register" && event_type !== "conversion") {
-    return NextResponse.json(
-      { ok: false, error: 'event_type 须为 register 或 conversion' },
-      { status: 400 },
-    );
+    return apiFail("INVALID_EVENT_TYPE", "event_type 须为 register 或 conversion", 400);
   }
   const amountStr = typeof amount === "string" ? amount : amount === undefined ? "" : String(amount);
   const currencyStr = typeof currency === "string" ? currency : "";
   if (amountStr !== "" && Number.isNaN(Number(amountStr))) {
-    return NextResponse.json({ ok: false, error: "amount 须为数字字符串" }, { status: 400 });
+    return apiFail("INVALID_AMOUNT", "amount 须为数字字符串", 400);
   }
 
   const secret = process.env.AFFILIATE_POSTBACK_SECRET;
@@ -66,14 +64,7 @@ export async function POST(request: Request) {
   let signatureValid = false;
   if (secretConfigured && secret) {
     if (!providedSig) {
-      return NextResponse.json(
-        {
-          ok: false,
-          error: "缺少回传签名（x-affiliate-signature），签名校验失败。",
-          signature_verified: false,
-        },
-        { status: 401 },
-      );
+      return apiFail("MISSING_SIGNATURE", "缺少回传签名（x-affiliate-signature），签名校验失败。", 401, { signature_verified: false });
     }
     signatureValid = await verifyPostbackSignature(
       secret,
@@ -81,10 +72,7 @@ export async function POST(request: Request) {
       providedSig,
     );
     if (!signatureValid) {
-      return NextResponse.json(
-        { ok: false, error: "回传签名校验失败。", signature_verified: false },
-        { status: 401 },
-      );
+      return apiFail("INVALID_SIGNATURE", "回传签名校验失败。", 401, { signature_verified: false });
     }
   }
 
@@ -100,16 +88,11 @@ export async function POST(request: Request) {
     { secretConfigured, signatureValid },
   );
   if (!result.ok) {
-    return NextResponse.json(
-      {
-        ok: false,
-        error: result.error ?? "回传处理失败",
-        click_id: result.clickId,
-        signature_verified: result.signatureVerified,
-        signature_note: result.signatureNote,
-      },
-      { status: 404 },
-    );
+    return apiFail(result.code ?? "POSTBACK_FAILED", result.error ?? "回传处理失败", 404, {
+      click_id: result.clickId,
+      signature_verified: result.signatureVerified,
+      signature_note: result.signatureNote,
+    });
   }
   return NextResponse.json({
     ok: true,

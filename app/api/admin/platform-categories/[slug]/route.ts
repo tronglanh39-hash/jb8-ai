@@ -1,4 +1,5 @@
 import { guard, ok, fail, parseBody, asStr, asInt, asBool, nowIso, audit } from '../../_lib';
+import { isValidLocalizedText } from '@/lib/categories';
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +15,8 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ slug: string 
   if (!body) return fail("VALIDATION", "请求体须为 JSON 对象", 400);
   const patch: Record<string, unknown> = {};
   if (body.name !== undefined) {
-    if (!asStr(body.name)) return fail("VALIDATION", "名称不能为空", 400);
+    // F1（N03）：名称不得为空；九语言 JSON 对象须至少含一个非空语言值。
+    if (!isValidLocalizedText(body.name)) return fail("VALIDATION", "名称不能为空（九语言名至少填一种语言）", 400);
     patch.name = asStr(body.name);
   }
   if (body.description !== undefined) patch.description = asStr(body.description);
