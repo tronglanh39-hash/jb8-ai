@@ -74,7 +74,7 @@ export default function BannerAd({
         type="button"
         aria-label={L.adClose}
         onClick={() => setClosed(true)}
-        className="absolute right-2 top-2 z-10 rounded-full bg-black/50 px-2 py-0.5 text-xs text-slate-300 hover:text-white"
+        className="absolute right-2 top-2 z-10 flex min-h-8 min-w-8 items-center justify-center rounded-full bg-black/50 px-2 py-0.5 text-xs text-slate-300 hover:text-white"
       >
         ✕
       </button>

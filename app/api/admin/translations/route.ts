@@ -20,5 +20,18 @@ export async function GET(req: Request) {
     .prepare(`SELECT id, entity, entity_id, field, source_locale, target_locale, source_text, translated_text, status, provider, error, created_at, updated_at FROM translation_jobs ${where} ORDER BY created_at DESC LIMIT ? OFFSET ?`)
     .bind(...args, limit, offset).all<Record<string, unknown>>();
   const { results: glossary } = await g.db.prepare("SELECT term, protected, note FROM glossary ORDER BY term LIMIT 200").all<Record<string, unknown>>();
-  return ok({ ...pageResult(jobs, totalRow?.n ?? 0, page, limit), glossary });
+  // 概览统计（全量，不随状态/语言筛选）：按状态、按目标语言分组。
+  const safeAll = async <T,>(sql: string): Promise<T[]> => {
+    try {
+      const r = await g.db.prepare(sql).all<T>();
+      return r.results;
+    } catch {
+      return [];
+    }
+  };
+  const stats = {
+    byStatus: await safeAll<{ status: string; n: number }>("SELECT status, COUNT(*) AS n FROM translation_jobs GROUP BY status ORDER BY n DESC"),
+    byLocale: await safeAll<{ target_locale: string; n: number }>("SELECT target_locale, COUNT(*) AS n FROM translation_jobs GROUP BY target_locale ORDER BY n DESC"),
+  };
+  return ok({ ...pageResult(jobs, totalRow?.n ?? 0, page, limit), glossary, stats });
 }

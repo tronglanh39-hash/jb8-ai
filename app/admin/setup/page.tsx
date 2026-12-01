@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { api, Btn, Err, Ok, Field } from "../client";
+import { api, Btn, Err, Ok, Field, useDirtyGuard } from "../client";
+import { Skeleton } from "../ui";
 
 /** /admin/setup — 仅无管理员时可用：创建首个 super_admin，之后入口关闭。 */
 export default function AdminSetupPage() {
@@ -16,6 +17,10 @@ export default function AdminSetupPage() {
   const [confirm, setConfirm] = useState("");
   const [err, setErr] = useState("");
   const [done, setDone] = useState("");
+  const dirty = email !== "" || name !== "" || password !== "" || confirm !== "";
+  // 建号表单无页内可丢弃跳转入口（"前往登录"仅在建号已关闭时出现），
+  // 故只接 beforeunload 守卫；裸调用与 guard 模式行为一致。
+  useDirtyGuard(dirty);
 
   useEffect(() => {
     api<{ setupNeeded: boolean }>("/api/admin/setup")
@@ -44,7 +49,15 @@ export default function AdminSetupPage() {
     }
   }
 
-  if (loading) return <p className="text-sm text-zinc-400">正在检查是否需要首次建号…</p>;
+  if (loading) {
+    return (
+      <div className="mx-auto max-w-md px-4" aria-label="正在加载">
+        <Skeleton className="h-8 w-72" />
+        <Skeleton className="mt-2 h-4 w-full" />
+        <Skeleton className="mt-6 h-64" />
+      </div>
+    );
+  }
   if (!needed) {
     return (
       <div className="mx-auto max-w-md px-4">

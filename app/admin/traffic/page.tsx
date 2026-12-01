@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "../client";
 import { Card, EmptyState, ErrorState, PageHead, Section, SkeletonCards, SparkBars, Table, Tabs } from "../ui";
+import { DonutChart, LineChart } from "../charts";
 import type { TrafficStats } from "@/lib/traffic";
 
 /**
@@ -40,17 +41,19 @@ const LOCALE_LABELS: Record<string, string> = {
   ru: "Русский",
 };
 
-/** 分布榜：label + CSS 条形 + PV（无数据时“暂无数据”）。 */
+/** 分布榜：label + CSS 条形 + PV（无数据时“暂无数据”）；可选配环形图（占比）。 */
 function DistList({
   title,
   desc,
   rows,
   labelFor,
+  donut,
 }: {
   title: string;
   desc: string;
   rows: Array<{ value: string; pv: number; uv: number }>;
   labelFor: (value: string) => string;
+  donut?: boolean;
 }) {
   const max = Math.max(...rows.map((r) => r.pv), 1);
   return (
@@ -60,7 +63,13 @@ function DistList({
       {rows.length === 0 ? (
         <EmptyState title="暂无数据" desc="当前日期范围内没有记录。" />
       ) : (
-        <ul className="mt-4 space-y-2 text-sm">
+        <>
+          {donut ? (
+            <div className="mt-4">
+              <DonutChart data={rows.map((r) => ({ label: labelFor(r.value), value: r.pv }))} size={170} thickness={24} centerLabel="PV" />
+            </div>
+          ) : null}
+          <ul className="mt-4 space-y-2 text-sm">
           {rows.map((r) => (
             <li key={r.value || "(empty)"} className="flex items-center gap-3">
               <span className="w-28 shrink-0 truncate font-medium text-zinc-300" title={labelFor(r.value)}>
@@ -77,7 +86,8 @@ function DistList({
               </span>
             </li>
           ))}
-        </ul>
+          </ul>
+        </>
       )}
     </Card>
   );
@@ -97,6 +107,7 @@ export default function AdminTrafficPage() {
   const [data, setData] = useState<TrafficStats | null>(null);
   const [err, setErr] = useState("");
   const [loading, setLoading] = useState(true);
+  const [dailyChart, setDailyChart] = useState<"bars" | "line">("bars");
 
   const dates = useMemo(() => rangeToDates(range, customFrom, customTo), [range, customFrom, customTo]);
   const query = range === "custom" ? `from=${dates.from}&to=${dates.to}` : `range=${range}`;
@@ -246,19 +257,50 @@ export default function AdminTrafficPage() {
       </div>
 
       <Card className="mt-6 p-5">
-        <h3 className="font-semibold text-white">按日趋势（PV）</h3>
-        <p className="mt-0.5 text-xs text-zinc-500">
-          来源：traffic_events 按日聚合 · {data.from} 至 {data.to} · 无数据的天补 0
-        </p>
-        <div className="mt-4">
-          <SparkBars values={data.daily.map((d) => d.pv)} labels={data.daily.map((d) => d.date)} height={96} />
-          <div className="mt-2 flex justify-between text-xs text-zinc-500">
-            <span>{data.daily[0]?.date ?? "—"}</span>
-            <span>
-              合计 {data.summary.pv} PV · 峰值 {Math.max(...data.daily.map((d) => d.pv), 0)}
-            </span>
-            <span>{data.daily[data.daily.length - 1]?.date ?? "—"}</span>
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h3 className="font-semibold text-white">按日趋势（PV）</h3>
+            <p className="mt-0.5 text-xs text-zinc-500">
+              来源：traffic_events 按日聚合 · {data.from} 至 {data.to} · 无数据的天补 0
+            </p>
           </div>
+          <div className="flex gap-1 rounded-xl border border-white/10 p-1" role="tablist" aria-label="图表类型">
+            {(["bars", "line"] as const).map((t) => (
+              <button
+                key={t}
+                role="tab"
+                aria-selected={dailyChart === t}
+                onClick={() => setDailyChart(t)}
+                className={`rounded-lg px-3 py-1.5 text-xs font-medium ${dailyChart === t ? "bg-[#7C5CFF] text-white" : "text-zinc-400 hover:text-white"}`}
+              >
+                {t === "bars" ? "柱状图" : "折线图"}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="mt-4">
+          {dailyChart === "line" ? (
+            <LineChart
+              series={[
+                { label: "PV", values: data.daily.map((d) => d.pv), color: "#7C5CFF" },
+                { label: "UV", values: data.daily.map((d) => d.uv), color: "#7cc4ff" },
+                { label: "会话数", values: data.daily.map((d) => d.sessions), color: "#e8b64c" },
+              ]}
+              labels={data.daily.map((d) => d.date)}
+              height={180}
+            />
+          ) : (
+            <>
+              <SparkBars values={data.daily.map((d) => d.pv)} labels={data.daily.map((d) => d.date)} height={96} />
+              <div className="mt-2 flex justify-between text-xs text-zinc-500">
+                <span>{data.daily[0]?.date ?? "—"}</span>
+                <span>
+                  合计 {data.summary.pv} PV · 峰值 {Math.max(...data.daily.map((d) => d.pv), 0)}
+                </span>
+                <span>{data.daily[data.daily.length - 1]?.date ?? "—"}</span>
+              </div>
+            </>
+          )}
         </div>
       </Card>
 
@@ -338,6 +380,7 @@ export default function AdminTrafficPage() {
           desc="UA 解析：桌面 / 手机 / 平板"
           rows={data.devices}
           labelFor={(v) => DEVICE_LABELS[v] ?? (v === "" ? "未知" : v)}
+          donut
         />
         <DistList
           title="浏览器分布"
@@ -356,6 +399,7 @@ export default function AdminTrafficPage() {
           desc="path 第一段语言（9 语言之一；非语言路径记为“未识别”）"
           rows={data.locales}
           labelFor={(v) => (v === "" ? "未识别" : (LOCALE_LABELS[v] ?? v))}
+          donut
         />
         <Card className="p-5">
           <h3 className="font-semibold text-white">口径说明</h3>

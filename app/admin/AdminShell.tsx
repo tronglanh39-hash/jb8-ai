@@ -50,6 +50,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
   const [showNotice, setShowNotice] = useState(false);
   const [showAdmin, setShowAdmin] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
+  const [noticeErr, setNoticeErr] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -77,8 +78,9 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
       .then((r) => (r.ok ? r.json() : null))
       .then((b) => {
         if (b?.data) setNotice({ funSitesPending: b.data.funSitesPending ?? 0, auditRecent: b.data.auditRecent ?? [] });
+        else setNoticeErr(true);
       })
-      .catch(() => undefined);
+      .catch(() => setNoticeErr(true));
   }, [publicPage, me]);
 
   // 导航变化时关闭抽屉与下拉（在导航点击处同步关闭，不用 effect 同步 setState）。
@@ -345,8 +347,10 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
                         <p className="px-4 py-2.5 text-xs text-zinc-500">暂无审计记录。</p>
                       ) : null}
                     </div>
+                  ) : noticeErr ? (
+                    <p role="alert" className="px-4 py-2.5 text-xs text-red-300">通知加载失败，请稍后再试。</p>
                   ) : (
-                    <p className="px-4 py-3 text-sm text-zinc-500">正在加载通知…</p>
+                    <p className="px-4 py-2.5 text-xs text-zinc-500">正在加载通知…</p>
                   )}
                 </div>
               ) : null}

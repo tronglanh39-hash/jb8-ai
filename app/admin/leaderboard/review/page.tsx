@@ -30,7 +30,9 @@ import {
   submitLeaderboardReview,
   type LeaderboardHighlight,
 } from "@/lib/leaderboard";
-import { EmptyState, ErrorState, INPUT, PageHead, Section, StatusPill, Table } from "../../ui";
+import { EmptyState, INPUT, PageHead, Section, StatusPill, Table } from "../../ui";
+import ReviewClient from "./review-client";
+import ReviewErrorState from "./review-error-state";
 
 export const dynamic = "force-dynamic";
 
@@ -133,7 +135,7 @@ export default async function AdminLeaderboardReviewPage({
       <div>
         <PageHead title="榜单审核" intro="点击榜单白名单与内容安全审核（W-6）。" />
         <div className="mt-6">
-          <ErrorState text={`无权查看本页：${guard.error}。请先用管理员账号登录后台。`} />
+          <ReviewErrorState text={`无权查看本页：${guard.error}。请先用管理员账号登录后台。`} />
         </div>
       </div>
     );
@@ -151,6 +153,7 @@ export default async function AdminLeaderboardReviewPage({
     .slice(0, 20);
 
   return (
+    <ReviewClient>
     <div>
       <PageHead
         title="榜单审核 · Leaderboard Review"
@@ -187,7 +190,7 @@ export default async function AdminLeaderboardReviewPage({
             headers={["分类 Category", "操作 Actions"]}
             rows={whitelist.map((category) => [
               <code key="c" className="text-xs text-sky-300">{category}</code>,
-              <form key="f" action={removeWhitelistAction}>
+              <form key="f" action={removeWhitelistAction} data-remove-whitelist="true">
                 <input type="hidden" name="category" value={category} />
                 <button type="submit" className={BTN_DANGER}>移出白名单 Remove</button>
               </form>,
@@ -321,5 +324,6 @@ export default async function AdminLeaderboardReviewPage({
         )}
       </Section>
     </div>
+    </ReviewClient>
   );
 }

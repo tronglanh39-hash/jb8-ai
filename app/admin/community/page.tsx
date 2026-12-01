@@ -4,11 +4,12 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { api, Btn, Check, Err, Field, Area, Ok, Pager, SearchInput, SelectField, Toggle, useDirtyGuard, useErr, type PageData } from "../client";
 import { ConfirmDialog, EmptyState, ErrorState, PageHead, Section, StatusPill, Table, Tabs } from "../ui";
+import { HBarList } from "../charts";
 
 /**
  * 趣社区管理（V3.8 第 10 节 + V3.7 第 5 节）。
  * 后台接口由 C 组建设（/api/admin/community/**、points/**、levels/**），本页调用这些接口；
- * 接口未交付时如实显示“待交付”状态，不编造帖子、积分或封禁数据。
+ * 接口失败时显示加载失败，不编造帖子、积分或封禁数据。
  */
 export default function AdminCommunityPage() {
   const [tab, setTab] = useState<"posts" | "reports" | "bans" | "points" | "levels" | "users" | "categories">("posts");
@@ -51,28 +52,16 @@ export default function AdminCommunityPage() {
 
 type RunFn = <T>(fn: () => Promise<T>) => Promise<T | null>;
 
-/** 调用跨组接口：404 时返回依赖未交付状态（不抛错、不造数据）。 */
-async function crossApi<T>(path: string, init?: RequestInit): Promise<{ data: T | null; missing: boolean; error: string }> {
+/** 调用跨组接口：失败返回 error（不再区分 404“未交付”，全部 8 条路由均已交付且导出 GET）。 */
+async function crossApi<T>(path: string, init?: RequestInit): Promise<{ data: T | null; error: string }> {
   try {
     const res = await fetch(path, { ...init, headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) } });
-    if (res.status === 404) return { data: null, missing: true, error: "" };
     const body = (await res.json()) as { ok?: boolean; data?: T; error?: { message?: string } };
-    if (!res.ok || body.ok === false) return { data: null, missing: false, error: body.error?.message ?? `请求失败（HTTP ${res.status}）` };
-    return { data: body.data as T, missing: false, error: "" };
+    if (!res.ok || body.ok === false) return { data: null, error: body.error?.message ?? `请求失败（HTTP ${res.status}）` };
+    return { data: body.data as T, error: "" };
   } catch (e) {
-    return { data: null, missing: false, error: e instanceof Error ? e.message : "请求失败" };
+    return { data: null, error: e instanceof Error ? e.message : "请求失败" };
   }
-}
-
-function MissingApi({ apiPath, onRetry }: { apiPath: string; onRetry: () => void }) {
-  return (
-    <div className="mt-6">
-      <ErrorState
-        text={`后台接口 ${apiPath} 尚未交付（由 C 组建设中）。本页不展示任何编造的帖子/积分/封禁数据；接口上线后刷新即可使用。`}
-        onRetry={onRetry}
-      />
-    </div>
-  );
 }
 
 interface Post { id: string; category: string; locale?: string; title: string; body?: string; authorLabel: string; status: string; official: boolean; pinnedHome: boolean; viewsCount: number; likesCount: number; commentsCount: number; favoritesCount?: number; sharesCount?: number; manualCounts?: string[]; createdAt: string }
@@ -123,7 +112,6 @@ function PostsTab({ run, setOk }: { run: RunFn; setOk: (s: string) => void }) {
   const [reviewMode, setReviewMode] = useState<string>("");
   const [settings, setSettings] = useState<CommunitySettings | null>(null);
   const [blockedWordsText, setBlockedWordsText] = useState("");
-  const [missing, setMissing] = useState(false);
   const [loadErr, setLoadErr] = useState("");
   const [loading, setLoading] = useState(true);
   const [confirm, setConfirm] = useState<{ post: Post; action: string; label: string } | null>(null);
@@ -193,7 +181,6 @@ function PostsTab({ run, setOk }: { run: RunFn; setOk: (s: string) => void }) {
   const load = useCallback(async () => {
     setLoading(true);
     setLoadErr("");
-    setMissing(false);
     const sp = new URLSearchParams({ page: String(page), limit: "20" });
     if (status) sp.set("status", status);
     if (category) sp.set("category", category);
@@ -205,8 +192,7 @@ function PostsTab({ run, setOk }: { run: RunFn; setOk: (s: string) => void }) {
       crossApi<CommunitySettings>("/api/admin/community/settings"),
       crossApi<{ items: AdminCategory[] }>("/api/admin/community/categories"),
     ]);
-    if (p.missing || s.missing) setMissing(true);
-    else if (p.error) setLoadErr(p.error);
+    if (p.error) setLoadErr(p.error);
     else if (p.data) setPosts(p.data);
     if (c.data) setCats(c.data.items);
     if (s.data) {
@@ -275,7 +261,6 @@ function PostsTab({ run, setOk }: { run: RunFn; setOk: (s: string) => void }) {
     await saveSettings({ blocked_words: words });
   }
 
-  if (missing) return <MissingApi apiPath="/api/admin/community/posts、/api/admin/community/settings" onRetry={load} />;
   if (loading) return <div className="mt-6"><Section title="帖子列表"><Table headers={["标题", "分类", "语言", "作者", "状态", "浏览/点赞/评论", "操作"]} rows={[]} loading /></Section></div>;
   if (loadErr) return <div className="mt-6"><ErrorState text={loadErr} onRetry={load} /></div>;
 
@@ -367,7 +352,7 @@ function PostsTab({ run, setOk }: { run: RunFn; setOk: (s: string) => void }) {
               <Btn onClick={() => void saveSettings({ banner_show_detail: settings.bannerShowDetail })}>保存展示设置</Btn>
               <p className="text-xs text-zinc-500">旧版社区设置里的横幅标题/文案/图片字段已停用（内容改走广告系统），历史数据保留在库中，不再读取。</p>
             </div>
-          ) : <p className="mt-3 text-sm text-zinc-500">暂无横幅配置。</p>}
+          ) : <EmptyState title="暂无横幅配置" desc="横幅内容由广告系统统一管理，无有效投放时不展示。" />}
         </div>
       </div>
 
@@ -427,7 +412,6 @@ function ReportsTab({ run, setOk }: { run: RunFn; setOk: (s: string) => void }) 
   const [data, setData] = useState<PageData<Report> | null>(null);
   const [status, setStatus] = useState("");
   const [page, setPage] = useState(1);
-  const [missing, setMissing] = useState(false);
   const [loadErr, setLoadErr] = useState("");
   const [loading, setLoading] = useState(true);
 
@@ -437,8 +421,7 @@ function ReportsTab({ run, setOk }: { run: RunFn; setOk: (s: string) => void }) 
     const sp = new URLSearchParams({ page: String(page), limit: "20" });
     if (status) sp.set("status", status);
     const r = await crossApi<PageData<Report>>(`/api/admin/community/reports?${sp}`);
-    if (r.missing) setMissing(true);
-    else if (r.error) setLoadErr(r.error);
+    if (r.error) setLoadErr(r.error);
     else if (r.data) setData(r.data);
     setLoading(false);
   }, [page, status]);
@@ -455,7 +438,6 @@ function ReportsTab({ run, setOk }: { run: RunFn; setOk: (s: string) => void }) 
     await load();
   }
 
-  if (missing) return <MissingApi apiPath="/api/admin/community/reports" onRetry={load} />;
   if (loading) return <div className="mt-6"><Section title="举报列表"><Table headers={["对象", "原因", "举报人", "状态", "操作"]} rows={[]} loading /></Section></div>;
   if (loadErr) return <div className="mt-6"><ErrorState text={loadErr} onRetry={load} /></div>;
 
@@ -493,7 +475,6 @@ interface BanRow { id: string; user_id?: string; ip_hash?: string; reason: strin
 function BansTab({ run, setOk }: { run: RunFn; setOk: (s: string) => void }) {
   const [userBans, setUserBans] = useState<BanRow[]>([]);
   const [ipBans, setIpBans] = useState<BanRow[]>([]);
-  const [missing, setMissing] = useState(false);
   const [loadErr, setLoadErr] = useState("");
   const [loading, setLoading] = useState(true);
   const [form, setForm] = useState({ type: "user", target: "", reason: "", days: "7", scope: "write" });
@@ -507,8 +488,7 @@ function BansTab({ run, setOk }: { run: RunFn; setOk: (s: string) => void }) {
       crossApi<PageData<BanRow>>("/api/admin/community/bans?kind=user&limit=100"),
       crossApi<PageData<BanRow>>("/api/admin/community/bans?kind=ip&limit=100"),
     ]);
-    if (u.missing || i.missing) setMissing(true);
-    else if (u.error || i.error) setLoadErr(u.error || i.error);
+    if (u.error || i.error) setLoadErr(u.error || i.error);
     else {
       setUserBans(u.data?.items ?? []);
       setIpBans(i.data?.items ?? []);
@@ -542,7 +522,6 @@ function BansTab({ run, setOk }: { run: RunFn; setOk: (s: string) => void }) {
     await load();
   }
 
-  if (missing) return <MissingApi apiPath="/api/admin/community/bans" onRetry={load} />;
   if (loading) return <div className="mt-6"><Section title="封禁记录"><Table headers={["对象", "原因", "期限", "状态", "操作"]} rows={[]} loading /></Section></div>;
   if (loadErr) return <div className="mt-6"><ErrorState text={loadErr} onRetry={load} /></div>;
 
@@ -601,7 +580,6 @@ function PointsTab({ run, setOk }: { run: RunFn; setOk: (s: string) => void }) {
   const [ledger, setLedger] = useState<PageData<PointsEntry> | null>(null);
   const [ledgerUser, setLedgerUser] = useState("");
   const [ledgerPage, setLedgerPage] = useState(1);
-  const [missing, setMissing] = useState(false);
   const [loadErr, setLoadErr] = useState("");
   const [loading, setLoading] = useState(true);
   const [form, setForm] = useState({ user_id: "", delta: "", reason: "" });
@@ -619,8 +597,7 @@ function PointsTab({ run, setOk }: { run: RunFn; setOk: (s: string) => void }) {
       crossApi<{ config: PointsConfig; stats: PointsStats }>("/api/admin/community/points"),
       crossApi<PageData<PointsEntry>>(`/api/admin/community/points/ledger?page=${ledgerPage}&limit=20${ledgerUser ? `&user_id=${encodeURIComponent(ledgerUser)}` : ""}`),
     ]);
-    if (r.missing || l.missing) setMissing(true);
-    else if (r.error || l.error) setLoadErr(r.error || l.error);
+    if (r.error || l.error) setLoadErr(r.error || l.error);
     else {
       if (r.data) {
         setConfig(r.data.config);
@@ -674,7 +651,6 @@ function PointsTab({ run, setOk }: { run: RunFn; setOk: (s: string) => void }) {
     await load();
   }
 
-  if (missing) return <MissingApi apiPath="/api/admin/community/points、/api/admin/community/points/ledger" onRetry={load} />;
   if (loading) return <div className="mt-6"><Section title="积分规则"><Table headers={["行为", "分值"]} rows={[]} loading /></Section></div>;
   if (loadErr) return <div className="mt-6"><ErrorState text={loadErr} onRetry={load} /></div>;
 
@@ -684,19 +660,46 @@ function PointsTab({ run, setOk }: { run: RunFn; setOk: (s: string) => void }) {
   return (
     <div>
       {stats ? (
-        <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {[
-            { label: "累计发放积分", value: String(stats.issuedTotal) },
-            { label: "累计扣除积分", value: String(stats.deductedTotal) },
-            { label: "今日签到人数", value: String(stats.checkinToday) },
-            { label: "连续签到分布", value: stats.streakDistribution.length > 0 ? stats.streakDistribution.map((s) => `${s.streak}天×${s.n}人`).join("、") : "暂无数据" },
-          ].map((c) => (
-            <div key={c.label} className="rounded-2xl border border-white/10 bg-[#0d1428] p-4">
-              <p className="text-sm text-zinc-400">{c.label}</p>
-              <p className="mt-1 text-xl font-bold text-white">{c.value}</p>
+        <>
+          <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              { label: "累计发放积分", value: String(stats.issuedTotal) },
+              { label: "累计扣除积分", value: String(stats.deductedTotal) },
+              { label: "今日签到人数", value: String(stats.checkinToday) },
+              { label: "连续签到分布", value: stats.streakDistribution.length > 0 ? `${stats.streakDistribution.length} 档 · 共 ${stats.streakDistribution.reduce((s, x) => s + x.n, 0)} 人` : "暂无数据" },
+            ].map((c) => (
+              <div key={c.label} className="rounded-2xl border border-white/10 bg-[#0d1428] p-4">
+                <p className="text-sm text-zinc-400">{c.label}</p>
+                <p className="mt-1 text-xl font-bold text-white">{c.value}</p>
+              </div>
+            ))}
+          </div>
+          <div className="mt-4 grid gap-4 lg:grid-cols-2">
+            <div className="rounded-2xl border border-white/10 bg-[#0d1428] p-5">
+              <h3 className="font-semibold text-white">连续签到分布</h3>
+              <p className="mt-0.5 text-xs text-zinc-500">来源：checkins · 今日签到用户的连续天数分布</p>
+              <div className="mt-4">
+                <HBarList
+                  rows={[...stats.streakDistribution]
+                    .sort((a, b) => a.streak - b.streak)
+                    .map((s) => ({ label: `${s.streak} 天`, value: s.n }))}
+                />
+              </div>
             </div>
-          ))}
-        </div>
+            <div className="rounded-2xl border border-white/10 bg-[#0d1428] p-5">
+              <h3 className="font-semibold text-white">积分发放 vs 扣除</h3>
+              <p className="mt-0.5 text-xs text-zinc-500">来源：points_ledger · 累计发放与累计扣除对比（扣除为绝对值）</p>
+              <div className="mt-4">
+                <HBarList
+                  rows={[
+                    { label: "累计发放", value: Math.max(0, stats.issuedTotal) },
+                    { label: "累计扣除", value: Math.abs(stats.deductedTotal) },
+                  ]}
+                />
+              </div>
+            </div>
+          </div>
+        </>
       ) : null}
       <form className="mt-6 rounded-2xl border border-white/10 bg-[#0d1428] p-5" onSubmit={saveRules}>
         <h3 className="font-semibold text-white">积分规则配置（各行为分值、每日上限、防刷）</h3>
@@ -760,7 +763,6 @@ interface Level { level: number; name: string; minPoints: number; badge: string;
 
 function LevelsTab({ run, setErr, setOk }: { run: RunFn; setErr: (s: string) => void; setOk: (s: string) => void }) {
   const [levels, setLevels] = useState<Level[]>([]);
-  const [missing, setMissing] = useState(false);
   const [loadErr, setLoadErr] = useState("");
   const [loading, setLoading] = useState(true);
   const [form, setForm] = useState({ user_id: "", level: "5", reason: "" });
@@ -775,8 +777,7 @@ function LevelsTab({ run, setErr, setOk }: { run: RunFn; setErr: (s: string) => 
     setLoading(true);
     setLoadErr("");
     const r = await crossApi<{ items: Level[] }>("/api/admin/community/levels");
-    if (r.missing) setMissing(true);
-    else if (r.error) setLoadErr(r.error);
+    if (r.error) setLoadErr(r.error);
     else if (r.data) {
       setLevels(r.data.items ?? []);
       setSavedLevels(JSON.stringify(r.data.items ?? []));
@@ -823,7 +824,6 @@ function LevelsTab({ run, setErr, setOk }: { run: RunFn; setErr: (s: string) => 
     setForm({ user_id: "", level: "5", reason: "" });
   }
 
-  if (missing) return <MissingApi apiPath="/api/admin/community/levels" onRetry={load} />;
   if (loading) return <div className="mt-6"><Section title="等级 V1–V10"><Table headers={["等级", "名称", "积分阈值", "徽章", "权益"]} rows={[]} loading /></Section></div>;
   if (loadErr) return <div className="mt-6"><ErrorState text={loadErr} onRetry={load} /></div>;
 
@@ -882,7 +882,6 @@ function CommunityUsersTab({ run, setOk }: { run: RunFn; setOk: (s: string) => v
   const [status, setStatus] = useState("");
   const [page, setPage] = useState(1);
   const [detail, setDetail] = useState<UserDetail | null>(null);
-  const [missing, setMissing] = useState(false);
   const [loadErr, setLoadErr] = useState("");
   const [loading, setLoading] = useState(true);
 
@@ -894,8 +893,7 @@ function CommunityUsersTab({ run, setOk }: { run: RunFn; setOk: (s: string) => v
     if (level) sp.set("level", level);
     if (status) sp.set("status", status);
     const r = await crossApi<PageData<CommunityUser>>(`/api/admin/community/users?${sp}`);
-    if (r.missing) setMissing(true);
-    else if (r.error) setLoadErr(r.error);
+    if (r.error) setLoadErr(r.error);
     else if (r.data) setUsers(r.data);
     setLoading(false);
   }, [page, q, level, status]);
@@ -918,7 +916,6 @@ function CommunityUsersTab({ run, setOk }: { run: RunFn; setOk: (s: string) => v
     if (d) setDetail(d);
   }
 
-  if (missing) return <MissingApi apiPath="/api/admin/community/users" onRetry={load} />;
   if (loading) return <div className="mt-6"><Section title="社区用户"><Table headers={["用户", "等级", "积分", "发帖/评论", "状态", "注册时间", "操作"]} rows={[]} loading /></Section></div>;
   if (loadErr) return <div className="mt-6"><ErrorState text={loadErr} onRetry={load} /></div>;
 
@@ -967,11 +964,11 @@ function CommunityUsersTab({ run, setOk }: { run: RunFn; setOk: (s: string) => v
                     <li key={i} className="flex gap-2"><span className={e.change_amount >= 0 ? "text-emerald-300" : "text-red-300"}>{e.change_amount >= 0 ? `+${e.change_amount}` : e.change_amount}</span><span className="flex-1 truncate">{e.reason}</span><span className="text-xs text-zinc-500">{e.created_at.slice(0, 10)}</span></li>
                   ))}
                 </ul>
-              ) : <p className="text-sm text-zinc-500">暂无积分明细。</p>}
+              ) : <EmptyState title="暂无积分明细" desc="该用户还没有积分变动记录。" />}
               <p className="mt-4 mb-2 text-sm font-medium text-zinc-200">签到（最近 31 天）</p>
               {detail.checkins.length > 0 ? (
                 <p className="text-sm text-zinc-400">共签到 {detail.checkins.length} 天，当前连续 {detail.checkins[0]?.streak ?? 0} 天。</p>
-              ) : <p className="text-sm text-zinc-500">暂无签到记录。</p>}
+              ) : <EmptyState title="暂无签到记录" desc="该用户最近 31 天没有签到。" />}
               <p className="mt-4 mb-2 text-sm font-medium text-zinc-200">封禁记录</p>
               {detail.bans.length > 0 ? (
                 <ul className="space-y-1.5 text-sm text-zinc-400">
@@ -979,7 +976,7 @@ function CommunityUsersTab({ run, setOk }: { run: RunFn; setOk: (s: string) => v
                     <li key={i}>{b.reason} · {b.revoked_at ? "已解封" : b.expires_at ? `至 ${b.expires_at.slice(0, 10)}` : "永久"}</li>
                   ))}
                 </ul>
-              ) : <p className="text-sm text-zinc-500">暂无封禁记录。</p>}
+              ) : <EmptyState title="暂无封禁记录" desc="该用户没有封禁记录。" />}
             </div>
             <div>
               <p className="mb-2 text-sm font-medium text-zinc-200">发帖记录（最近 20 条）</p>
@@ -989,7 +986,7 @@ function CommunityUsersTab({ run, setOk }: { run: RunFn; setOk: (s: string) => v
                     <li key={p.id} className="flex gap-2"><span className="flex-1 truncate">{p.title}</span><StatusPill text={p.status} /><span className="text-xs text-zinc-500">{p.views_count} 浏览</span></li>
                   ))}
                 </ul>
-              ) : <p className="text-sm text-zinc-500">暂无发帖记录。</p>}
+              ) : <EmptyState title="暂无发帖记录" desc="该用户还没有发帖。" />}
               <p className="mt-4 mb-2 text-sm font-medium text-zinc-200">评论记录（最近 20 条）</p>
               {detail.comments.length > 0 ? (
                 <ul className="space-y-1.5 text-sm text-zinc-400">
@@ -997,7 +994,7 @@ function CommunityUsersTab({ run, setOk }: { run: RunFn; setOk: (s: string) => v
                     <li key={c.id} className="truncate">{c.body}</li>
                   ))}
                 </ul>
-              ) : <p className="text-sm text-zinc-500">暂无评论记录。</p>}
+              ) : <EmptyState title="暂无评论记录" desc="该用户还没有评论。" />}
             </div>
           </div>
         </Section>
@@ -1033,7 +1030,6 @@ interface CategoryForm {
 
 function CategoriesTab({ run, setOk }: { run: RunFn; setOk: (s: string) => void }) {
   const [items, setItems] = useState<AdminCategory[] | null>(null);
-  const [missing, setMissing] = useState(false);
   const [loadErr, setLoadErr] = useState("");
   const [loading, setLoading] = useState(true);
   const [form, setForm] = useState<CategoryForm | null>(null);
@@ -1045,8 +1041,7 @@ function CategoriesTab({ run, setOk }: { run: RunFn; setOk: (s: string) => void 
     setLoading(true);
     setLoadErr("");
     const r = await crossApi<{ items: AdminCategory[] }>("/api/admin/community/categories");
-    if (r.missing) setMissing(true);
-    else if (r.error) setLoadErr(r.error);
+    if (r.error) setLoadErr(r.error);
     else if (r.data) setItems(r.data.items);
     setLoading(false);
   }, []);
@@ -1109,7 +1104,6 @@ function CategoriesTab({ run, setOk }: { run: RunFn; setOk: (s: string) => void 
     await load();
   }
 
-  if (missing) return <MissingApi apiPath="/api/admin/community/categories" onRetry={load} />;
   if (loading) return <div className="mt-6"><Section title="分类列表"><Table headers={["slug", "中文名", "英文名", "排序", "状态", "帖子数", "操作"]} rows={[]} loading /></Section></div>;
   if (loadErr) return <div className="mt-6"><ErrorState text={loadErr} onRetry={load} /></div>;
 

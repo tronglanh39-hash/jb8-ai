@@ -125,7 +125,7 @@ export default async function MinePage({
               {type === "comments" ? (
                 <>
                   <p className="break-words text-sm leading-relaxed text-slate-200">{String(it.body ?? "")}</p>
-                  <p className="mt-2 text-xs text-slate-500">
+                  <p className="mt-2 break-words text-xs text-slate-500">
                     {String(it.post_title ?? "")} · {String(it.status ?? "")} · {formatDateTime(String(it.created_at ?? ""), locale) ?? ""}
                   </p>
                 </>

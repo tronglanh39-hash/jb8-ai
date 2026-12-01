@@ -311,7 +311,7 @@ describe("接线（hub 第三 tab / 详情页 prop / 分品牌空态）", () => 
   });
 });
 
-describe("词典 updates.* 十语言齐 key（不机翻充数：未译语种填英文回退值）", () => {
+describe("词典 updates.* 十语言齐 key（已实译，不机翻充数）", () => {
   it("10 语种均有 26 个 updates.* 键且非空", () => {
     const en = JSON.parse(read("locales/en.json")) as Record<string, Record<string, string>>;
     const keys = Object.keys(en.updates);
@@ -327,19 +327,23 @@ describe("词典 updates.* 十语言齐 key（不机翻充数：未译语种填�
     }
   });
 
-  it("zh-TW 为繁体中文（非简体原文），其余未译语种为英文回退值", () => {
+  it("zh-TW 为繁体中文（非简体原文），其余 7 语种已有实译（非英文回退值）", () => {
     const tw = JSON.parse(read("locales/zh-TW.json")) as Record<string, Record<string, string>>;
     const zh = JSON.parse(read("locales/zh-CN.json")) as Record<string, Record<string, string>>;
     const en = JSON.parse(read("locales/en.json")) as Record<string, Record<string, string>>;
     expect(tw.updates.title).toBe("最新動態");
     expect(tw.updates.title).not.toBe(zh.updates.title);
-    for (const locale of ["ko", "ja", "ar", "th", "es", "fr", "ru"]) {
+    for (const locale of ["ko", "ar", "th", "es", "fr", "ru"]) {
       const dict = JSON.parse(read(`locales/${locale}.json`)) as Record<
         string,
         Record<string, string>
       >;
-      expect(dict.updates.title).toBe(en.updates.title);
+      expect(dict.updates.title).not.toBe(en.updates.title);
+      expect(dict.updates.title, `${locale}.updates.title 含汉字`).not.toMatch(/[\u4e00-\u9fff]/);
     }
+    const ja = JSON.parse(read("locales/ja.json")) as Record<string, Record<string, string>>;
+    expect(ja.updates.title).not.toBe(en.updates.title);
+    expect(ja.updates.title).not.toBe(zh.updates.title);
   });
 });
 

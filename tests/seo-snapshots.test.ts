@@ -12,7 +12,7 @@
  * 的真实调用路径本轮只测“无凭证跳过”分支；seo 权限键未进 role-permissions，
  * 写操作由 super_admin（"*"）覆盖，operator/editor 待 Step 8 落地后补测。
  */
-import { describe, expect, it, vi, beforeAll } from "vitest";
+import { describe, expect, it, vi, beforeAll, afterEach } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -103,6 +103,27 @@ function serp(jb8Pos: number | null, otherDomains: string[]): SerpResult {
   return { status: "ok", items, result_count: items.length, provider_ref: "task-123", error: "" };
 }
 
+/** 探针用例前置：brightdata 复位为 not_connected（用例间独立）。 */
+function resetBrightdata() {
+  db.prepare("UPDATE seo_providers SET status='not_connected', fail_count=0, last_error='', last_success_at=NULL WHERE id='brightdata'").run();
+}
+
+/** 探针用例前置：以 super_admin 重新登录（cookieJar 会话可能被前序用例清掉）。 */
+async function loginAdmin() {
+  const login = await import("@/app/api/admin/auth/login/route");
+  const good = await call(login.POST(json({ email: "admin@test.local", password: "Test1234" })));
+  expect(good.status).toBe(200);
+}
+
+/** Bright Data 成功响应桩（organic 若干条；每次调用返回全新 Response，避免 body 复用）。 */
+function brightdataOkFetch(items: Array<{ title: string; link: string; rank: number }>) {
+  return vi.fn<typeof fetch>().mockImplementation(() =>
+    Promise.resolve(
+      new Response(JSON.stringify({ organic: items }), { status: 200, headers: { "Content-Type": "application/json" } }),
+    ),
+  );
+}
+
 /** 固定快照时间，保证 detectMovements 的新旧顺序确定。 */
 function pinCapturedAt(snapshotId: string, iso: string) {
   db.prepare("UPDATE seo_snapshots SET captured_at = ? WHERE id = ?").run(iso, snapshotId);
@@ -120,6 +141,13 @@ describe("SEO 快照 / 排名 / 竞品库（Lane C）", () => {
     const good = await call(login.POST(json({ email: "admin@test.local", password: "Test1234" })));
     expect(good.status).toBe(200);
     expect(cookieJar.get("jb8_admin_session")).toBeTruthy();
+  });
+
+  afterEach(() => {
+    // 探针用例的 fetch 桩与凭证环境变量清理（不影响不设桩的用例）。
+    vi.unstubAllGlobals();
+    delete process.env.BRIGHTDATA_API_KEY;
+    delete process.env.BRIGHTDATA_SERP_ZONE;
   });
 
   it("§8.5 快照写入：头 + 明细 + usage 日汇总；$0.0006 记 6 位小数；PAA 不计 result_count", async () => {
@@ -370,5 +398,111 @@ describe("SEO 快照 / 排名 / 竞品库（Lane C）", () => {
     expect(typeof rankings.default).toBe("function");
     expect(typeof competitors.default).toBe("function");
     expect(typeof articles.default).toBe("function");
+  });
+
+  it("探针翻转：成功翻 brightdata not_connected → connected，记审计；再次探针不重复翻转", async () => {
+    await loginAdmin();
+    resetBrightdata();
+    process.env.BRIGHTDATA_API_KEY = "test-key";
+    process.env.BRIGHTDATA_SERP_ZONE = "test-zone";
+    const fetchSpy = brightdataOkFetch([
+      { title: "JB8", link: "https://jb8.ai/casino", rank: 1 },
+      { title: "Other", link: "https://example.com/x", rank: 2 },
+    ]);
+    vi.stubGlobal("fetch", fetchSpy);
+    const test = await import("@/app/api/admin/seo/engines/[engine]/test/route");
+    const res = await call(test.POST(req("", { method: "POST" }), ctx({ engine: "google" })));
+    expect(res.status).toBe(200);
+    const data = res.body.data as { status: string; provider_id?: string; provider_status?: string; flipped?: boolean };
+    expect(data.status).toBe("ok");
+    expect(data.provider_id).toBe("brightdata");
+    expect(data.provider_status).toBe("connected");
+    expect(data.flipped).toBe(true);
+    const row = db.prepare("SELECT status, fail_count, last_success_at FROM seo_providers WHERE id='brightdata'").get() as { status: string; fail_count: number; last_success_at: string | null };
+    expect(row.status).toBe("connected");
+    expect(row.fail_count).toBe(0);
+    expect(row.last_success_at).toBeTruthy();
+    const auditRow = db.prepare("SELECT COUNT(*) AS c FROM audit_logs WHERE action = 'seo_provider.connected' AND entity_id = 'brightdata'").get() as { c: number };
+    expect(auditRow.c).toBe(1);
+    // 再次探针：已 connected，不重复翻转。
+    const again = await call(test.POST(req("", { method: "POST" }), ctx({ engine: "google" })));
+    expect((again.body.data as { flipped?: boolean }).flipped).toBe(false);
+    expect((again.body.data as { provider_status?: string }).provider_status).toBe("connected");
+    resetBrightdata();
+  });
+
+  it("探针失败保持 not_connected：fetch 500 → failed，fail_count+1，不翻转", async () => {
+    await loginAdmin();
+    resetBrightdata();
+    process.env.BRIGHTDATA_API_KEY = "test-key";
+    process.env.BRIGHTDATA_SERP_ZONE = "test-zone";
+    const fetchSpy = vi.fn<typeof fetch>().mockResolvedValue(new Response("boom", { status: 500 }));
+    vi.stubGlobal("fetch", fetchSpy);
+    const test = await import("@/app/api/admin/seo/engines/[engine]/test/route");
+    const res = await call(test.POST(req("", { method: "POST" }), ctx({ engine: "google" })));
+    expect(res.status).toBe(200);
+    const data = res.body.data as { status: string; flipped?: boolean; provider_status?: string };
+    expect(data.status).toBe("failed");
+    expect(data.flipped).toBe(false);
+    expect(data.provider_status).toBe("not_connected");
+    const row = db.prepare("SELECT status, fail_count FROM seo_providers WHERE id='brightdata'").get() as { status: string; fail_count: number };
+    expect(row.status).toBe("not_connected");
+    expect(row.fail_count).toBe(1);
+  });
+
+  it("探针无凭证 → not_connected，0 请求，不翻转", async () => {
+    await loginAdmin();
+    resetBrightdata();
+    const fetchSpy = vi.fn<typeof fetch>();
+    vi.stubGlobal("fetch", fetchSpy);
+    const test = await import("@/app/api/admin/seo/engines/[engine]/test/route");
+    const res = await call(test.POST(req("", { method: "POST" }), ctx({ engine: "google" })));
+    expect((res.body.data as { status: string }).status).toBe("not_connected");
+    expect((res.body.data as { flipped?: boolean }).flipped).toBe(false);
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect((db.prepare("SELECT status FROM seo_providers WHERE id='brightdata'").get() as { status: string }).status).toBe("not_connected");
+  });
+
+  it("探针连续 3 次失败 → failed，第 4 次不再发请求", async () => {
+    await loginAdmin();
+    resetBrightdata();
+    process.env.BRIGHTDATA_API_KEY = "test-key";
+    process.env.BRIGHTDATA_SERP_ZONE = "test-zone";
+    const fetchSpy = vi.fn<typeof fetch>().mockResolvedValue(new Response("boom", { status: 500 }));
+    vi.stubGlobal("fetch", fetchSpy);
+    const test = await import("@/app/api/admin/seo/engines/[engine]/test/route");
+    for (let i = 0; i < 3; i++) {
+      const r = await call(test.POST(req("", { method: "POST" }), ctx({ engine: "google" })));
+      expect((r.body.data as { status: string }).status).toBe("failed");
+    }
+    const row = db.prepare("SELECT status, fail_count FROM seo_providers WHERE id='brightdata'").get() as { status: string; fail_count: number };
+    expect(row.fail_count).toBe(3);
+    expect(row.status).toBe("failed");
+    const fourth = await call(test.POST(req("", { method: "POST" }), ctx({ engine: "google" })));
+    expect((fourth.body.data as { status: string }).status).toBe("not_connected");
+    expect(fetchSpy).toHaveBeenCalledTimes(3);
+    resetBrightdata();
+  });
+
+  it("翻转后快照不再跳过：探针成功后 POST snapshots 写快照行", async () => {
+    await loginAdmin();
+    resetBrightdata();
+    process.env.BRIGHTDATA_API_KEY = "test-key";
+    process.env.BRIGHTDATA_SERP_ZONE = "test-zone";
+    const fetchSpy = brightdataOkFetch([{ title: "JB8", link: "https://jb8.ai/casino", rank: 1 }]);
+    vi.stubGlobal("fetch", fetchSpy);
+    const test = await import("@/app/api/admin/seo/engines/[engine]/test/route");
+    const probe = await call(test.POST(req("", { method: "POST" }), ctx({ engine: "google" })));
+    expect((probe.body.data as { flipped?: boolean }).flipped).toBe(true);
+    const target = seedTarget({ id: "tgt-flip", keyword_text: "翻转后快照词", provider_id: "brightdata", engine: "google" });
+    const snaps = await import("@/app/api/admin/seo/snapshots/route");
+    const r = await call(snaps.POST(json({ target_ids: [target.id] })));
+    expect(r.status).toBe(200);
+    const results = (r.body.data as { results: Array<{ target_id: string; status: string }> }).results;
+    expect(results).toHaveLength(1);
+    expect(results[0].status).toBe("ok");
+    const n = (db.prepare("SELECT COUNT(*) AS c FROM seo_snapshots WHERE target_id = ?").get(target.id) as { c: number }).c;
+    expect(n).toBe(1);
+    resetBrightdata();
   });
 });

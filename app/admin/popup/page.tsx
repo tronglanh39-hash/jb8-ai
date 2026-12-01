@@ -1,14 +1,14 @@
 "use client";
 
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { api, Btn, Err, Field, Area, Ok, SelectField, Toggle, useDirtyGuard, useErr } from "../client";
-import { EmptyState, ErrorState, PageHead, Section, StatusPill, Table } from "../ui";
+import { EmptyState, ErrorState, PageHead, Section, Skeleton, StatusPill, Table } from "../ui";
 
 /**
  * 弹窗广告（V3.8 第 3 节）：只配一条广告，两个位置（主页中央 / 右下角，二选一）。
  * 后台接口由 E 组建设（GET/PUT /api/admin/popup），本页调用该接口；
- * 接口未交付时如实显示待交付状态；未配置弹窗广告时前台不弹任何东西。
+ * 未配置弹窗广告时前台不弹任何东西。
  */
 interface PopupAd {
   id: string;
@@ -38,10 +38,10 @@ const EMPTY: PopupAd = {
 };
 
 export default function AdminPopupPage() {
+  const router = useRouter();
   const [ad, setAd] = useState<PopupAd>(EMPTY);
   const [stats, setStats] = useState<PopupStats | null>(null);
   const [loaded, setLoaded] = useState(false);
-  const [missing, setMissing] = useState(false);
   const [loadErr, setLoadErr] = useState("");
   const [previewPos, setPreviewPos] = useState<"center" | "bottom-right">("center");
   const [locale, setLocale] = useState("zh-CN");
@@ -49,11 +49,10 @@ export default function AdminPopupPage() {
   const { err, setErr, run } = useErr();
   const [okMsg, setOkMsg] = useState("");
   const dirty = savedAd !== null && JSON.stringify(ad) !== JSON.stringify(savedAd);
-  useDirtyGuard(dirty);
+  const { guard, discardDialog } = useDirtyGuard(dirty);
 
   const load = useCallback(async () => {
     setLoadErr("");
-    setMissing(false);
     try {
       const d = await api<PopupAd | { ad: PopupAd | null; stats?: PopupStats }>(`/api/admin/popup?locale=${locale}`);
       const row = (d as { ad?: PopupAd | null }).ad !== undefined ? (d as { ad: PopupAd | null }).ad : (d as PopupAd);
@@ -68,11 +67,7 @@ export default function AdminPopupPage() {
       }
       setLoaded(true);
     } catch (e) {
-      const msg = e instanceof Error ? e.message : "加载失败";
-      if (/404|请求失败（HTTP 404/.test(msg)) {
-        setMissing(true);
-        setLoaded(true);
-      } else setLoadErr(msg);
+      setLoadErr(e instanceof Error ? e.message : "加载失败");
     }
   }, [locale]);
 
@@ -126,16 +121,6 @@ export default function AdminPopupPage() {
     await load();
   }
 
-  if (missing) {
-    return (
-      <div>
-        <PageHead title="弹窗广告" intro="只配一条弹窗广告，两个位置二选一（主页中央 / 右下角），默认 5 秒弹出、每天最多 1 次。" source="D1 · popup_ad / popup_events（接口由 E 组提供）" />
-        <div className="mt-6">
-          <ErrorState text="后台接口 /api/admin/popup 尚未交付（由 E 组建设中）。未配置弹窗广告时前台不弹任何示例弹窗；接口上线后刷新即可配置。" onRetry={load} />
-        </div>
-      </div>
-    );
-  }
   if (loadErr) {
     return (
       <div>
@@ -148,7 +133,10 @@ export default function AdminPopupPage() {
     return (
       <div>
         <PageHead title="弹窗广告" intro="正在加载…" />
-        <div className="mt-6 animate-pulse rounded-2xl border border-white/10 bg-[#0d1428] p-5 text-sm text-zinc-500">正在加载弹窗广告配置…</div>
+        <div className="mt-6 grid gap-4 lg:grid-cols-2">
+          <Skeleton className="h-80" />
+          <Skeleton className="h-80" />
+        </div>
       </div>
     );
   }
@@ -160,10 +148,11 @@ export default function AdminPopupPage() {
         title="弹窗广告"
         intro="只设置一条弹窗广告，或者一条都不设置；两个位置（主页中央 / 右下角）一次只显示一个，切换位置无需重新上传素材。默认首次访问延迟 5 秒弹出，每天最多 1 次；关闭后当天不再展示。"
         source="D1 · popup_ad（单条）/ popup_events（曝光=实际展示才算）"
-        actions={<Link href="/admin/ads" className="rounded-xl border border-white/10 px-3.5 py-2 text-sm text-zinc-200 hover:bg-white/5">返回广告系统 →</Link>}
+        actions={<button type="button" onClick={() => guard(() => router.push("/admin/ads"))} className="rounded-xl border border-white/10 px-3.5 py-2 text-sm text-zinc-200 hover:bg-white/5">返回广告系统 →</button>}
       />
       <Err text={err} />
       <Ok text={okMsg} />
+      {discardDialog}
       {dirty ? <p role="status" className="mt-4 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3.5 py-2.5 text-sm text-amber-200">弹窗配置有未保存的改动（离开页面前会提醒）。</p> : null}
       {!configured ? (
         <div className="mt-6">
@@ -183,8 +172,7 @@ export default function AdminPopupPage() {
           <div className="mt-4 space-y-4">
             <SelectField label="语言（每种语言一条弹窗记录；前台按访问语言取对应行，缺失时回退英文）" value={locale} onChange={(v) => {
               if (v === locale) return;
-              if (dirty && !window.confirm("当前语言有未保存的改动，切换语言将丢弃这些改动。确定切换吗？")) return;
-              setLocale(v);
+              guard(() => setLocale(v));
             }} options={["zh-CN", "zh-TW", "en", "ko", "ja", "ar", "th", "es", "fr", "ru"].map((l) => ({ value: l, label: l }))} />
             <Toggle label="启用" checked={ad.enabled === 1} onChange={(v) => setAd({ ...ad, enabled: v ? 1 : 0 })} />
             <Field label="标题" value={ad.title} onChange={(v) => setAd({ ...ad, title: v })} required placeholder="弹窗标题" />
@@ -265,7 +253,7 @@ export default function AdminPopupPage() {
       <Section title="趣社区置顶横幅">
         <p className="bg-[#111a30] px-4 py-4 text-sm text-zinc-400">
           趣社区列表页顶部横幅与广告系统共用广告主、素材库、活动、排期、定向、统计、账单：请到
-          <Link href="/admin/ads" className="text-[#7cc4ff] hover:underline"> 广告系统 </Link>
+          <button type="button" onClick={() => guard(() => router.push("/admin/ads"))} className="text-[#7cc4ff] hover:underline"> 广告系统 </button>
           新建横幅广告位素材与活动，位置选“趣社区置顶横幅”；未配置时横幅直接隐藏，不展示示例横幅。
         </p>
       </Section>

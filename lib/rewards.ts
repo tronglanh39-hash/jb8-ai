@@ -91,15 +91,19 @@ export function isValidVerifiedDate(value: string): boolean {
 /**
  * 奖励可追溯性校验（后台写接口共用）：已填的 source_url 须为 HTTPS，
  * 已填的 verified_at 须为有效日期；published / ended / no_activity
- * 三种已核实主张必须三项齐全（来源 URL、核验日期、核验人）；
+ * 三种已核实主张必须核验日期与核验人齐全；
+ * source_url 自 2026-12-01 起不再必填：该字段前台永不显示（前台奖励卡
+ * 只显示核验日期，见 app/[locale]/platform/[slug]/page.tsx），只作后台
+ * 内部可追溯，强制必填会逼后台用未核实的地址填充（编造），与
+ * pending_verification 的豁免口径同理；已填时仍须为 HTTPS。
  * pending_verification（待核实）只须填写核验人（信息提供人）——
- * 待核实按定义尚未完成外部核验，要求其提供来源 URL 属于范畴错误，
- * 且会逼后台用未核实的地址填充（编造）。例：ESLive 奖励 9 行
- * （migration-015，2026-11-27）：内容由用户提供（verified_by='用户提供'，
- * verified_at='2026-11-27'），官网未核实、source_url 留空；待用户或
- * B 组提供真实官网 URL 后再补来源并转 published（上线前由总协调人
- * live browser 复核后补填；切勿用同名站 eslive.tv 填充——该站为电竞赛程站，
- * 与用户所述体育直播+试用不符，不能认定）。
+ * 待核实按定义尚未完成外部核验，要求其提供来源 URL 属于范畴错误。
+ * 例：ESLive 奖励 9 行（migration-015，2026-11-27）：内容由用户提供
+ * （verified_by='用户提供'，verified_at='2026-11-27'），官网未核实、
+ * source_url 留空；待用户或 B 组提供真实官网 URL 后再补来源并转
+ * published（上线前由总协调人 live browser 复核后补填；切勿用同名站
+ * eslive.tv 填充——该站为电竞赛程站，与用户所述体育直播+试用不符，
+ * 不能认定）。
  * 草稿（draft）三项均可缺。未通过返回中文错误信息，通过返回 null。
  */
 export function validateRewardTraceability(input: {
@@ -118,7 +122,6 @@ export function validateRewardTraceability(input: {
     if (!verified_by) return "待核实状态须填写信息提供人（核验人）";
     return null;
   }
-  if (!source_url) return "非草稿状态须填写来源 URL（HTTPS）";
   if (!verified_at) return "非草稿状态须填写核验日期";
   if (!verified_by) return "非草稿状态须填写核验人";
   return null;

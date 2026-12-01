@@ -68,7 +68,7 @@ export default function AdminLoginPage() {
       <div className="mx-auto max-w-md px-4">
         <h2 className="text-2xl font-bold">两步验证</h2>
         <p className="mt-1 text-sm text-zinc-400">
-          账号 {email} 已启用 MFA，请输入 Authenticator App 中的 6 位验证码
+          账号 <span className="break-all">{email}</span> 已启用 MFA，请输入 Authenticator App 中的 6 位验证码
           {useRecovery ? "，或使用恢复码登录" : "（或点下方链接改用恢复码）"}。
         </p>
         <form onSubmit={submitMfa} className="mt-6 space-y-4 rounded-xl border border-zinc-800 bg-[#111a30] p-5 sm:p-6">
@@ -81,7 +81,7 @@ export default function AdminLoginPage() {
             autoComplete="one-time-code"
           />
           <Err text={err} />
-          <Btn type="submit" disabled={busy}>
+          <Btn type="submit" disabled={busy} className="w-full sm:w-auto">
             {busy ? "验证中…" : "验证并登录"}
           </Btn>
         </form>
@@ -115,7 +115,7 @@ export default function AdminLoginPage() {
         <Field label="邮箱" value={email} onChange={setEmail} type="email" required />
         <Field label="密码" value={password} onChange={setPassword} type="password" required />
         <Err text={err} />
-        <Btn type="submit" disabled={busy}>
+        <Btn type="submit" disabled={busy} className="w-full sm:w-auto">
           {busy ? "登录中…" : "登录"}
         </Btn>
       </form>

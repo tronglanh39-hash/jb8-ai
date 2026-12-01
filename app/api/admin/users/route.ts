@@ -25,7 +25,31 @@ export async function GET(req: Request) {
     const where = conds.length ? `WHERE ${conds.join(" AND ")}` : "";
     const totalRow = await g.db.prepare(`SELECT COUNT(*) AS n FROM users ${where}`).bind(...args).first<{ n: number }>();
     const { results } = await g.db.prepare(`SELECT id, provider, provider_id, email, display_name, status, created_at, updated_at FROM users ${where} ORDER BY created_at DESC LIMIT ? OFFSET ?`).bind(...args, limit, offset).all<Record<string, unknown>>();
-    return ok(pageResult(results, totalRow?.n ?? 0, page, limit));
+    // 概览统计（全量，不随搜索/状态筛选）：近 30 天每日新增、渠道分布、状态分布。
+    const safeAll = async <T,>(sql: string, ...a: unknown[]): Promise<T[]> => {
+      try {
+        const r = await g.db.prepare(sql).bind(...a).all<T>();
+        return r.results;
+      } catch {
+        return [];
+      }
+    };
+    const dayLabels: string[] = [];
+    for (let i = 29; i >= 0; i--) {
+      const d = new Date(Date.now() - i * 86400000);
+      dayLabels.push(d.toISOString().slice(0, 10));
+    }
+    const dailyRows = await safeAll<{ day: string; n: number }>(
+      "SELECT date(created_at) AS day, COUNT(*) AS n FROM users WHERE date(created_at) >= ? GROUP BY day",
+      dayLabels[0],
+    );
+    const dailyMap = new Map(dailyRows.map((r) => [String(r.day), r.n]));
+    const stats = {
+      daily: dayLabels.map((date) => ({ date, n: dailyMap.get(date) ?? 0 })),
+      byProvider: await safeAll<{ provider: string; n: number }>("SELECT provider, COUNT(*) AS n FROM users GROUP BY provider ORDER BY n DESC"),
+      byStatus: await safeAll<{ status: string; n: number }>("SELECT status, COUNT(*) AS n FROM users GROUP BY status ORDER BY n DESC"),
+    };
+    return ok({ ...pageResult(results, totalRow?.n ?? 0, page, limit), stats });
   }
   const g = await guardSuperAdmin();
   if ("res" in g) return g.res;

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { IS_STAGING_BUILD } from "@/lib/staging";
-import { INPUT } from "./ui";
+import { ConfirmDialog, INPUT } from "./ui";
 
 /** 后台共用的 API 调用与表单组件（真实 CRUD 界面用）。视觉已统一为后台设计系统。 */
 
@@ -317,8 +317,15 @@ export function Pager({
   );
 }
 
-/** 离开未保存提醒：dirty 时刷新/关闭页面前弹浏览器确认。 */
+/**
+ * 离开未保存提醒：dirty 时刷新/关闭页面前弹浏览器确认（beforeunload，行为不变）。
+ * 另返回页内守卫：`guard(action)` 在 dirty 时先弹共享 ConfirmDialog 确认，
+ * 确认后才执行 action（切 Tab、切平台/语言、点取消/放弃、关弹窗等页内操作用）；
+ * `discardDialog` 元素须在页内渲染一次（如表单根部 `{discardDialog}`）。
+ * 不用本 hook 的页不受影响；只读 dirty 的旧调用 `useDirtyGuard(dirty)` 保持可用。
+ */
 export function useDirtyGuard(dirty: boolean) {
+  const [pending, setPending] = useState<(() => void) | null>(null);
   useEffect(() => {
     if (!dirty) return;
     const handler = (e: BeforeUnloadEvent) => {
@@ -327,6 +334,34 @@ export function useDirtyGuard(dirty: boolean) {
     window.addEventListener("beforeunload", handler);
     return () => window.removeEventListener("beforeunload", handler);
   }, [dirty]);
+
+  const guard = useCallback(
+    (action: () => void) => {
+      if (!dirty) {
+        action();
+        return;
+      }
+      setPending(() => action);
+    },
+    [dirty],
+  );
+
+  const discardDialog = (
+    <ConfirmDialog
+      open={pending !== null}
+      title="有未保存的改动"
+      desc="离开将丢弃未保存的改动，是否继续？"
+      confirmLabel="放弃改动"
+      onConfirm={() => {
+        const action = pending;
+        setPending(null);
+        action?.();
+      }}
+      onCancel={() => setPending(null)}
+    />
+  );
+
+  return { guard, discardDialog };
 }
 
 /** 把对象数组下载为 CSV（UTF-8 BOM，Excel 可直接打开）。 */

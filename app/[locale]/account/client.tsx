@@ -315,7 +315,7 @@ export function SessionsList({ labels, initial }: { labels: AccountLabels; initi
               {s.revoked_at ? ` · ${labels.revoked}` : ` · ${fmt(labels.validUntil, { date: new Date(s.expires_at).toLocaleDateString(locale) })}`}
             </span>
             {!s.current && !s.revoked_at ? (
-              <button type="button" className="inline-flex min-h-8 items-center px-1 py-1.5 text-xs text-red-300 hover:underline" onClick={() => void revoke(s.id)}>
+              <button type="button" className="inline-flex min-h-11 items-center px-1 py-1.5 text-xs text-red-300 hover:underline" onClick={() => void revoke(s.id)}>
                 {labels.revoke}
               </button>
             ) : null}
@@ -394,7 +394,7 @@ export function NotificationSettings(props: {
     <div className="mt-3">
       <div className="flex flex-wrap gap-4">
         {Object.entries(labels.notifTypes).map(([type, label]) => (
-          <label key={type} className="flex cursor-pointer items-center gap-2 py-1 text-sm text-slate-300">
+          <label key={type} className="flex cursor-pointer items-center gap-2 py-2 text-sm text-slate-300">
             <input type="checkbox" checked={prefs[type] !== false} onChange={(e) => void toggle(type, e.target.checked)} />
             {label}
           </label>
@@ -404,7 +404,7 @@ export function NotificationSettings(props: {
       <Msg text={msg} ok={false} />
       <div className="mt-4 flex items-center justify-between">
         <h3 className="text-sm font-semibold text-slate-200">{labels.recentNotifs}</h3>
-        <button type="button" onClick={() => void readAll()} className="inline-flex min-h-8 items-center px-1 py-1.5 text-xs text-[#7cc4ff] hover:underline">
+        <button type="button" onClick={() => void readAll()} className="inline-flex min-h-11 items-center px-1 py-1.5 text-xs text-[#7cc4ff] hover:underline">
           {labels.markAllRead}
         </button>
       </div>
@@ -422,11 +422,11 @@ export function NotificationSettings(props: {
               <a
                 href={n.link || "#"}
                 onClick={() => void markRead(n.id)}
-                className="mt-1 block font-medium text-slate-100 hover:underline"
+                className="mt-1 block break-words font-medium text-slate-100 hover:underline"
               >
                 {n.title}
               </a>
-              {n.body ? <p className="mt-0.5 text-xs text-slate-400">{n.body}</p> : null}
+              {n.body ? <p className="mt-0.5 break-words text-xs text-slate-400">{n.body}</p> : null}
             </li>
           ))}
         </ul>
@@ -467,7 +467,7 @@ export function DeleteRequestForm({ labels }: { labels: AccountLabels }) {
   return (
     <div className="mt-3 flex flex-col gap-3">
       <textarea className={inputCls} value={reason} onChange={(e) => setReason(e.target.value)} rows={2} maxLength={500} placeholder={labels.reasonPh} />
-      <label className="flex cursor-pointer items-center gap-2 py-1 text-sm text-slate-300">
+      <label className="flex cursor-pointer items-center gap-2 py-2 text-sm text-slate-300">
         <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />
         {labels.confirmDelete}
       </label>
@@ -538,7 +538,7 @@ export function BrowseHistory({ labels }: { labels: AccountLabels }) {
       <ul className="space-y-1.5 text-sm text-slate-300">
         {entries.map((e, i) => (
           <li key={`${e.url}-${i}`}>
-            <a href={e.url} className="hover:underline">
+            <a href={e.url} className="break-all hover:underline">
               {e.title || e.url}
             </a>
             <span className="ml-2 text-xs text-slate-500">{new Date(e.at).toLocaleString(locale)}</span>

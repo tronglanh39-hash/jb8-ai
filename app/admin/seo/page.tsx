@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { api, Btn, Check, Err, Field, Ok, Pager, SelectField, useDirtyGuard, useErr, type PageData } from "../client";
-import { PageHead, Section, StatusPill, Table } from "../ui";
+import { Card, PageHead, Section, StatusPill, Table } from "../ui";
+import { DonutChart, HBarList } from "../charts";
 
 interface Job {
   id: string; entity: string; entity_id: string; field: string; source_locale: string;
@@ -10,12 +11,17 @@ interface Job {
   provider: string; error: string; created_at: string;
 }
 interface Glossary { term: string; protected: number; note: string }
+interface TranslationStats {
+  byStatus: { status: string; n: number }[];
+  byLocale: { target_locale: string; n: number }[];
+}
+const JOB_STATUS_LABEL: Record<string, string> = { pending: "待处理", done: "已完成", failed: "失败", reviewed: "已校对" };
 
 const LOCALES = ["zh-CN", "zh-TW", "en", "ko", "ja", "ar", "th", "es", "fr", "ru"];
 
 /** 语言 SEO：9 种语言翻译任务 + 术语表（只读查看；翻译执行由翻译子代理/任务负责）。 */
 export default function AdminSeoPage() {
-  const [jobs, setJobs] = useState<(PageData<Job> & { glossary: Glossary[] }) | null>(null);
+  const [jobs, setJobs] = useState<(PageData<Job> & { glossary: Glossary[]; stats?: TranslationStats }) | null>(null);
   const [status, setStatus] = useState("");
   const [target, setTarget] = useState("");
   const [page, setPage] = useState(1);
@@ -62,7 +68,7 @@ export default function AdminSeoPage() {
     const sp = new URLSearchParams({ page: String(page), limit: "20" });
     if (status) sp.set("status", status);
     if (target) sp.set("target_locale", target);
-    setJobs(await api<PageData<Job> & { glossary: Glossary[] }>(`/api/admin/translations?${sp}`));
+    setJobs(await api<PageData<Job> & { glossary: Glossary[]; stats?: TranslationStats }>(`/api/admin/translations?${sp}`));
   }, [page, status, target]);
 
   useEffect(() => {
@@ -105,6 +111,29 @@ export default function AdminSeoPage() {
             options={[{ value: "", label: "全部" }, ...LOCALES.map((l) => ({ value: l, label: l }))]} />
         </div>
       </div>
+      {jobs?.stats ? (
+        <div className="mt-6 grid gap-4 lg:grid-cols-2">
+          <Card className="p-5">
+            <h3 className="font-semibold text-white">翻译任务状态分布</h3>
+            <p className="mt-0.5 text-xs text-zinc-500">来源：translation_jobs · 全量任务按状态分组</p>
+            <div className="mt-4">
+              <DonutChart
+                data={jobs.stats.byStatus.map((s) => ({ label: JOB_STATUS_LABEL[s.status] ?? s.status, value: s.n }))}
+                size={160}
+                thickness={24}
+                centerLabel="任务"
+              />
+            </div>
+          </Card>
+          <Card className="p-5">
+            <h3 className="font-semibold text-white">各语言任务量</h3>
+            <p className="mt-0.5 text-xs text-zinc-500">来源：translation_jobs · 全量任务按目标语言分组</p>
+            <div className="mt-4">
+              <HBarList rows={jobs.stats.byLocale.map((l) => ({ label: l.target_locale, value: l.n }))} />
+            </div>
+          </Card>
+        </div>
+      ) : null}
       <Section title={`翻译任务（共 ${jobs?.total ?? 0} 条）`} desc="失败任务可点“重试”重新调翻译服务；已人工校对（reviewed）的译文绝不被自动翻译覆盖。">
         {jobs && jobs.items.length > 0 ? (
           <Table

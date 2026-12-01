@@ -112,7 +112,7 @@ export default function PostActions({
         <button type="button" onClick={report} className={btn}>
           🚩 {L.actReport}
         </button>
-        {msg && <span className="py-1 text-xs leading-relaxed text-slate-400">{msg}</span>}
+        {msg && <span className="min-w-0 break-all py-1 text-xs leading-relaxed text-slate-400">{msg}</span>}
       </div>
       {!liked && likesCount === 0 && (
         <p className="mt-2 text-xs text-slate-400">{L.emptyLikesHint}</p>

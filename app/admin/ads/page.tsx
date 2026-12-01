@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, Btn, Check, Err, Field, Area, isHttpUrl, Ok, Pager, SearchInput, SelectField, useDirtyGuard, useErr, type PageData } from "../client";
-import { Card, ConfirmDialog, EmptyState, PageHead, Section, StatusPill, Table, Tabs } from "../ui";
+import { Card, ConfirmDialog, EmptyState, ErrorState, PageHead, Section, SkeletonCards, SkeletonTable, StatusPill, Table, Tabs } from "../ui";
+import { HBarList } from "../charts";
 import ImageUploader, { DEFAULT_UPLOAD_LABELS_ZH } from "@/components/ImageUploader";
 import { isSafeImageUrl } from "@/lib/uploads";
 
@@ -58,6 +59,8 @@ export default function AdminAdsPage() {
   const [campEdit, setCampEdit] = useState<string | null>(null);
   const [showCampForm, setShowCampForm] = useState(false);
   const [okMsg, setOkMsg] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [loadErr, setLoadErr] = useState("");
   const [confirm, setConfirm] = useState<{ kind: "slot" | "creative" | "campaign"; id: string; title: string; desc: string } | null>(null);
   const [crQ, setCrQ] = useState("");
   // F2 G3：未保存离开提醒（广告位/广告主/素材/投放四张表单）。
@@ -108,13 +111,25 @@ export default function AdminAdsPage() {
     setAllSlots(d.items);
   }, []);
 
+  const loadTab = useCallback(async () => {
+    setLoading(true);
+    setLoadErr("");
+    try {
+      if (tab === "slots") await loadSlots();
+      else if (tab === "advertisers") await loadAdvertisers();
+      else if (tab === "creatives") await Promise.all([loadCreatives(), loadAllSlots(), loadAllAdvertisers()]);
+      else if (tab === "campaigns") await Promise.all([loadCampaigns(), loadAllSlots(), loadAllCreatives()]);
+      else await Promise.all([loadAllCampaigns(), loadAllSlots(), loadAllAdvertisers()]);
+    } catch (e) {
+      setLoadErr(e instanceof Error ? e.message : "加载失败");
+    } finally {
+      setLoading(false);
+    }
+  }, [tab, loadSlots, loadAdvertisers, loadAllAdvertisers, loadCreatives, loadCampaigns, loadAllCreatives, loadAllCampaigns, loadAllSlots]);
+
   useEffect(() => {
-    if (tab === "slots") run(loadSlots);
-    if (tab === "advertisers") run(loadAdvertisers);
-    if (tab === "creatives") { run(loadCreatives); run(loadAllSlots); run(loadAllAdvertisers); }
-    if (tab === "campaigns") { run(loadCampaigns); run(loadAllSlots); run(loadAllCreatives); }
-    if (tab === "report" || tab === "schedule") { run(loadAllCampaigns); run(loadAllSlots); run(loadAllAdvertisers); }
-  }, [tab, loadSlots, loadAdvertisers, loadAllAdvertisers, loadCreatives, loadCampaigns, loadAllCreatives, loadAllCampaigns, loadAllSlots, run]);
+    void run(loadTab);
+  }, [loadTab, run]);
 
   function parseSizes(s: string): string[] {
     return s.split(/[,\s]+/).map((x) => x.trim()).filter(Boolean);
@@ -395,8 +410,8 @@ export default function AdminAdsPage() {
               </div>
             </form>
           ) : null}
-          <Section title={`广告位（共 ${slots?.total ?? 0} 个）`} desc="无真实广告时广告位在前台保持隐藏，不展示示例广告。">
-            {slots && slots.items.length > 0 ? (
+          <Section title={slots ? `广告位（共 ${slots.total} 个）` : "广告位"} desc="无真实广告时广告位在前台保持隐藏，不展示示例广告。">
+            {loading ? <SkeletonTable rows={5} cols={8} /> : loadErr ? <ErrorState text={loadErr} onRetry={() => void loadTab()} /> : slots && slots.items.length > 0 ? (
               <Table
                 headers={["Code", "名称", "页面位置", "尺寸", "设备", "活动数", "状态", "操作"]}
                 rows={slots.items.map((s) => [
@@ -437,8 +452,8 @@ export default function AdminAdsPage() {
               </div>
             </form>
           ) : null}
-          <Section title={`广告主（共 ${advertisers?.total ?? 0} 个）`} desc="广告主独立建表（advertisers）；改名一次生效，停用即停投名下素材；曝光/点击按广告主归属统计。">
-            {advertisers && advertisers.items.length > 0 ? (
+          <Section title={advertisers ? `广告主（共 ${advertisers.total} 个）` : "广告主"} desc="广告主独立建表（advertisers）；改名一次生效，停用即停投名下素材；曝光/点击按广告主归属统计。">
+            {loading ? <SkeletonTable rows={5} cols={9} /> : loadErr ? <ErrorState text={loadErr} onRetry={() => void loadTab()} /> : advertisers && advertisers.items.length > 0 ? (
               <Table
                 headers={["广告主", "联系人", "联系邮箱", "状态", "素材", "活动", "曝光", "点击", "操作"]}
                 rows={advertisers.items.map((a) => [
@@ -555,8 +570,8 @@ export default function AdminAdsPage() {
               </div>
             </form>
           ) : null}
-          <Section title={`素材（共 ${creatives?.total ?? 0} 个）`}>
-            {creatives && creatives.items.length > 0 ? (
+          <Section title={creatives ? `素材（共 ${creatives.total} 个）` : "素材"}>
+            {loading ? <SkeletonTable rows={5} cols={7} /> : loadErr ? <ErrorState text={loadErr} onRetry={() => void loadTab()} /> : creatives && creatives.items.length > 0 ? (
               <Table
                 headers={["标题", "广告主", "广告位", "语言", "状态", "版本", "操作"]}
                 rows={creatives.items.map((c) => [
@@ -643,8 +658,8 @@ export default function AdminAdsPage() {
               <p className="text-xs text-zinc-500 sm:col-span-2">设为“投放中”时素材须已审核通过，否则服务端会拒绝。</p>
             </form>
           ) : null}
-          <Section title={`广告活动（共 ${campaigns?.total ?? 0} 个，曝光/点击为真实记录）`} desc="CTR = 有效点击 ÷ 有效曝光 × 100%；曝光为 0 时显示“暂无数据”，不推算。">
-            {campaigns && campaigns.items.length > 0 ? (
+          <Section title={campaigns ? `广告活动（共 ${campaigns.total} 个，曝光/点击为真实记录）` : "广告活动"} desc="CTR = 有效点击 ÷ 有效曝光 × 100%；曝光为 0 时显示“暂无数据”，不推算。">
+            {loading ? <SkeletonTable rows={5} cols={10} /> : loadErr ? <ErrorState text={loadErr} onRetry={() => void loadTab()} /> : campaigns && campaigns.items.length > 0 ? (
               <Table
                 headers={["活动", "广告位", "素材", "状态", "排期", "上限（频次/曝光/点击）", "曝光", "点击", "CTR", "操作"]}
                 rows={campaigns.items.map((c) => [
@@ -680,7 +695,7 @@ export default function AdminAdsPage() {
         </>
       ) : null}
 
-      {tab === "report" ? (
+      {tab === "report" ? (loading ? <div className="mt-6"><SkeletonCards count={3} /></div> : loadErr ? <div className="mt-6"><ErrorState text={loadErr} onRetry={() => void loadTab()} /></div> : (
         <>
           <div className="mt-6 grid gap-4 sm:grid-cols-3">
             {[
@@ -694,6 +709,33 @@ export default function AdminAdsPage() {
                 <p className="mt-1 text-xs text-zinc-500">{k.source}</p>
               </Card>
             ))}
+          </div>
+          <div className="mt-6 grid gap-4 lg:grid-cols-2">
+            <Card className="p-5">
+              <h3 className="font-semibold text-white">各广告位 CTR 对比</h3>
+              <p className="mt-0.5 text-xs text-zinc-500">来源：ad_events 真实记录 · 曝光为 0 的广告位不进图</p>
+              <div className="mt-4">
+                <HBarList
+                  rows={report.bySlot
+                    .filter((r) => r.impressions > 0)
+                    .map((r) => ({ label: r.slot, value: (r.clicks / r.impressions) * 100 }))
+                    .sort((a, b) => b.value - a.value)}
+                  format={(v) => `${v.toFixed(2)}%`}
+                />
+              </div>
+            </Card>
+            <Card className="p-5">
+              <h3 className="font-semibold text-white">各广告主曝光对比（Top 10）</h3>
+              <p className="mt-0.5 text-xs text-zinc-500">来源：ad_events 真实记录 · 按广告主归属汇总</p>
+              <div className="mt-4">
+                <HBarList
+                  rows={(advertisers?.items ?? [])
+                    .map((a) => ({ label: a.name, value: a.impressions }))
+                    .sort((a, b) => b.value - a.value)
+                    .slice(0, 10)}
+                />
+              </div>
+            </Card>
           </div>
           <Section title="按广告位汇总" desc="曝光、点击均来自 ad_events 真实记录；无事件时为 0，CTR 无分母时写“暂无数据”。">
             {report.bySlot.length > 0 ? (
@@ -735,10 +777,9 @@ export default function AdminAdsPage() {
               />
             ) : <EmptyState title="暂无数据" desc="还没有广告活动。" />}
           </Section>
-        </>
-      ) : null}
+        </>)) : null}
 
-      {tab === "schedule" ? (
+      {tab === "schedule" ? (loading ? <div className="mt-6"><SkeletonCards count={1} /></div> : loadErr ? <div className="mt-6"><ErrorState text={loadErr} onRetry={() => void loadTab()} /></div> : (
         <Section
           title={`排期日历 · ${cal.label}`}
           desc="按活动的开始 / 结束时间标注覆盖日期；未设排期时间的活动不出现在日历中，见下方列表。"
@@ -785,7 +826,7 @@ export default function AdminAdsPage() {
           <div className="border-t border-white/10 bg-[#111a30] px-4 py-3">
             <p className="mb-2 text-sm font-medium text-zinc-200">活动排期列表</p>
             {allCampaigns.length === 0 ? (
-              <p className="text-sm text-zinc-500">暂无活动。</p>
+              <EmptyState title="暂无活动" desc="还没有创建广告活动，排期日历暂无可标注的活动。" />
             ) : (
               <ul className="space-y-1.5 text-sm text-zinc-300">
                 {allCampaigns.map((c) => (
@@ -801,7 +842,7 @@ export default function AdminAdsPage() {
             )}
           </div>
         </Section>
-      ) : null}
+      )) : null}
 
       <ConfirmDialog
         open={confirm !== null}

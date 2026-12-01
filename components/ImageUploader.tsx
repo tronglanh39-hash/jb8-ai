@@ -239,7 +239,7 @@ export default function ImageUploader({
                 type="button"
                 aria-label={`${L.uploadRemove} ${src}`}
                 onClick={() => void remove(src)}
-                className="absolute right-1 top-1 rounded-full bg-black/60 px-1.5 py-0.5 text-xs text-white hover:bg-black/80 focus-visible:outline-2 focus-visible:outline-[#7cc4ff]"
+                className="absolute right-1 top-1 flex min-h-8 min-w-8 items-center justify-center rounded-full bg-black/60 px-1.5 py-0.5 text-xs text-white hover:bg-black/80 focus-visible:outline-2 focus-visible:outline-[#7cc4ff]"
               >
                 ✕
               </button>

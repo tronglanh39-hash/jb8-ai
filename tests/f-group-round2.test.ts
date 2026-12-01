@@ -572,8 +572,10 @@ describe("F 组：第二轮调整 A–J 集成（内存 D1 实测）", () => {
     for (const r of rows) {
       expect(validateRewardTraceability({ status: r.status, source_url: r.source_url ?? "", verified_at: r.verified_at ?? "", verified_by: r.verified_by ?? "" })).toBeNull();
     }
-    // 反例：published 行来源为空仍不通过（三项齐全要求未放松）。
-    expect(validateRewardTraceability({ status: "published", source_url: "", verified_at: "2026-11-27", verified_by: "test" })).toContain("来源 URL");
+    // 放宽后：published 行来源为空也通过（2026-12-01 放宽：非草稿只要求核验日期 + 核验人，来源不再必填）。
+    expect(validateRewardTraceability({ status: "published", source_url: "", verified_at: "2026-11-27", verified_by: "test" })).toBeNull();
+    // 已填来源仍须为 HTTPS。
+    expect(validateRewardTraceability({ status: "published", source_url: "http://example.com/x", verified_at: "2026-11-27", verified_by: "test" })).toContain("HTTPS");
   });
 
   it("I6 种子重跑回退防护：重跑旧种子奖励行会回退到旧返佣口径，重放 021 后恢复", () => {

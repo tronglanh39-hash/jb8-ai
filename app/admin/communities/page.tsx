@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api, Btn, Err, isHttpUrl, Ok, Toggle, useDirtyGuard, useErr } from "../client";
-import { Card, EmptyState, PageHead, Section, Skeleton, StatusPill } from "../ui";
+import { Card, EmptyState, ErrorState, PageHead, Section, Skeleton, StatusPill } from "../ui";
 
 interface Community { slug: string; name: string; url: string | null; enabled: number; sort_order: number; icon: string; note: string }
 
@@ -23,6 +23,7 @@ export default function AdminCommunitiesPage() {
   const [items, setItems] = useState<Community[]>([]);
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const [loading, setLoading] = useState(true);
+  const [loadErr, setLoadErr] = useState("");
   const [okMsg, setOkMsg] = useState("");
   const [testMsg, setTestMsg] = useState<Record<string, { ok: boolean; text: string }>>({});
   const [testing, setTesting] = useState<Record<string, boolean>>({});
@@ -31,15 +32,19 @@ export default function AdminCommunitiesPage() {
   const { err, run } = useErr();
 
   const load = async () => {
-    const d = await api<{ items: Community[] }>("/api/admin/communities");
-    setItems(d.items);
-    setDrafts(Object.fromEntries(d.items.map((c) => [c.slug, { url: c.url ?? "", enabled: c.enabled === 1, sort_order: String(c.sort_order), icon: c.icon ?? "", note: c.note ?? "" }])));
+    setLoadErr("");
+    try {
+      const d = await api<{ items: Community[] }>("/api/admin/communities");
+      setItems(d.items);
+      setDrafts(Object.fromEntries(d.items.map((c) => [c.slug, { url: c.url ?? "", enabled: c.enabled === 1, sort_order: String(c.sort_order), icon: c.icon ?? "", note: c.note ?? "" }])));
+    } catch (e) {
+      setLoadErr(e instanceof Error ? e.message : "加载失败");
+    }
   };
 
   useEffect(() => {
     run(load).finally(() => setLoading(false));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [run]);
 
   function log(text: string) {
     setOpLog((x) => [{ time: new Date().toLocaleString("zh-CN", { hour12: false }), text }, ...x].slice(0, 20));
@@ -64,7 +69,7 @@ export default function AdminCommunitiesPage() {
     );
   }
   const dirtyCount = items.filter(isDirty).length;
-  useDirtyGuard(dirtyCount > 0);
+  const { guard, discardDialog } = useDirtyGuard(dirtyCount > 0);
 
   async function saveOne(c: Community, d: Draft): Promise<boolean> {
     const url = d.url.trim();
@@ -109,9 +114,11 @@ export default function AdminCommunitiesPage() {
   }
 
   function cancelAll() {
-    load();
-    setOkMsg("");
-    log("取消全部未保存的更改");
+    guard(() => {
+      load();
+      setOkMsg("");
+      log("取消全部未保存的更改");
+    });
   }
 
   /** 上下移动排序：与相邻项交换排序值并立即保存两者。 */
@@ -212,6 +219,22 @@ export default function AdminCommunitiesPage() {
     );
   }
 
+  if (loadErr) {
+    return (
+      <div>
+        <PageHead
+          title="社区生态"
+          intro="管理社区入口的账号链接、图标、排序、启用与备注。当前启用五家：Telegram（真实链接）、YouTube / X / WhatsApp / Threads（官方首页占位链接，待替换为官方账号链接）；TikTok 保持禁用。启用前须先配置官方社区链接；未配置链接时前台不展示为已开通。"
+          source="D1 · /api/admin/communities"
+        />
+        <Err text={err} />
+        <div className="mt-6">
+          <ErrorState text={loadErr} onRetry={() => { setLoading(true); load().finally(() => setLoading(false)); }} />
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div>
       <PageHead
@@ -231,6 +254,7 @@ export default function AdminCommunitiesPage() {
       />
       <Err text={err} />
       <Ok text={okMsg} />
+      {discardDialog}
 
       {items.length === 0 && !err ? (
         <div className="mt-6 rounded-2xl border border-white/10 bg-[#0d1428]">
@@ -366,7 +390,7 @@ export default function AdminCommunitiesPage() {
                       <Btn disabled={!dirty} onClick={() => save(c)}>
                         保存
                       </Btn>
-                      <Btn kind="ghost" disabled={!dirty} onClick={() => load()}>
+                      <Btn kind="ghost" disabled={!dirty} onClick={() => guard(() => void load())}>
                         取消
                       </Btn>
                     </div>
@@ -381,17 +405,25 @@ export default function AdminCommunitiesPage() {
         <div className="space-y-4 bg-[#111a30] px-4 py-4 text-sm">
           <div>
             <p className="mb-2 text-xs font-medium text-zinc-300">PC 端（换行展示）</p>
-            <div className="flex flex-wrap gap-2">
-              {preview.length > 0 ? preview.map(({ c, d }) => previewPill(c, d)) : <span className="text-zinc-500">暂无已开通的社区入口。</span>}
-            </div>
+            {preview.length > 0 ? (
+              <div className="flex flex-wrap gap-2">
+                {preview.map(({ c, d }) => previewPill(c, d))}
+              </div>
+            ) : (
+              <EmptyState title="暂无已开通的社区入口" desc="配置官方链接并启用后，这里会显示前台预览。" />
+            )}
           </div>
           <div>
             <p className="mb-2 text-xs font-medium text-zinc-300">H5 端（375px 横向滑动）</p>
-            <div className="w-[375px] max-w-full overflow-x-auto rounded-xl border border-white/10 bg-[#0b1120] p-3">
-              <div className="flex w-max gap-2">
-                {preview.length > 0 ? preview.map(({ c, d }) => previewPill(c, d)) : <span className="text-zinc-500">暂无已开通的社区入口。</span>}
+            {preview.length > 0 ? (
+              <div className="w-[375px] max-w-full overflow-x-auto rounded-xl border border-white/10 bg-[#0b1120] p-3">
+                <div className="flex w-max gap-2">
+                  {preview.map(({ c, d }) => previewPill(c, d))}
+                </div>
               </div>
-            </div>
+            ) : (
+              <EmptyState title="暂无已开通的社区入口" desc="配置官方链接并启用后，这里会显示前台预览。" />
+            )}
           </div>
         </div>
       </Section>
@@ -407,7 +439,7 @@ export default function AdminCommunitiesPage() {
       >
         <div className="bg-[#111a30] px-4 py-3 text-sm">
           {opLog.length === 0 ? (
-            <p className="text-zinc-500">本次会话暂无操作记录。</p>
+            <EmptyState title="暂无操作记录" desc="本次会话暂无操作记录。" />
           ) : (
             <ul className="space-y-1.5">
               {opLog.map((o, i) => (

@@ -49,7 +49,13 @@ async function runOneTarget(
     .bind(target.provider_id)
     .first<SeoProviderRow>();
 
-  if (!provider || provider.status === "not_connected" || !provider.api_base_url) {
+  // CTO 定夺：not_connected 的服务商在快照里一律跳过——绝不对未接通的源发快照
+  // 请求、不写快照行（只记 seo.snapshot.skip 审计，便于追溯）。
+  // 注意：api_base_url 不作门槛——种子行 api_base_url 按方案 §2.3 一律留空，
+  // 适配器从硬编码端点 + 环境变量凭证取数（naver / bing-webmaster 仅把它当覆盖
+  // 值，缺省回落默认端点）；若以 api_base_url 为门，翻为 connected 后仍会一直
+  // 跳过，翻转便失去意义。真正的凭证门在适配器内（无凭证直接 not_connected）。
+  if (!provider || provider.status === "not_connected") {
     // 无凭证 / 未接入：跳过，不写快照、不发请求。
     const item: SnapshotTriggerItem = {
       target_id: target.id,

@@ -56,6 +56,15 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.8,
       alternates: { languages: alternatesFor("/community") },
     });
+    // 区块链浏览器首页（2026-12-01 CTO 定夺）：十语言展开，带全语言 hreflang。
+    // 只收首页；?chain= 与地址/交易/区块结果页（动态无限页）不进 sitemap。
+    entries.push({
+      url: `${SITE_URL}/${locale}/explorer`,
+      lastModified: now,
+      changeFrequency: "daily",
+      priority: 0.8,
+      alternates: { languages: alternatesFor("/explorer") },
+    });
     // 专题文章（2026-11-28 专题轮；2026-11-30 加三篇新 Top-5）：十语言展开，带全语言 hreflang。
     const TOP5_ARTICLE_SLUGS = [
       "top-5-asian-online-casinos-2026",

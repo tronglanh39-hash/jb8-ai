@@ -1,5 +1,5 @@
-import { guard, ok } from '../_lib';
-import { CHAIN_IDS20, CHAIN_METAS } from '@/lib/chains/types';
+import { guard, ok, fail, parseBody, asStr, asInt, nowIso, audit } from '../_lib';
+import { CHAIN_IDS20, CHAIN_METAS, isChainId20 } from '@/lib/chains/types';
 import { RATE_LIMIT_PER_MIN } from '@/lib/chains/config';
 
 export const dynamic = "force-dynamic";
@@ -67,4 +67,51 @@ export async function GET() {
     unknownChains,
     recentLogs,
   });
+}
+
+/**
+ * POST /api/admin/chains — 新增一条链配置（只插 browser_chains 行）。
+ * 仅限 21 条已知链（CHAIN_IDS20）中尚未在 D1 配置的行；已配置的链请直接
+ * 编辑该行（PATCH /api/admin/chains/[chain]）。校验与审计写法与 PATCH
+ * 一致。数据源名称与限速仍由代码配置（CHAIN_METAS.source /
+ * RATE_LIMIT_PER_MIN）决定，D1 browser_chains 表无对应列，本接口不收。
+ */
+export async function POST(req: Request) {
+  const g = await guard("chains");
+  if ("res" in g) return g.res;
+  const { db, user } = g;
+  const body = await parseBody(req);
+  if (!body) return fail("VALIDATION", "请求体须为 JSON 对象", 400);
+  const chain = asStr(body.chain);
+  if (!isChainId20(chain)) return fail("VALIDATION", "chain 须为 21 条已知链之一", 400);
+  const existing = await db
+    .prepare("SELECT chain FROM browser_chains WHERE chain = ?")
+    .bind(chain)
+    .first<{ chain: string }>();
+  if (existing) return fail("CONFLICT", `链已配置：${chain}，请直接编辑该行`, 409);
+  const name = asStr(body.name);
+  if (!name) return fail("VALIDATION", "名称不能为空", 400);
+  const status = asStr(body.status) || "active";
+  if (!["active", "degraded", "disabled"].includes(status)) return fail("VALIDATION", "status 须为 active/degraded/disabled", 400);
+  const timeout_ms = Math.max(1000, asInt(body.timeout_ms, 8000));
+  const cache_ttl_s = Math.max(0, asInt(body.cache_ttl_s, 30));
+  const urls = Array.isArray(body.rpc_urls)
+    ? body.rpc_urls.filter((x): x is string => typeof x === "string" && x.startsWith("http"))
+    : [];
+  if (urls.length === 0) return fail("VALIDATION", "rpc_urls 至少须有一个 http(s) 地址", 400);
+  const api_key_name = asStr(body.api_key_name);
+  if (api_key_name && !/^[A-Z0-9_]+$/.test(api_key_name))
+    return fail("VALIDATION", "api_key_name 须为大写字母/数字/下划线组成的 Secret 引用名（如 ETHERSCAN_API_KEY），不得填密钥值", 400);
+  await db
+    .prepare(
+      "INSERT INTO browser_chains (chain, name, rpc_urls, api_key_name, status, timeout_ms, cache_ttl_s, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+    )
+    .bind(chain, name, JSON.stringify(urls), api_key_name, status, timeout_ms, cache_ttl_s, nowIso())
+    .run();
+  const after = await db
+    .prepare("SELECT * FROM browser_chains WHERE chain = ?")
+    .bind(chain)
+    .first<Record<string, unknown>>();
+  await audit(db, user, "chain.create", "browser_chains", chain, null, after, req);
+  return ok(after, 201);
 }

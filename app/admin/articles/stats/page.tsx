@@ -3,7 +3,8 @@
 /** 文章 CMS — 发布记录与统计 /admin/articles/stats：到期排期检查 + 各文章表现统计。 */
 import { useCallback, useEffect, useState } from "react";
 import { api, Btn, Err, Field, Ok, useErr, type PageData } from "../../client";
-import { PageHead, Section, StatusPill, Table } from "../../ui";
+import { Card, ErrorState, PageHead, Section, StatusPill, Table } from "../../ui";
+import { DonutChart, HBarList, LineChart } from "../../charts";
 import { CMS_CATEGORY_OPTIONS } from "../ArticleForm";
 
 interface ArticleRow {
@@ -19,6 +20,7 @@ export default function AdminCmsStatsPage() {
   const [okMsg, setOkMsg] = useState("");
   const [articles, setArticles] = useState<ArticleRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadErr, setLoadErr] = useState("");
   const [due, setDue] = useState<Array<{ slug: string; scheduled_at: string }>>([]);
   const [selectedId, setSelectedId] = useState("");
   const [stats, setStats] = useState<StatRow[]>([]);
@@ -26,8 +28,14 @@ export default function AdminCmsStatsPage() {
   const [nowMs] = useState(() => Date.now());
 
   const load = useCallback(async () => {
-    const res = await run(() => api<PageData<ArticleRow>>("/api/admin/cms-articles?limit=100"));
-    if (res) setArticles(res.items);
+    setLoading(true);
+    setLoadErr("");
+    try {
+      const res = await api<PageData<ArticleRow>>("/api/admin/cms-articles?limit=100");
+      if (res) setArticles(res.items);
+    } catch (e) {
+      setLoadErr(e instanceof Error ? e.message : "加载失败");
+    }
     const dueRes = await run(() => api<{ due: Array<{ slug: string; scheduled_at: string }> }>("/api/admin/cms-articles/publish-due"));
     if (dueRes) setDue(dueRes.due);
     setLoading(false);
@@ -73,6 +81,13 @@ export default function AdminCmsStatsPage() {
 
   const selected = articles.find((a) => a.id === selectedId);
   const totalViews = articles.reduce((n, a) => n + a.view_count, 0);
+  // 分类占比：按文章分类分组（全部来自已加载的 articles）。
+  const categoryDonut = CMS_CATEGORY_OPTIONS.map((c) => ({
+    label: c.label,
+    value: articles.filter((a) => a.category === c.value).length,
+  })).filter((d) => d.value > 0);
+  const otherCount = articles.filter((a) => !CMS_CATEGORY_OPTIONS.some((c) => c.value === a.category)).length;
+  if (otherCount > 0) categoryDonut.push({ label: "其他", value: otherCount });
 
   return (
     <div>
@@ -89,7 +104,31 @@ export default function AdminCmsStatsPage() {
           <div className="mt-3"><Btn onClick={() => void publishDue()}>检查并发布到期排期</Btn></div>
         </div>
       </Section>
-      <Section title={`文章表现（共 ${articles.length} 篇，累计浏览 ${totalViews} 次）`} desc="已过失效日或超 90 天未核验的已发布文章标红提醒复核。">
+      <div className="mt-6 grid gap-4 lg:grid-cols-2">
+        <Card className="p-5">
+          <h3 className="font-semibold text-white">分类占比</h3>
+          <p className="mt-0.5 text-xs text-zinc-500">来源：cms_articles · 按分类统计篇数</p>
+          <div className="mt-4">
+            <DonutChart data={categoryDonut} size={170} thickness={24} centerLabel="文章" />
+          </div>
+        </Card>
+        <Card className="p-5">
+          <h3 className="font-semibold text-white">浏览 / 点击总览</h3>
+          <p className="mt-0.5 text-xs text-zinc-500">来源：cms_articles · 累计浏览 {totalViews} 次 · 选中单篇文章后下方显示按日趋势</p>
+          <div className="mt-4">
+            <HBarList
+              rows={[...articles]
+                .sort((a, b) => b.view_count - a.view_count)
+                .slice(0, 8)
+                .map((a) => ({ label: a.slug, value: a.view_count }))}
+            />
+          </div>
+        </Card>
+      </div>
+      <Section title={loadErr || (loading && articles.length === 0) ? "文章表现" : `文章表现（共 ${articles.length} 篇，累计浏览 ${totalViews} 次）`} desc="已过失效日或超 90 天未核验的已发布文章标红提醒复核。">
+        {loadErr ? (
+          <ErrorState text={loadErr} onRetry={load} />
+        ) : (
         <Table
           headers={["Slug", "分类", "状态", "发布", "浏览", "点击", "提醒", "操作"]}
           loading={loading}
@@ -110,9 +149,21 @@ export default function AdminCmsStatsPage() {
             ];
           })}
         />
+        )}
       </Section>
       {selected ? (
         <Section title={`单日统计：${selected.slug}`}>
+          <div className="px-4 pt-4">
+            <LineChart
+              series={[
+                { label: "浏览", values: stats.map((s) => s.views), color: "#7C5CFF" },
+                { label: "点击", values: stats.map((s) => s.clicks), color: "#7cc4ff" },
+              ]}
+              labels={stats.map((s) => s.date)}
+              height={160}
+            />
+            <p className="mt-1 text-xs text-zinc-500">来源：cms_article_stats · 按日浏览/点击（管理员可手动补录单日统计）</p>
+          </div>
           <Table
             headers={["日期", "浏览", "点击", "备注"]}
             rows={stats.map((s) => [

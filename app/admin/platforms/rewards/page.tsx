@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { api, Area, Btn, Err, Field, Ok, SelectField, useDirtyGuard, useErr, type PageData } from "../../client";
-import { Card, EmptyState, PageHead, Section, StatusPill, Table, Tabs } from "../../ui";
+import { Card, EmptyState, ErrorState, PageHead, Section, SkeletonCards, StatusPill, Table, Tabs } from "../../ui";
 
 const LOCALES = ["zh-CN", "zh-TW", "en", "ko", "ja", "ar", "th", "es", "fr", "ru"] as const;
 type Locale = (typeof LOCALES)[number];
@@ -58,6 +58,8 @@ export default function AdminRewardsPage() {
   const [completeness, setCompleteness] = useState<Completeness | null>(null);
   const [okMsg, setOkMsg] = useState("");
   const { err, run } = useErr();
+  const [loading, setLoading] = useState(true);
+  const [loadErr, setLoadErr] = useState("");
 
   const loadPlatforms = useCallback(async () => {
     const d = await api<PageData<Platform>>("/api/admin/platforms?page=1&limit=100");
@@ -66,27 +68,34 @@ export default function AdminRewardsPage() {
   }, []);
 
   const loadAll = useCallback(async (pid: string, loc: string) => {
-    const [rw, fq, an, comp] = await Promise.all([
-      api<{ items: Reward[] }>(`/api/admin/platform-rewards?platform_id=${pid}`),
-      api<{ items: Faq[] }>(`/api/admin/platforms/${pid}/faqs?locale=${loc}`),
-      api<{ items: Ann[] }>(`/api/admin/platforms/${pid}/announcements?locale=${loc}`),
-      api<Completeness>(`/api/admin/platforms/${pid}/completeness`),
-    ]);
-    const row = rw.items.find((r) => r.locale === loc) ?? null;
-    setReward(row);
-    setRewardForm(row ? {
-      title: row.title, body: row.body, terms: row.terms, cta_label: row.cta_label,
-      badge: row.badge, disclaimer: row.disclaimer, status: row.status,
-      source_url: row.source_url ?? "", verified_at: row.verified_at ?? "", verified_by: row.verified_by ?? "",
-      expires_at: row.expires_at ?? "",
-    } : REWARD_EMPTY);
-    setFaqs(fq.items);
-    setAnns(an.items);
-    setCompleteness(comp);
+    setLoadErr("");
+    try {
+      const [rw, fq, an, comp] = await Promise.all([
+        api<{ items: Reward[] }>(`/api/admin/platform-rewards?platform_id=${pid}`),
+        api<{ items: Faq[] }>(`/api/admin/platforms/${pid}/faqs?locale=${loc}`),
+        api<{ items: Ann[] }>(`/api/admin/platforms/${pid}/announcements?locale=${loc}`),
+        api<Completeness>(`/api/admin/platforms/${pid}/completeness`),
+      ]);
+      const row = rw.items.find((r) => r.locale === loc) ?? null;
+      setReward(row);
+      setRewardForm(row ? {
+        title: row.title, body: row.body, terms: row.terms, cta_label: row.cta_label,
+        badge: row.badge, disclaimer: row.disclaimer, status: row.status,
+        source_url: row.source_url ?? "", verified_at: row.verified_at ?? "", verified_by: row.verified_by ?? "",
+        expires_at: row.expires_at ?? "",
+      } : REWARD_EMPTY);
+      setFaqs(fq.items);
+      setAnns(an.items);
+      setCompleteness(comp);
+    } catch (e) {
+      setLoadErr(e instanceof Error ? e.message : "加载失败");
+    }
   }, []);
 
-  useEffect(() => {
-    void run(async () => {
+  const loadInitial = useCallback(async () => {
+    setLoading(true);
+    setLoadErr("");
+    try {
       const items = await loadPlatforms();
       // 支持从平台管理页带 ?platform=<id|slug> 深链进入。
       const fromQuery = typeof window !== "undefined"
@@ -97,15 +106,31 @@ export default function AdminRewardsPage() {
         setPlatformId(first.id);
         await loadAll(first.id, "zh-CN");
       }
-    });
-  }, [loadPlatforms, loadAll, run]);
+    } catch (e) {
+      setLoadErr(e instanceof Error ? e.message : "加载失败");
+    } finally {
+      setLoading(false);
+    }
+  }, [loadPlatforms, loadAll]);
+
+  useEffect(() => {
+    void run(loadInitial);
+  }, [loadInitial, run]);
 
   async function changePlatform(pid: string) {
+    if (pid === platformId) return;
+    pageGuard(() => void doChangePlatform(pid));
+  }
+  async function doChangePlatform(pid: string) {
     setPlatformId(pid);
     setOkMsg("");
     await run(() => loadAll(pid, locale));
   }
   async function changeLocale(loc: Locale) {
+    if (loc === locale) return;
+    pageGuard(() => void doChangeLocale(loc));
+  }
+  async function doChangeLocale(loc: Locale) {
     setLocale(loc);
     setOkMsg("");
     setFaqForm(FAQ_EMPTY); setFaqEdit(null);
@@ -204,9 +229,48 @@ export default function AdminRewardsPage() {
     ? annForm.title !== annBase.title || annForm.body !== annBase.body
       || annForm.sort_order !== String(annBase.sort_order) || annForm.status !== annBase.status
     : annForm.title !== "" || annForm.body !== "" || annForm.sort_order !== "" || annForm.status !== "draft";
-  useDirtyGuard(rewardDirty || faqDirty || annDirty);
+  const { guard: pageGuard, discardDialog } = useDirtyGuard(rewardDirty || faqDirty || annDirty);
   /** I 组口径（用户 2026-11-27 23:47 决定）：交易所只展示面向用户的欢迎奖励。 */
   const isExchange = current?.category === "cex" || current?.category === "dex";
+
+  function retryLoad() {
+    if (platformId) {
+      setLoading(true);
+      void loadAll(platformId, locale).finally(() => setLoading(false));
+    } else {
+      void loadInitial();
+    }
+  }
+
+  if (loading) {
+    return (
+      <div>
+        <PageHead
+          title="奖励与平台内容"
+          intro="按平台、按语言管理奖励卡、FAQ 与平台公告。奖励卡含免责小字（默认文案按语言自动填入，可编辑，存在数据库里，不写死在前端）；前台公告区改版须等用户批准设计稿，本页不改前台。"
+          source="D1 · platform_rewards / platform_faqs / platform_announcements"
+        />
+        <div className="mt-6">
+          <SkeletonCards count={3} />
+        </div>
+      </div>
+    );
+  }
+  if (loadErr) {
+    return (
+      <div>
+        <PageHead
+          title="奖励与平台内容"
+          intro="按平台、按语言管理奖励卡、FAQ 与平台公告。奖励卡含免责小字（默认文案按语言自动填入，可编辑，存在数据库里，不写死在前端）；前台公告区改版须等用户批准设计稿，本页不改前台。"
+          source="D1 · platform_rewards / platform_faqs / platform_announcements"
+        />
+        <Err text={err} />
+        <div className="mt-6">
+          <ErrorState text={loadErr} onRetry={retryLoad} />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div>
@@ -217,6 +281,7 @@ export default function AdminRewardsPage() {
       />
       <Err text={err} />
       <Ok text={okMsg} />
+      {discardDialog}
 
       <Card className="mt-6 flex flex-wrap items-end gap-3 p-4">
         <div className="w-64">
@@ -250,6 +315,9 @@ export default function AdminRewardsPage() {
                 <p className="mt-1 text-sm text-sky-100/90">标题、正文、徽章、条款里只写新用户注册奖励、首存奖励、手续费折扣等用户向福利；返佣 / 佣金分成计划不在前台展示，请勿写入（推荐人佣金比例请勿写入；Affiliate 推广链接本身仍保留在平台链接中）。Casino 与 Fun Web 不受此限。</p>
               </div>
             ) : null}
+            {reward ? null : (
+              <EmptyState title="本语言暂无奖励" desc="还没有该语言的奖励信息，填写下方表单并保存即可创建。" />
+            )}
             <form onSubmit={saveReward} className="grid gap-4 rounded-2xl border border-white/10 bg-[#0d1428] p-5 sm:grid-cols-2">
               <Field label="标题" value={rewardForm.title} onChange={setR("title")} placeholder="如：新用户专享奖励" />
               <Field label="按钮文案" value={rewardForm.cta_label} onChange={setR("cta_label")} placeholder="如：立即领取（待核实/已结束/无公开活动请留空）" />
@@ -257,7 +325,7 @@ export default function AdminRewardsPage() {
               <SelectField label="状态" value={rewardForm.status} onChange={setR("status")}
                 options={[...REWARD_STATUS_OPTIONS]} />
               <Field label="来源 URL" value={rewardForm.source_url} onChange={setR("source_url")} type="url" placeholder="https://…"
-                hint="非草稿状态必填，须为 HTTPS 链接；前台奖励卡显示为可点击的来源链接。" />
+                hint="选填；已填须为 HTTPS 链接。仅作后台内部可追溯，前台奖励卡只显示核验日期，不显示来源链接。" />
               <Field label="核验日期" value={rewardForm.verified_at} onChange={setR("verified_at")} type="date"
                 hint="非草稿状态必填；前台按页面语言显示“最后核验时间”。" />
               <Field label="到期日" value={rewardForm.expires_at} onChange={setR("expires_at")} type="date"
@@ -273,7 +341,7 @@ export default function AdminRewardsPage() {
               <div className="flex gap-2 sm:col-span-2">
                 <Btn type="submit">保存奖励信息</Btn>
                 {reward ? <Btn kind="danger" onClick={() => void deleteReward()}>删除本语言奖励</Btn> : null}
-                {reward ? <StatusPill text={REWARD_STATUS_LABEL[reward.status] ?? reward.status} /> : <StatusPill text="本语言暂无奖励" />}
+                {reward ? <StatusPill text={REWARD_STATUS_LABEL[reward.status] ?? reward.status} /> : null}
               </div>
             </form>
           </Section>
@@ -300,7 +368,7 @@ export default function AdminRewardsPage() {
                 options={[{ value: "draft", label: "草稿" }, { value: "published", label: "已发布" }]} />
               <div className="flex items-end gap-2">
                 <Btn type="submit">保存 FAQ</Btn>
-                {faqEdit ? <Btn kind="ghost" onClick={() => { setFaqForm(FAQ_EMPTY); setFaqEdit(null); }}>取消编辑</Btn> : null}
+                {faqEdit ? <Btn kind="ghost" onClick={() => pageGuard(() => { setFaqForm(FAQ_EMPTY); setFaqEdit(null); })}>取消编辑</Btn> : null}
               </div>
             </form>
           </Section>
@@ -330,7 +398,7 @@ export default function AdminRewardsPage() {
                 options={[{ value: "draft", label: "草稿" }, { value: "published", label: "已发布" }]} />
               <div className="flex items-end gap-2">
                 <Btn type="submit">保存公告</Btn>
-                {annEdit ? <Btn kind="ghost" onClick={() => { setAnnForm(ANN_EMPTY); setAnnEdit(null); }}>取消编辑</Btn> : null}
+                {annEdit ? <Btn kind="ghost" onClick={() => pageGuard(() => { setAnnForm(ANN_EMPTY); setAnnEdit(null); })}>取消编辑</Btn> : null}
               </div>
             </form>
           </Section>

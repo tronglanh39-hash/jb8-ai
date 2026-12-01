@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { api, Btn, Err, Field, Area, Ok, Pager, SearchInput, SelectField, useDirtyGuard, useErr, type PageData } from "../client";
-import { EmptyState, ErrorState, PageHead, Section, StatusPill, Table, Tabs } from "../ui";
+import { ConfirmDialog, EmptyState, ErrorState, PageHead, Section, StatusPill, Table, Tabs } from "../ui";
 
 interface Review {
   id: string; platform_slug: string; platform_name: string | null; rating: number;
@@ -62,8 +62,16 @@ function ReviewsTab({ run, setOk }: { run: RunFn; setOk: (s: string) => void }) 
   const [loadErr, setLoadErr] = useState("");
   const [replying, setReplying] = useState<string | null>(null);
   const [replyText, setReplyText] = useState("");
-  // F2 G3：官方回复写了一半未发布时离开提醒。
-  useDirtyGuard(replying !== null && replyText.trim() !== "");
+  // E 组：已发官方回复的编辑/删除。列表接口只返回 reply_count、不返回回复
+  // 正文与回复 id，故编辑/删除针对该评价最新一条官方回复（见 reply 路由
+  // PATCH/DELETE 注释）；编辑框须重新输入完整内容，无法预填原文。
+  const [editingReply, setEditingReply] = useState<string | null>(null);
+  const [editText, setEditText] = useState("");
+  const [deleteReply, setDeleteReply] = useState<Review | null>(null);
+  // F2 G3：官方回复写了一半未发布时离开提醒；编辑草稿同样守卫。
+  const { guard, discardDialog } = useDirtyGuard(
+    (replying !== null && replyText.trim() !== "") || (editingReply !== null && editText.trim() !== ""),
+  );
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -108,11 +116,35 @@ function ReviewsTab({ run, setOk }: { run: RunFn; setOk: (s: string) => void }) 
     await load();
   }
 
+  async function saveEditReply() {
+    if (!editingReply || editText.trim().length < 1) return;
+    const done = await run(() =>
+      api(`/api/admin/reviews/${editingReply}/reply`, { method: "PATCH", body: JSON.stringify({ body: editText.trim() }) }),
+    );
+    if (!done) return;
+    setOk("官方回复已修改，前台即刻展示。");
+    setEditingReply(null);
+    setEditText("");
+    await load();
+  }
+
+  async function deleteReplyRow() {
+    if (!deleteReply) return;
+    const done = await run(() =>
+      api(`/api/admin/reviews/${deleteReply.id}/reply`, { method: "DELETE" }),
+    );
+    setDeleteReply(null);
+    if (!done) return;
+    setOk("官方回复已删除（最新一条），前台不再展示。");
+    await load();
+  }
+
   if (loading) return <div className="mt-6"><Section title="评价列表"><Table headers={["平台", "评分", "内容", "作者", "状态", "操作"]} rows={[]} loading /></Section></div>;
   if (loadErr) return <div className="mt-6"><ErrorState text={loadErr} onRetry={load} /></div>;
 
   return (
     <div>
+      {discardDialog}
       <div className="mt-6 flex flex-wrap items-end gap-3">
         <div className="w-40"><SelectField label="状态" value={status} onChange={(v) => { setStatus(v); setPage(1); }} options={[{ value: "", label: "全部" }, { value: "pending", label: "待审核" }, { value: "approved", label: "已通过" }, { value: "rejected", label: "已驳回" }]} /></div>
         <div className="w-44"><Field label="平台 slug（留空全部）" value={platform} onChange={(v) => { setPlatform(v); setPage(1); }} placeholder="如 binance" /></div>
@@ -148,9 +180,17 @@ function ReviewsTab({ run, setOk }: { run: RunFn; setOk: (s: string) => void }) 
                 ) : (
                   <Btn kind="subtle" onClick={() => void moderate(r, "approve")}>恢复通过</Btn>
                 )}
-                <Btn kind="subtle" onClick={() => { setReplying(replying === r.id ? null : r.id); setReplyText(""); }}>
+                <Btn kind="subtle" onClick={() => guard(() => { setReplying(replying === r.id ? null : r.id); setReplyText(""); setEditingReply(null); setEditText(""); })}>
                   {replying === r.id ? "取消回复" : "官方回复"}
                 </Btn>
+                {r.reply_count > 0 ? (
+                  <>
+                    <Btn kind="subtle" onClick={() => guard(() => { setReplying(null); setReplyText(""); setEditingReply(r.id); setEditText(""); })}>
+                      编辑回复
+                    </Btn>
+                    <Btn kind="danger" onClick={() => setDeleteReply(r)}>删除回复</Btn>
+                  </>
+                ) : null}
               </span>,
             ])}
           />
@@ -165,10 +205,29 @@ function ReviewsTab({ run, setOk }: { run: RunFn; setOk: (s: string) => void }) 
           <div className="mt-3"><Area label="回复内容" value={replyText} onChange={setReplyText} rows={3} placeholder="感谢你的评价……" /></div>
           <div className="mt-3 flex gap-2">
             <Btn onClick={() => { const r = data?.items.find((x) => x.id === replying); if (r) void reply(r); }}>发布回复</Btn>
-            <Btn kind="ghost" onClick={() => { setReplying(null); setReplyText(""); }}>取消</Btn>
+            <Btn kind="ghost" onClick={() => guard(() => { setReplying(null); setReplyText(""); })}>取消</Btn>
           </div>
         </div>
       ) : null}
+      {editingReply ? (
+        <div className="mt-6 rounded-2xl border border-[#7C5CFF]/40 bg-[#0d1428] p-5">
+          <p className="text-sm font-semibold text-white">编辑官方回复（修改该评价最新一条官方回复）</p>
+          <p className="mt-1 text-xs text-zinc-400">列表不返回回复原文，请重新输入完整修改后的内容；保存后前台即刻展示。</p>
+          <div className="mt-3"><Area label="回复内容" value={editText} onChange={setEditText} rows={3} placeholder="输入修改后的完整回复内容……" /></div>
+          <div className="mt-3 flex gap-2">
+            <Btn onClick={() => void saveEditReply()}>保存修改</Btn>
+            <Btn kind="ghost" onClick={() => guard(() => { setEditingReply(null); setEditText(""); })}>取消</Btn>
+          </div>
+        </div>
+      ) : null}
+      <ConfirmDialog
+        open={deleteReply !== null}
+        title="删除该评价的官方回复？"
+        desc="将删除最新一条官方回复，删除后不可恢复；如该评价有多条回复，其余回复保留。"
+        confirmLabel="确认删除"
+        onConfirm={() => void deleteReplyRow()}
+        onCancel={() => setDeleteReply(null)}
+      />
     </div>
   );
 }

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { api, Btn, Err, Field, Ok, Pager, SelectField, useDirtyGuard, useErr, type PageData } from "../client";
-import { EmptyState, PageHead, Section, StatusPill, Table } from "../ui";
+import { ConfirmDialog, EmptyState, ErrorState, INPUT, PageHead, Section, StatusPill, Table } from "../ui";
 
 interface NotificationRow {
   id: string;
@@ -42,11 +42,13 @@ const OTHER_LOCALES = ["zh-TW", "ja", "ko", "th", "es", "fr", "ar", "ru"] as con
  */
 export default function AdminNotificationsPage() {
   const [rows, setRows] = useState<PageData<NotificationRow> | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadErr, setLoadErr] = useState("");
   const [q, setQ] = useState("");
   const [type, setType] = useState("");
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [page, setPage] = useState(1);
-  const { err, run } = useErr();
+  const { err, setErr, run } = useErr();
   const [okMsg, setOkMsg] = useState("");
   // 手动发送表单
   const [scope, setScope] = useState("user");
@@ -60,15 +62,22 @@ export default function AdminNotificationsPage() {
   const [link, setLink] = useState("");
   const [reason, setReason] = useState("");
   const [sending, setSending] = useState(false);
+  const [showBroadcastConfirm, setShowBroadcastConfirm] = useState(false);
   const sendDirty = Boolean(scope === "user" && userEmail) || Boolean(titleZh || bodyZh || titleEn || bodyEn || link || reason || Object.values(otherTitles).some(Boolean) || Object.values(otherBodies).some(Boolean));
-  useDirtyGuard(sendDirty);
+  const { discardDialog } = useDirtyGuard(sendDirty);
 
   async function sendNotification(e: React.FormEvent) {
     e.preventDefault();
     setOkMsg("");
-    if (!titleZh.trim() && !titleEn.trim()) { return; }
-    if (!bodyZh.trim() && !bodyEn.trim()) { return; }
-    if (reason.trim().length < 2) { return; }
+    if (!titleZh.trim() && !titleEn.trim()) { setErr("标题（中文或英文）至少填写一种。"); return; }
+    if (!bodyZh.trim() && !bodyEn.trim()) { setErr("正文（中文或英文）至少填写一种。"); return; }
+    if (reason.trim().length < 2) { setErr("发送原因至少填写 2 个字（记审计）。"); return; }
+    // 全站广播不可撤回：先弹二次确认，确认后才真正发送；指定用户发送不弹。
+    if (scope === "broadcast") { setShowBroadcastConfirm(true); return; }
+    await doSend();
+  }
+
+  async function doSend() {
     setSending(true);
     try {
       const titles: Record<string, string> = {};
@@ -100,16 +109,24 @@ export default function AdminNotificationsPage() {
   }
 
   const load = useCallback(async () => {
-    const sp = new URLSearchParams({ page: String(page), limit: "20" });
-    if (q) sp.set("q", q);
-    if (type) sp.set("type", type);
-    if (unreadOnly) sp.set("unread", "1");
-    setRows(await api<PageData<NotificationRow>>(`/api/admin/notifications?${sp}`));
+    setLoading(true);
+    setLoadErr("");
+    try {
+      const sp = new URLSearchParams({ page: String(page), limit: "20" });
+      if (q) sp.set("q", q);
+      if (type) sp.set("type", type);
+      if (unreadOnly) sp.set("unread", "1");
+      setRows(await api<PageData<NotificationRow>>(`/api/admin/notifications?${sp}`));
+    } catch (e) {
+      setLoadErr(e instanceof Error ? e.message : "加载失败");
+    } finally {
+      setLoading(false);
+    }
   }, [page, q, type, unreadOnly]);
 
   useEffect(() => {
-    run(load);
-  }, [load, run]);
+    void load();
+  }, [load]);
 
   return (
     <div>
@@ -119,6 +136,15 @@ export default function AdminNotificationsPage() {
       />
       <Err text={err} />
       {okMsg ? <Ok text={okMsg} /> : null}
+      {discardDialog}
+      <ConfirmDialog
+        open={showBroadcastConfirm}
+        title="发送全站广播"
+        desc="这条通知将发给全部活跃用户，发送后不可撤回。确定发送吗？"
+        confirmLabel="确认发送广播"
+        onConfirm={() => { setShowBroadcastConfirm(false); void doSend(); }}
+        onCancel={() => setShowBroadcastConfirm(false)}
+      />
       <Section title="手动发送通知" desc="指定用户（按邮箱）或全站广播；须填原因并记审计。标题/正文按收件人语言生成：中文 + 英文必填，其余 7 种语言可选——某语言缺翻译时，该语言用户收到英文版并标注“[English version — translation for … is not available yet]”。历史通知不受影响。">
         <form onSubmit={sendNotification} className="grid gap-3">
           <div className="grid gap-3 sm:grid-cols-2">
@@ -129,7 +155,13 @@ export default function AdminNotificationsPage() {
             {scope === "user" ? (
               <Field label="收件用户邮箱" value={userEmail} onChange={setUserEmail} placeholder="如 user@example.com" required />
             ) : (
-              <Field label="收件用户邮箱（广播时不填）" value="" onChange={() => {}} placeholder="全站广播将发给全部活跃用户" />
+              <label className="block text-sm text-zinc-300">
+                <span className="font-medium text-zinc-200">收件用户邮箱</span>
+                <span className="mt-1 block">
+                  <input disabled value="" placeholder="全站广播将发给全部活跃用户" aria-label="收件用户邮箱（广播时不填）" className={`${INPUT} cursor-not-allowed opacity-50`} />
+                </span>
+                <span className="mt-1 block text-xs text-zinc-500">广播模式无需指定收件人，将发给全部活跃用户。</span>
+              </label>
             )}
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
@@ -182,24 +214,30 @@ export default function AdminNotificationsPage() {
           </label>
         </div>
       </div>
-      <Section title={`通知记录（共 ${rows?.total ?? 0} 条）`} desc="管理动作产生的通知按收件人语言生成（zh/en 模板，其余语言缺译时回退英文并标注）；历史中文通知保持原样。">
-        {rows && rows.items.length > 0 ? (
-          <Table
-            headers={["时间", "用户", "类型", "标题/正文", "语言", "状态"]}
-            rows={rows.items.map((n) => [
-              n.created_at.slice(0, 19).replace("T", " "),
-              <span key="u">{n.user_name || "—"}<span className="block text-xs text-zinc-500">{n.user_email || n.user_id}</span></span>,
-              TYPE_LABELS[n.type] ?? n.type,
-              <span key="t">{n.title}<span className="block max-w-96 truncate text-xs text-zinc-500">{n.body}</span>{n.link ? <span className="block text-xs text-sky-400">{n.link}</span> : null}</span>,
-              n.locale || "zh-CN",
-              <StatusPill key="r" text={n.is_read ? "已读" : "未读"} tone={n.is_read ? undefined : "gold"} />,
-            ])}
-          />
-        ) : (
-          <EmptyState title="暂无通知" desc="当前筛选下没有通知记录；管理动作（封禁、积分调整、审核等）产生通知后会显示在这里。" />
-        )}
-      </Section>
-      {rows ? <Pager page={rows.page} pages={rows.pages} total={rows.total} onPage={setPage} /> : null}
+      {loading ? (
+        <Section title="通知记录"><Table headers={["时间", "用户", "类型", "标题/正文", "语言", "状态"]} rows={[]} loading /></Section>
+      ) : loadErr ? (
+        <div className="mt-6"><ErrorState text={loadErr} onRetry={load} /></div>
+      ) : (
+        <Section title={`通知记录（共 ${rows?.total ?? 0} 条）`} desc="管理动作产生的通知按收件人语言生成（zh/en 模板，其余语言缺译时回退英文并标注）；历史中文通知保持原样。">
+          {rows && rows.items.length > 0 ? (
+            <Table
+              headers={["时间", "用户", "类型", "标题/正文", "语言", "状态"]}
+              rows={rows.items.map((n) => [
+                n.created_at.slice(0, 19).replace("T", " "),
+                <span key="u">{n.user_name || "—"}<span className="block text-xs text-zinc-500">{n.user_email || n.user_id}</span></span>,
+                TYPE_LABELS[n.type] ?? n.type,
+                <span key="t">{n.title}<span className="block max-w-96 truncate text-xs text-zinc-500">{n.body}</span>{n.link ? <span className="block text-xs text-sky-400">{n.link}</span> : null}</span>,
+                n.locale || "zh-CN",
+                <StatusPill key="r" text={n.is_read ? "已读" : "未读"} tone={n.is_read ? undefined : "gold"} />,
+              ])}
+            />
+          ) : (
+            <EmptyState title="暂无通知" desc="当前筛选下没有通知记录；管理动作（封禁、积分调整、审核等）产生通知后会显示在这里。" />
+          )}
+        </Section>
+      )}
+      {rows && !loadErr ? <Pager page={rows.page} pages={rows.pages} total={rows.total} onPage={setPage} /> : null}
     </div>
   );
 }

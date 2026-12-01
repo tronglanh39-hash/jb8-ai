@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { api, Btn, Err, Field, Ok, Pager, SelectField, useDirtyGuard, useErr, type PageData } from "../client";
-import { PageHead, Section, StatusPill, Table, EmptyState, ErrorState } from "../ui";
+import { Card, PageHead, Section, StatusPill, Table, EmptyState, ErrorState } from "../ui";
+import { DonutChart, LineChart } from "../charts";
 
 interface AdminUser { id: string; email: string; display_name: string; role: string; status: string; created_at: string; last_login_at: string | null; mfa_enabled?: number | boolean }
 interface FrontUser { id: string; provider: string; provider_id: string; email: string | null; display_name: string; status: string; created_at: string }
@@ -11,6 +12,12 @@ interface LoginLog { id: string; actor_email: string; action: string; ip: string
 interface DeletionRequest { id: string; user_id: string; email: string; reason: string; status: string; created_at: string; processed_at: string | null; processed_by: string | null; processed_by_email: string | null; note: string | null; display_name?: string | null; user_status?: string | null }
 interface Providers { google: { configured: boolean; env: string[] }; telegram: { configured: boolean; env: string[] }; email: { configured: boolean } }
 
+interface FrontUserStats {
+  daily: { date: string; n: number }[];
+  byProvider: { provider: string; n: number }[];
+  byStatus: { status: string; n: number }[];
+}
+const PROVIDER_LABEL: Record<string, string> = { google: "Google", telegram: "Telegram", email: "邮箱" };
 const ROLES = [
   { value: "super_admin", label: "超级管理员" },
   { value: "operator", label: "运营" },
@@ -23,9 +30,8 @@ const ROLES = [
 export default function AdminUsersPage() {
   const [tab, setTab] = useState<"admin" | "user" | "bans" | "deletion">("admin");
   const [admins, setAdmins] = useState<PageData<AdminUser> | null>(null);
-  const [users, setUsers] = useState<PageData<FrontUser> | null>(null);
+  const [users, setUsers] = useState<(PageData<FrontUser> & { stats?: FrontUserStats }) | null>(null);
   const [bans, setBans] = useState<{ userBans: BanRow[]; ipBans: BanRow[] } | null>(null);
-  const [bansMissing, setBansMissing] = useState(false);
   const [loginLogs, setLoginLogs] = useState<PageData<LoginLog> | null>(null);
   const [providers, setProviders] = useState<Providers | null>(null);
   const [page, setPage] = useState(1);
@@ -39,6 +45,10 @@ export default function AdminUsersPage() {
   const [delStatus, setDelStatus] = useState("pending");
   const [delReqs, setDelReqs] = useState<PageData<DeletionRequest> | null>(null);
   const [delErr, setDelErr] = useState("");
+  const [delLoading, setDelLoading] = useState(true);
+  const [loading, setLoading] = useState(true);
+  const [loadErr, setLoadErr] = useState("");
+  const [loginLogsErr, setLoginLogsErr] = useState("");
   const [resolving, setResolving] = useState<DeletionRequest | null>(null);
   const [resolveNote, setResolveNote] = useState("");
   // F2 G3：未保存离开提醒（新增管理员表单、重置密码表单、注销处理备注）。
@@ -50,11 +60,14 @@ export default function AdminUsersPage() {
 
   const loadDeletion = useCallback(async () => {
     setDelErr("");
+    setDelLoading(true);
     try {
       setDelReqs(await api<PageData<DeletionRequest>>(`/api/admin/deletion-requests?status=${delStatus}&page=${page}&limit=20`));
     } catch (e) {
       setDelErr(e instanceof Error ? e.message : String(e));
       setDelReqs(null);
+    } finally {
+      setDelLoading(false);
     }
   }, [delStatus, page]);
 
@@ -71,10 +84,33 @@ export default function AdminUsersPage() {
     await loadDeletion();
   }
 
-  const loadAdmins = useCallback(async () => setAdmins(await api<PageData<AdminUser>>(`/api/admin/users?kind=admin&page=${page}&limit=20`)), [page]);
-  const loadUsers = useCallback(async () => setUsers(await api<PageData<FrontUser>>(`/api/admin/users?kind=user&page=${page}&limit=20`)), [page]);
+  const loadAdmins = useCallback(async () => {
+    setLoading(true);
+    setLoadErr("");
+    setAdmins(null);
+    try {
+      setAdmins(await api<PageData<AdminUser>>(`/api/admin/users?kind=admin&page=${page}&limit=20`));
+    } catch (e) {
+      setLoadErr(e instanceof Error ? e.message : "加载失败");
+    } finally {
+      setLoading(false);
+    }
+  }, [page]);
+  const loadUsers = useCallback(async () => {
+    setLoading(true);
+    setLoadErr("");
+    setUsers(null);
+    try {
+      setUsers(await api<PageData<FrontUser>>(`/api/admin/users?kind=user&page=${page}&limit=20`));
+    } catch (e) {
+      setLoadErr(e instanceof Error ? e.message : "加载失败");
+    } finally {
+      setLoading(false);
+    }
+  }, [page]);
   const loadBans = useCallback(async () => {
-    setBansMissing(false);
+    setLoadErr("");
+    setLoading(true);
     try {
       const [u, i] = await Promise.all([
         api<PageData<BanRow>>("/api/admin/community/bans?kind=user&limit=100"),
@@ -82,12 +118,21 @@ export default function AdminUsersPage() {
       ]);
       setBans({ userBans: u.items, ipBans: i.items });
     } catch (e) {
-      if (/404/.test(e instanceof Error ? e.message : "")) setBansMissing(true);
-      else throw e;
+      // /api/admin/community/bans 已交付（GET 导出存在，GET 永不返回 404），404 分支已死，故不再区分。
+      setLoadErr(e instanceof Error ? e.message : "加载失败");
+      setBans(null);
+    } finally {
+      setLoading(false);
     }
   }, []);
   const loadLoginLogs = useCallback(async () => {
-    setLoginLogs(await api<PageData<LoginLog>>("/api/admin/audit?q=admin.login&entity=admin_users&page=1&limit=10"));
+    setLoginLogsErr("");
+    try {
+      setLoginLogs(await api<PageData<LoginLog>>("/api/admin/audit?q=admin.login&entity=admin_users&page=1&limit=10"));
+    } catch (e) {
+      setLoginLogsErr(e instanceof Error ? e.message : "加载失败");
+      setLoginLogs(null);
+    }
   }, []);
   const loadProviders = useCallback(async () => {
     try {
@@ -228,8 +273,12 @@ export default function AdminUsersPage() {
               </div>
             </form>
           ) : null}
-          <Section title={`管理员（共 ${admins?.total ?? 0} 人）`}>
-            {admins && admins.items.length > 0 ? (
+          <Section title={(loading || loadErr) ? "管理员" : `管理员（共 ${admins?.total ?? 0} 人）`}>
+            {loading ? (
+              <Table headers={["邮箱", "名称", "角色", "状态", "MFA", "最后登录", "操作"]} rows={[]} loading />
+            ) : loadErr ? (
+              <ErrorState text={loadErr} onRetry={() => void loadAdmins()} />
+            ) : admins && admins.items.length > 0 ? (
               <Table
                 headers={["邮箱", "名称", "角色", "状态", "MFA", "最后登录", "操作"]}
                 rows={admins.items.map((u) => [
@@ -258,13 +307,57 @@ export default function AdminUsersPage() {
                   </span>,
                 ])}
               />
-            ) : <p className="bg-[#111a30] px-4 py-4 text-sm text-zinc-400">暂无管理员，或当前账号无权查看（仅超级管理员）。</p>}
+            ) : <EmptyState title="暂无管理员" desc="当前账号无权查看（仅超级管理员），或尚未创建管理员账号。" />}
           </Section>
           {admins ? <Pager page={admins.page} pages={admins.pages} total={admins.total} onPage={setPage} /> : null}
         </>
       ) : tab === "user" ? (
-        <Section title={`注册用户（共 ${users?.total ?? 0} 人）`}>
-          {users && users.items.length > 0 ? (
+        <>
+          {users?.stats ? (
+            <div className="mt-6 grid gap-4 lg:grid-cols-3">
+              <Card className="p-5">
+                <h3 className="font-semibold text-white">近 30 天注册趋势</h3>
+                <p className="mt-0.5 text-xs text-zinc-500">来源：users · 按 created_at 按日统计新增</p>
+                <div className="mt-4">
+                  <LineChart
+                    series={[{ label: "新增用户", values: users.stats.daily.map((d) => d.n), color: "#7C5CFF" }]}
+                    labels={users.stats.daily.map((d) => d.date.slice(5))}
+                    height={150}
+                  />
+                </div>
+              </Card>
+              <Card className="p-5">
+                <h3 className="font-semibold text-white">注册渠道分布</h3>
+                <p className="mt-0.5 text-xs text-zinc-500">来源：users · 按 provider 分组</p>
+                <div className="mt-4">
+                  <DonutChart
+                    data={users.stats.byProvider.map((p) => ({ label: PROVIDER_LABEL[p.provider] ?? p.provider, value: p.n }))}
+                    size={160}
+                    thickness={24}
+                    centerLabel="用户"
+                  />
+                </div>
+              </Card>
+              <Card className="p-5">
+                <h3 className="font-semibold text-white">账号状态分布</h3>
+                <p className="mt-0.5 text-xs text-zinc-500">来源：users · 按 status 分组</p>
+                <div className="mt-4">
+                  <DonutChart
+                    data={users.stats.byStatus.map((s) => ({ label: s.status === "active" ? "正常" : s.status === "disabled" ? "禁用" : s.status, value: s.n }))}
+                    size={160}
+                    thickness={24}
+                    centerLabel="用户"
+                  />
+                </div>
+              </Card>
+            </div>
+          ) : null}
+          <Section title={(loading || loadErr) ? "注册用户" : `注册用户（共 ${users?.total ?? 0} 人）`}>
+          {loading ? (
+            <Table headers={["用户", "登录方式", "邮箱", "状态", "注册时间", "操作"]} rows={[]} loading />
+          ) : loadErr ? (
+            <ErrorState text={loadErr} onRetry={() => void loadUsers()} />
+          ) : users && users.items.length > 0 ? (
             <Table
               headers={["用户", "登录方式", "邮箱", "状态", "注册时间", "操作"]}
               rows={users.items.map((u) => [
@@ -274,9 +367,10 @@ export default function AdminUsersPage() {
                 <Btn key="op" kind="subtle" onClick={() => toggleFrontUser(u)}>{u.status === "active" ? "禁用" : "启用"}</Btn>,
               ])}
             />
-          ) : <p className="bg-[#111a30] px-4 py-4 text-sm text-zinc-400">暂无注册用户。</p>}
+          ) : <EmptyState title="暂无注册用户" desc="还没有前台注册用户。" />}
           {users ? <Pager page={users.page} pages={users.pages} total={users.total} onPage={setPage} /> : null}
         </Section>
+        </>
       ) : null}
       {tab === "admin" ? (
         <>
@@ -291,13 +385,17 @@ export default function AdminUsersPage() {
         />
       </Section>
       <Section title="管理员登录历史（最近 10 条）" desc="来源：audit_logs · action=admin.login，含登录 IP。">
-        {loginLogs && loginLogs.items.length > 0 ? (
+        {loginLogsErr ? (
+          <ErrorState text={loginLogsErr} onRetry={() => void loadLoginLogs()} />
+        ) : loginLogs === null ? (
+          <Table headers={["时间", "账号", "IP"]} rows={[]} loading />
+        ) : loginLogs.items.length > 0 ? (
           <Table
             headers={["时间", "账号", "IP"]}
             rows={loginLogs.items.map((l) => [l.created_at.slice(0, 19).replace("T", " "), l.actor_email, l.ip || "—"])}
           />
         ) : (
-          <p className="bg-[#111a30] px-4 py-4 text-sm text-zinc-400">暂无登录记录。</p>
+          <EmptyState title="暂无登录记录" desc="还没有管理员登录记录。" />
         )}
       </Section>
         </>
@@ -314,9 +412,11 @@ export default function AdminUsersPage() {
                 ]} />
             </div>
           </div>
-          {delErr ? <ErrorState text={delErr} onRetry={() => void loadDeletion()} /> : null}
-          <Section title={`注销申请（共 ${delReqs?.total ?? 0} 条）`} desc="用户在用户中心提交注销申请后进入此处。处理仅超级管理员：通过则账号立即停用（status=disabled，不物理删号，保留审计与内容归属）并吊销全部登录会话；驳回则账号可继续使用。两种处理都会按用户语言发通知并记审计。">
-            {delReqs && delReqs.items.length > 0 ? (
+          {delErr ? <ErrorState text={delErr} onRetry={() => void loadDeletion()} /> : (
+          <Section title={delLoading ? "注销申请" : `注销申请（共 ${delReqs?.total ?? 0} 条）`} desc="用户在用户中心提交注销申请后进入此处。处理仅超级管理员：通过则账号立即停用（status=disabled，不物理删号，保留审计与内容归属）并吊销全部登录会话；驳回则账号可继续使用。两种处理都会按用户语言发通知并记审计。">
+            {delLoading ? (
+              <Table headers={["申请时间", "用户", "注销原因", "状态", "处理", "操作"]} rows={[]} loading />
+            ) : delReqs && delReqs.items.length > 0 ? (
               <Table
                 headers={["申请时间", "用户", "注销原因", "状态", "处理", "操作"]}
                 rows={delReqs.items.map((r) => [
@@ -332,6 +432,7 @@ export default function AdminUsersPage() {
               />
             ) : delReqs ? <EmptyState title="暂无注销申请" desc="当前状态下没有注销申请记录；用户提交后会显示在这里。" /> : null}
           </Section>
+          )}
           {delReqs ? <Pager page={delReqs.page} pages={delReqs.pages} total={delReqs.total} onPage={setPage} /> : null}
           {resolving ? (
             <form onSubmit={(e) => { e.preventDefault(); void resolveDeletion(resolving, "approve"); }} className="mt-6 grid gap-4 rounded-xl border border-zinc-800 bg-[#111a30] p-5 sm:grid-cols-2">
@@ -351,9 +452,18 @@ export default function AdminUsersPage() {
       ) : null}
       {tab === "bans" ? (
         <>
-          {bansMissing ? (
+          {loading ? (
+            <>
+              <Section title="用户封禁" desc="封禁用户时立即吊销其全部登录会话；需填原因与期限，到期自动解封或手动解封。">
+                <Table headers={["用户 ID", "原因", "到期", "状态", "操作人"]} rows={[]} loading />
+              </Section>
+              <Section title="IP 封禁" desc="IP 只存哈希，不在页面展示完整 IP；默认只封写操作，不封只读访问。">
+                <Table headers={["IP 哈希", "原因", "到期", "状态", "操作人"]} rows={[]} loading />
+              </Section>
+            </>
+          ) : loadErr ? (
             <div className="mt-6">
-              <ErrorState text="封禁接口 /api/admin/community/bans 尚未交付（由 C 组建设中）。封禁功能在趣社区管理页统一提供；接口上线后此处同步显示。" onRetry={() => void loadBans()} />
+              <ErrorState text={loadErr} onRetry={() => void loadBans()} />
             </div>
           ) : (
             <>

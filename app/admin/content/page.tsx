@@ -29,6 +29,17 @@ export default function AdminContentPage() {
   const [tab, setTab] = useState<Tab>("texts");
   const { err, setErr, run } = useErr();
   const [okMsg, setOkMsg] = useState("");
+  // 当前 Tab 子组件注册的切 Tab 守卫：子组件 dirty 时先弹共享确认框，
+  // 确认后才执行切 Tab；未注册（无未保存改动）时直接切。
+  const tabGuardRef = useRef<((next: Tab) => void) | null>(null);
+  const requestTab = (next: Tab) => {
+    const fn = tabGuardRef.current;
+    if (fn) fn(next);
+    else setTab(next);
+  };
+  const bindTabGuard = (fn: ((next: Tab) => void) | null) => {
+    tabGuardRef.current = fn;
+  };
 
   return (
     <div>
@@ -46,22 +57,27 @@ export default function AdminContentPage() {
             { value: "brand", label: "品牌主题" },
           ]}
           value={tab}
-          onChange={setTab}
+          onChange={requestTab}
         />
       </div>
       <Err text={err} />
       <Ok text={okMsg} />
-      {tab === "texts" ? <TextsTab run={run} setErr={setErr} setOk={setOkMsg} /> : null}
-      {tab === "nav" ? <NavTab run={run} setErr={setErr} setOk={setOkMsg} /> : null}
-      {tab === "layouts" ? <LayoutsTab run={run} setOk={setOkMsg} /> : null}
-      {tab === "brand" ? <BrandTab run={run} setErr={setErr} setOk={setOkMsg} /> : null}
+      {tab === "texts" ? <TextsTab run={run} setErr={setErr} setOk={setOkMsg} bindTabGuard={bindTabGuard} onTabChange={setTab} /> : null}
+      {tab === "nav" ? <NavTab run={run} setErr={setErr} setOk={setOkMsg} bindTabGuard={bindTabGuard} onTabChange={setTab} /> : null}
+      {tab === "layouts" ? <LayoutsTab run={run} setOk={setOkMsg} bindTabGuard={bindTabGuard} onTabChange={setTab} /> : null}
+      {tab === "brand" ? <BrandTab run={run} setErr={setErr} setOk={setOkMsg} bindTabGuard={bindTabGuard} onTabChange={setTab} /> : null}
     </div>
   );
 }
 
+type TabGuardProps = {
+  bindTabGuard: (fn: ((next: Tab) => void) | null) => void;
+  onTabChange: (t: Tab) => void;
+};
+
 /* ---------------- 全站文案 ---------------- */
 
-function TextsTab({ run, setErr, setOk }: { run: <T>(fn: () => Promise<T>) => Promise<T | null>; setErr: (s: string) => void; setOk: (s: string) => void }) {
+function TextsTab({ run, setErr, setOk, bindTabGuard, onTabChange }: { run: <T>(fn: () => Promise<T>) => Promise<T | null>; setErr: (s: string) => void; setOk: (s: string) => void } & TabGuardProps) {
   const [data, setData] = useState<(PageData<SiteText> & { catalog: CatalogItem[] }) | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadErr, setLoadErr] = useState("");
@@ -77,8 +93,15 @@ function TextsTab({ run, setErr, setOk }: { run: <T>(fn: () => Promise<T>) => Pr
   const [form, setForm] = useState({ page: "home", key: "", locale: "zh-CN", value: "", status: "draft" });
   const [showForm, setShowForm] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
-  const dirty = showForm && (form.value !== "" || form.key !== "");
-  useDirtyGuard(dirty);
+  // dirty 含新增表单与行内编辑两部分：行内编辑改了值/状态即 dirty。
+  const formDirty = showForm && (form.value !== "" || form.key !== "");
+  const editDirty = editing !== null && (editValue !== editing.value || editStatus !== editing.status);
+  const dirty = formDirty || editDirty;
+  const { guard, discardDialog } = useDirtyGuard(dirty);
+  useEffect(() => {
+    bindTabGuard((next) => guard(() => onTabChange(next)));
+    return () => bindTabGuard(null);
+  }, [bindTabGuard, guard, onTabChange]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -209,6 +232,7 @@ function TextsTab({ run, setErr, setOk }: { run: <T>(fn: () => Promise<T>) => Pr
 
   return (
     <div>
+      {discardDialog}
       <div className="mt-6 flex flex-wrap items-end gap-3">
         <div className="w-40"><SelectField label="页面" value={page} onChange={(v) => { setPage(v); setPg(1); }} options={[{ value: "", label: "全部页面" }, ...TEXT_PAGES.map((p) => ({ value: p, label: PAGE_LABELS[p] ?? p }))]} /></div>
         <div className="w-36"><SelectField label="语言" value={locale} onChange={(v) => { setLocale(v); setPg(1); }} options={[{ value: "", label: "全部语言" }, ...LOCALES.map((l) => ({ value: l, label: l }))]} /></div>
@@ -244,7 +268,7 @@ function TextsTab({ run, setErr, setOk }: { run: <T>(fn: () => Promise<T>) => Pr
           <div className="flex gap-2 sm:col-span-2">
             <Btn type="submit">保存草稿</Btn>
             <Btn kind="subtle" onClick={() => void saveNew(true)}>保存并发布</Btn>
-            <Btn kind="ghost" onClick={() => setShowForm(false)}>取消</Btn>
+            <Btn kind="ghost" onClick={() => guard(() => setShowForm(false))}>取消</Btn>
           </div>
         </form>
       ) : null}
@@ -257,7 +281,7 @@ function TextsTab({ run, setErr, setOk }: { run: <T>(fn: () => Promise<T>) => Pr
             <div className="w-44"><SelectField label="状态" value={editStatus} onChange={setEditStatus} options={[{ value: "draft", label: "草稿" }, { value: "published", label: "已发布" }]} /></div>
             <Btn onClick={() => void saveEdit(false)}>保存</Btn>
             <Btn kind="subtle" onClick={() => void saveEdit(true)}>保存并发布</Btn>
-            <Btn kind="ghost" onClick={() => setEditing(null)}>取消</Btn>
+            <Btn kind="ghost" onClick={() => guard(() => setEditing(null))}>取消</Btn>
             <span className="text-xs text-zinc-500">关键文案（页脚法律/风险提示）发布须超级管理员确认，普通管理员保存为草稿。</span>
           </div>
         </div>
@@ -275,7 +299,7 @@ function TextsTab({ run, setErr, setOk }: { run: <T>(fn: () => Promise<T>) => Pr
               <StatusPill key="s" text={t.status === "published" ? "已发布" : "草稿"} />,
               t.updated_by || "—",
               <span key="op" className="flex flex-wrap gap-2">
-                <Btn kind="subtle" onClick={() => startEdit(t)}>编辑</Btn>
+                <Btn kind="subtle" onClick={() => guard(() => startEdit(t))}>编辑</Btn>
                 <Btn kind="subtle" onClick={() => void showHistory(t)}>历史</Btn>
                 <Btn kind="danger" onClick={() => void remove(t)}>删除</Btn>
               </span>,
@@ -318,7 +342,7 @@ function TextsTab({ run, setErr, setOk }: { run: <T>(fn: () => Promise<T>) => Pr
 
 /* ---------------- 导航编辑 ---------------- */
 
-function NavTab({ run, setErr, setOk }: { run: <T>(fn: () => Promise<T>) => Promise<T | null>; setErr: (s: string) => void; setOk: (s: string) => void }) {
+function NavTab({ run, setErr, setOk, bindTabGuard, onTabChange }: { run: <T>(fn: () => Promise<T>) => Promise<T | null>; setErr: (s: string) => void; setOk: (s: string) => void } & TabGuardProps) {
   const [items, setItems] = useState<NavItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadErr, setLoadErr] = useState("");
@@ -331,7 +355,11 @@ function NavTab({ run, setErr, setOk }: { run: <T>(fn: () => Promise<T>) => Prom
   const [showForm, setShowForm] = useState(false);
   const [confirm, setConfirm] = useState<NavItem | null>(null);
   const dirty = showForm || editing !== null;
-  useDirtyGuard(dirty);
+  const { guard, discardDialog } = useDirtyGuard(dirty);
+  useEffect(() => {
+    bindTabGuard((next) => guard(() => onTabChange(next)));
+    return () => bindTabGuard(null);
+  }, [bindTabGuard, guard, onTabChange]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -423,6 +451,7 @@ function NavTab({ run, setErr, setOk }: { run: <T>(fn: () => Promise<T>) => Prom
 
   return (
     <div>
+      {discardDialog}
       <div className="mt-6 flex flex-wrap gap-2">
         <Btn onClick={startCreate}>+ 新增导航项</Btn>
         <span className="self-center text-xs text-zinc-500">首页 / 趣社区 / Web3 App 为核心导航项，可改名、改链接、隐藏、排序，不可删除。</span>
@@ -444,7 +473,7 @@ function NavTab({ run, setErr, setOk }: { run: <T>(fn: () => Promise<T>) => Prom
           <div className="flex items-end pb-1"><Check label="前台显示" checked={visible} onChange={setVisible} /></div>
           <div className="flex gap-2 sm:col-span-2">
             <Btn type="submit">{editing ? "保存修改" : "新增导航项"}</Btn>
-            <Btn kind="ghost" onClick={() => { setShowForm(false); setEditing(null); }}>取消</Btn>
+            <Btn kind="ghost" onClick={() => guard(() => { setShowForm(false); setEditing(null); })}>取消</Btn>
           </div>
         </form>
       ) : null}
@@ -494,7 +523,7 @@ function NavTab({ run, setErr, setOk }: { run: <T>(fn: () => Promise<T>) => Prom
 
 /* ---------------- 排布编辑 ---------------- */
 
-function LayoutsTab({ run, setOk }: { run: <T>(fn: () => Promise<T>) => Promise<T | null>; setOk: (s: string) => void }) {
+function LayoutsTab({ run, setOk, bindTabGuard, onTabChange }: { run: <T>(fn: () => Promise<T>) => Promise<T | null>; setOk: (s: string) => void } & TabGuardProps) {
   const [page, setPage] = useState<(typeof LAYOUT_PAGES)[number]>("home");
   const [data, setData] = useState<LayoutData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -503,8 +532,15 @@ function LayoutsTab({ run, setOk }: { run: <T>(fn: () => Promise<T>) => Promise<
   const [previewMode, setPreviewMode] = useState<"pc" | "h5">("pc");
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [dropTargetId, setDropTargetId] = useState<string | null>(null);
-  const dirty = data !== null && JSON.stringify(draft) !== JSON.stringify(data.draft ?? data.modules);
-  useDirtyGuard(dirty);
+  // 首页轮播范围卡片的 dirty 也并入本 Tab 守卫（它挂在 home 页签下）。
+  const [scopeDirty, setScopeDirty] = useState(false);
+  const ownDirty = data !== null && JSON.stringify(draft) !== JSON.stringify(data.draft ?? data.modules);
+  const dirty = ownDirty || scopeDirty;
+  const { guard, discardDialog } = useDirtyGuard(dirty);
+  useEffect(() => {
+    bindTabGuard((next) => guard(() => onTabChange(next)));
+    return () => bindTabGuard(null);
+  }, [bindTabGuard, guard, onTabChange]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -588,11 +624,12 @@ function LayoutsTab({ run, setOk }: { run: <T>(fn: () => Promise<T>) => Promise<
 
   return (
     <div>
+      {discardDialog}
       <div className="mt-6 flex flex-wrap items-center gap-3">
         <Tabs<(typeof LAYOUT_PAGES)[number]>
           tabs={LAYOUT_PAGES.map((p) => ({ value: p, label: p === "home" ? "首页" : p === "apps" ? "Web3 App" : p === "community" ? "趣社区" : "浏览器" }))}
           value={page}
-          onChange={setPage}
+          onChange={(v) => guard(() => setPage(v))}
         />
         <span className="text-xs text-zinc-500">
           已发布版本更新于 {data.updated_at ? data.updated_at.slice(0, 19).replace("T", " ") : "—"} · {data.draft ? "有未发布草稿" : "无未发布草稿"}
@@ -701,7 +738,7 @@ function LayoutsTab({ run, setOk }: { run: <T>(fn: () => Promise<T>) => Promise<
         </Card>
       </div>
 
-      {page === "home" ? <HomeScopeCard run={run} setOk={setOk} /> : null}
+      {page === "home" ? <HomeScopeCard run={run} setOk={setOk} onDirtyChange={setScopeDirty} /> : null}
     </div>
   );
 }
@@ -724,7 +761,7 @@ const HOME_SCOPE_CATEGORIES = [
 
 const DEFAULT_HOME_SCOPE = ["cex", "dex", "casino"];
 
-function HomeScopeCard({ run, setOk }: { run: <T>(fn: () => Promise<T>) => Promise<T | null>; setOk: (s: string) => void }) {
+function HomeScopeCard({ run, setOk, onDirtyChange }: { run: <T>(fn: () => Promise<T>) => Promise<T | null>; setOk: (s: string) => void; onDirtyChange?: (d: boolean) => void }) {
   const [carousel, setCarousel] = useState<string[]>(DEFAULT_HOME_SCOPE);
   const [featured, setFeatured] = useState<string[]>(DEFAULT_HOME_SCOPE);
   const [savedCarousel, setSavedCarousel] = useState(JSON.stringify(DEFAULT_HOME_SCOPE));
@@ -732,12 +769,15 @@ function HomeScopeCard({ run, setOk }: { run: <T>(fn: () => Promise<T>) => Promi
   const [loaded, setLoaded] = useState(false);
   const [loadErr, setLoadErr] = useState("");
   const dirty = JSON.stringify(carousel) !== savedCarousel || JSON.stringify(featured) !== savedFeatured;
-  useDirtyGuard(dirty);
-
+  const { discardDialog } = useDirtyGuard(dirty);
   useEffect(() => {
-    (async () => {
-      try {
-        const d = await api<{ items: Array<{ key: string; value: string }> }>("/api/admin/settings");
+    onDirtyChange?.(dirty);
+  }, [dirty, onDirtyChange]);
+
+  const load = useCallback(async () => {
+    setLoadErr("");
+    try {
+      const d = await api<{ items: Array<{ key: string; value: string }> }>("/api/admin/settings");
         const byKey = Object.fromEntries(d.items.map((s) => [s.key, s.value]));
         const parse = (raw: string | undefined): string[] => {
           if (!raw) return [...DEFAULT_HOME_SCOPE];
@@ -759,8 +799,11 @@ function HomeScopeCard({ run, setOk }: { run: <T>(fn: () => Promise<T>) => Promi
       } catch (e) {
         setLoadErr(e instanceof Error ? e.message : "加载失败");
       }
-    })();
   }, []);
+
+  useEffect(() => {
+    void run(load);
+  }, [load, run]);
 
   function toggle(list: string[], setList: (v: string[]) => void, id: string) {
     setList(list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
@@ -784,11 +827,13 @@ function HomeScopeCard({ run, setOk }: { run: <T>(fn: () => Promise<T>) => Promi
     setOk("首页轮播与奖励精选范围已保存，前台即时生效（已记审计）。");
   }
 
-  if (loadErr) return <div className="mt-4"><ErrorState text={loadErr} onRetry={() => window.location.reload()} /></div>;
+  if (loadErr) return <div className="mt-4"><ErrorState text={loadErr} onRetry={load} /></div>;
   if (!loaded) return null;
 
   return (
-    <Card className="mt-4 p-5">
+    <>
+      {discardDialog}
+      <Card className="mt-4 p-5">
       <h3 className="font-semibold text-white">首页轮播与奖励精选范围</h3>
       <p className="mt-0.5 text-xs text-zinc-500">默认只含 CEX / Chain DEX / Crypto Casino（43 家）；Fun Web 默认不进轮播与奖励精选。改完保存即前台生效，无需重新部署。轮播副标题为文案 home.partnersSub（{"{count}"} 模板，按实际在营轮播平台数动态填充，现为 43 家），改范围后副标题数字自动跟随；如需改副标题文案请到「全站文案 → home」编辑。</p>
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
@@ -816,6 +861,7 @@ function HomeScopeCard({ run, setOk }: { run: <T>(fn: () => Promise<T>) => Promi
         {dirty ? <span className="text-xs text-amber-300">有未保存的改动。</span> : <span className="text-xs text-zinc-500">已保存。</span>}
       </div>
     </Card>
+    </>
   );
 }
 
@@ -854,7 +900,7 @@ const DEFAULT_THEME: BrandTheme = {
 };
 const DEFAULT_LANG: LangSettings = { default_locale: "en", auto_adapt: true, fallback_locale: "en", enabled_locales: [...LOCALES] };
 
-function BrandTab({ run, setErr, setOk }: { run: <T>(fn: () => Promise<T>) => Promise<T | null>; setErr: (s: string) => void; setOk: (s: string) => void }) {
+function BrandTab({ run, setErr, setOk, bindTabGuard, onTabChange }: { run: <T>(fn: () => Promise<T>) => Promise<T | null>; setErr: (s: string) => void; setOk: (s: string) => void } & TabGuardProps) {
   const [theme, setTheme] = useState<BrandTheme>(DEFAULT_THEME);
   const [lang, setLang] = useState<LangSettings>(DEFAULT_LANG);
   const [loaded, setLoaded] = useState(false);
@@ -862,12 +908,16 @@ function BrandTab({ run, setErr, setOk }: { run: <T>(fn: () => Promise<T>) => Pr
   const [savedTheme, setSavedTheme] = useState(JSON.stringify(DEFAULT_THEME));
   const [savedLang, setSavedLang] = useState(JSON.stringify(DEFAULT_LANG));
   const dirty = JSON.stringify(theme) !== savedTheme || JSON.stringify(lang) !== savedLang;
-  useDirtyGuard(dirty);
-
+  const { guard, discardDialog } = useDirtyGuard(dirty);
   useEffect(() => {
-    (async () => {
-      try {
-        const d = await api<{ items: Array<{ key: string; value: string }> }>("/api/admin/settings");
+    bindTabGuard((next) => guard(() => onTabChange(next)));
+    return () => bindTabGuard(null);
+  }, [bindTabGuard, guard, onTabChange]);
+
+  const load = useCallback(async () => {
+    setLoadErr("");
+    try {
+      const d = await api<{ items: Array<{ key: string; value: string }> }>("/api/admin/settings");
         const byKey = Object.fromEntries(d.items.map((s) => [s.key, s.value]));
         if (byKey.brand_theme) {
           try {
@@ -887,8 +937,11 @@ function BrandTab({ run, setErr, setOk }: { run: <T>(fn: () => Promise<T>) => Pr
       } catch (e) {
         setLoadErr(e instanceof Error ? e.message : "加载失败");
       }
-    })();
   }, []);
+
+  useEffect(() => {
+    void run(load);
+  }, [load, run]);
 
   async function save() {
     if (theme.animation_speed_s < 4 || theme.animation_speed_s > 30) {
@@ -918,11 +971,12 @@ function BrandTab({ run, setErr, setOk }: { run: <T>(fn: () => Promise<T>) => Pr
     setOk("品牌主题与语言设置已保存，全站统一生效（已记审计）。");
   }
 
-  if (loadErr) return <div className="mt-6"><ErrorState text={loadErr} onRetry={() => window.location.reload()} /></div>;
+  if (loadErr) return <div className="mt-6"><ErrorState text={loadErr} onRetry={load} /></div>;
   if (!loaded) return <div className="mt-6"><Section title="品牌主题"><Table headers={["配置", "值"]} rows={[]} loading /></Section></div>;
 
   return (
     <div>
+      {discardDialog}
       <div className="mt-6 grid gap-4 lg:grid-cols-2">
         <Card className="p-5">
           <h3 className="font-semibold text-white">品牌与 Logo</h3>

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { api, Err } from "./client";
 import { Card, EmptyState, ErrorState, PageHead, Section, SkeletonCards, SparkBars, StatusPill, Table } from "./ui";
+import { DonutChart, LineChart } from "./charts";
 
 interface DashboardData {
   platforms: { total: number; active: number };
@@ -34,6 +35,7 @@ export default function AdminOverviewPage() {
   const [loading, setLoading] = useState(true);
   const [range, setRange] = useState<Range>("today");
   const [metric, setMetric] = useState<TrendMetric>("clicks");
+  const [trendChart, setTrendChart] = useState<"bars" | "line">("bars");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -190,14 +192,37 @@ export default function AdminOverviewPage() {
                 </button>
               ))}
             </div>
+            <div className="flex gap-1 rounded-xl border border-white/10 p-1" role="tablist" aria-label="图表类型">
+              {(["bars", "line"] as const).map((t) => (
+                <button
+                  key={t}
+                  role="tab"
+                  aria-selected={trendChart === t}
+                  onClick={() => setTrendChart(t)}
+                  className={`rounded-lg px-3 py-1.5 text-xs font-medium ${trendChart === t ? "bg-[#7C5CFF] text-white" : "text-zinc-400 hover:text-white"}`}
+                >
+                  {t === "bars" ? "柱状图" : "折线图"}
+                </button>
+              ))}
+            </div>
           </div>
           <div className="mt-4">
-            <SparkBars values={data.trend[metric]} labels={data.trend.days} height={96} />
-            <div className="mt-2 flex justify-between text-xs text-zinc-500">
-              <span>{data.trend.days[0]}</span>
-              <span>合计 {data.trend[metric].reduce((a, b) => a + b, 0)} · 峰值 {Math.max(...data.trend[metric], 0)}</span>
-              <span>{data.trend.days[data.trend.days.length - 1]}</span>
-            </div>
+            {trendChart === "line" ? (
+              <LineChart
+                series={[{ label: metric === "clicks" ? "平台点击" : metric === "posts" ? "社区发帖" : metric === "users" ? "新增用户" : metric === "adImpressions" ? "广告曝光" : "Affiliate 点击", values: data.trend[metric], color: "#7C5CFF" }]}
+                labels={data.trend.days}
+                height={160}
+              />
+            ) : (
+              <>
+                <SparkBars values={data.trend[metric]} labels={data.trend.days} height={96} />
+                <div className="mt-2 flex justify-between text-xs text-zinc-500">
+                  <span>{data.trend.days[0]}</span>
+                  <span>合计 {data.trend[metric].reduce((a, b) => a + b, 0)} · 峰值 {Math.max(...data.trend[metric], 0)}</span>
+                  <span>{data.trend.days[data.trend.days.length - 1]}</span>
+                </div>
+              </>
+            )}
           </div>
         </Card>
       ) : null}
@@ -209,6 +234,14 @@ export default function AdminOverviewPage() {
           <p className="mt-0.5 text-xs text-zinc-500">来源：browser_query_logs · 近 7 天 · 共 {data.chainQueries7d} 次</p>
           {data.chainQueriesByChain7d.length > 0 ? (
             <>
+              <div className="mt-4">
+                <DonutChart
+                  data={data.chainQueriesByChain7d.map((c) => ({ label: c.chain.toUpperCase(), value: c.n }))}
+                  size={180}
+                  thickness={26}
+                  centerLabel="链查询"
+                />
+              </div>
               <div className="mt-4">
                 <SparkBars
                   values={data.chainQueriesByChain7d.map((c) => c.n)}

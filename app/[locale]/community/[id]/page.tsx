@@ -161,7 +161,7 @@ export default async function CommunityDetailPage({
         {post.tags.length > 0 && (
           <p className="mt-4 flex flex-wrap gap-1">
             {post.tags.map((tag) => (
-              <Link key={tag} href={`/${locale}/community?tag=${encodeCommunityTag(tag)}`} className="rounded-full bg-slate-800 px-2 py-0.5 text-xs text-slate-300 hover:text-white">
+              <Link key={tag} href={`/${locale}/community?tag=${encodeCommunityTag(tag)}`} className="break-all rounded-full bg-slate-800 px-2 py-0.5 text-xs text-slate-300 hover:text-white">
                 #{tag}
               </Link>
             ))}

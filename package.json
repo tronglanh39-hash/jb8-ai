@@ -14,7 +14,10 @@
     "cf:deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
     "cf:typegen": "wrangler types --env-interface CloudflareEnv ./cloudflare-env.d.ts",
     "db:check-migrations": "python3 scripts/check-migrations.py",
-    "lh": "node scripts/lighthouse.mjs"
+    "check:route-slugs": "node scripts/check-route-slugs.mjs",
+    "check:tokens": "node scripts/check-tokens.mjs",
+    "lh": "node scripts/lighthouse.mjs",
+    "pre-deploy-check": "node scripts/pre-deploy-check.mjs"
   },
   "dependencies": {
     "next": "16.4.6",

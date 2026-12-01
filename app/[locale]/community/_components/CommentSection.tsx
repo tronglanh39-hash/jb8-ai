@@ -89,12 +89,12 @@ export default function CommentSection({
         </span>
         <span className="shrink-0 text-xs text-slate-500">{formatDateTime(c.createdAt, locale) ?? ""}</span>
       </div>
-      <p className="mt-1 whitespace-pre-line text-sm leading-relaxed text-slate-300">{c.body}</p>
+      <p className="mt-1 whitespace-pre-line break-words text-sm leading-relaxed text-slate-300">{c.body}</p>
       <div className="mt-1 flex gap-3 text-xs">
-        <button type="button" className="rounded px-1 py-1.5 text-slate-400 hover:text-slate-200 focus-visible:outline-2 focus-visible:outline-[#7cc4ff]" onClick={() => setReplyTo(replyTo === c.id ? "" : c.id)}>
+        <button type="button" className="min-h-8 rounded px-1 py-1.5 text-slate-400 hover:text-slate-200 focus-visible:outline-2 focus-visible:outline-[#7cc4ff]" onClick={() => setReplyTo(replyTo === c.id ? "" : c.id)}>
           {L.reply}
         </button>
-        <button type="button" className="rounded px-1 py-1.5 text-slate-400 hover:text-slate-200 focus-visible:outline-2 focus-visible:outline-[#7cc4ff]" onClick={() => void reportComment(c.id)}>
+        <button type="button" className="min-h-8 rounded px-1 py-1.5 text-slate-400 hover:text-slate-200 focus-visible:outline-2 focus-visible:outline-[#7cc4ff]" onClick={() => void reportComment(c.id)}>
           {L.actReport}
         </button>
       </div>

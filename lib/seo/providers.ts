@@ -9,6 +9,9 @@
  * - 成本口径：单次调用记 6 位小数，seo_provider_usage 日汇总记 2 位小数。
  * - 成功不自动恢复 status（failed 须人工复核后手动恢复）；成功只清 fail_count、
  *   写 last_success_at。
+ * - 探针成功翻转（markProviderConnected，G2 / CTO 定夺）：仅 not_connected →
+ *   connected（真实调用成功后）；failed 不自动恢复（须人工复核），degraded /
+ *   pending_phase2 不动；种子行一律 not_connected，不得预填 connected。
  */
 import { newId, nowIso, type D1Like } from "@/lib/d1";
 import {
@@ -123,6 +126,42 @@ export async function recordCall(db: D1Like, input: RecordCallInput): Promise<Re
     .bind(failCount, input.error ?? "", status, now, input.providerId)
     .run();
   return { providerId: input.providerId, date, calls, costUsd: cost6, providerRef: input.providerRef, failCount, status };
+}
+
+export interface MarkConnectedResult {
+  providerId: string;
+  /** 翻转前状态；服务商行不存在时为 null。 */
+  previousStatus: string | null;
+  /** 是否发生了翻转（仅 not_connected → connected 为 true）。 */
+  flipped: boolean;
+  /** 翻转后状态；服务商行不存在时为 null。 */
+  status: string | null;
+}
+
+/**
+ * 探针成功翻转（G2 / CTO 定夺）：真实调用成功后才可把服务商翻为 connected。
+ * 仅当当前状态为 not_connected 时翻转（写 status='connected'、fail_count=0、
+ * last_success_at=now、last_error 清空）；failed 不自动恢复（须人工复核后手动
+ * 恢复），degraded / pending_phase2 / 已 connected 均不动；行不存在返回
+ * flipped=false、status=null（不编造）。
+ */
+export async function markProviderConnected(
+  db: D1Like,
+  providerId: string,
+): Promise<MarkConnectedResult> {
+  const provider = await getProvider(db, providerId);
+  if (!provider) {
+    return { providerId, previousStatus: null, flipped: false, status: null };
+  }
+  if (provider.status !== "not_connected") {
+    return { providerId, previousStatus: provider.status, flipped: false, status: provider.status };
+  }
+  const now = nowIso();
+  await db
+    .prepare("UPDATE seo_providers SET status = 'connected', fail_count = 0, last_success_at = ?, last_error = '', updated_at = ? WHERE id = ?")
+    .bind(now, now, providerId)
+    .run();
+  return { providerId, previousStatus: "not_connected", flipped: true, status: "connected" };
 }
 
 /**

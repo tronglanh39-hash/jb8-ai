@@ -115,7 +115,7 @@ describe("奖励可追溯性 migration-011（内存 D1 实测）", () => {
     expect(audits.n).toBeGreaterThanOrEqual(2);
   });
 
-  it("待核实豁免（F 组 2026-11-27 集成定夺）：pending 只须核验人，来源可空；published 缺来源仍 400", async () => {
+  it("待核实豁免（F 组 2026-11-27 集成定夺）：pending 只须核验人，来源可空；published 缺来源允许通过（2026-12-01 放宽：非草稿只要求核验日期 + 核验人）", async () => {
     const rewards = await import("@/app/api/admin/platform-rewards/route");
     const post = (body: unknown) => call(rewards.POST(json(body)));
     const base = { platform_id: platformId, title: "T", body: "B", terms: "T" };
@@ -133,13 +133,17 @@ describe("奖励可追溯性 migration-011（内存 D1 实测）", () => {
     // 待核实连核验人都没有 → 仍 400。
     const pendingNoVerifier = await post({ ...base, locale: "th", status: "pending_verification", source_url: "", verified_at: "", verified_by: "" });
     expect(pendingNoVerifier.status).toBe(400);
-    // published 缺来源 → 仍 400（三项齐全要求不变）。
+    // published 缺来源 → 允许通过（2026-12-01 放宽：非草稿只要求核验日期 + 核验人，来源不再必填）。
     const pubNoSource = await post({ ...base, locale: "es", status: "published", source_url: "", verified_at: "2026-11-27", verified_by: "test" });
-    expect(pubNoSource.status).toBe(400);
+    expect(pubNoSource.status).toBe(201);
+    // 已填来源仍须为 HTTPS：非 HTTPS 来源 → 仍 400。
+    const pubHttpSource = await post({ ...base, locale: "de", status: "published", source_url: "http://example.com/x", verified_at: "2026-11-27", verified_by: "test" });
+    expect(pubHttpSource.status).toBe(400);
     // 直接校验函数同款口径。
     const { validateRewardTraceability } = await import("@/lib/rewards");
     expect(validateRewardTraceability({ status: "pending_verification", source_url: "", verified_at: "2026-11-27", verified_by: "用户提供" })).toBeNull();
-    expect(validateRewardTraceability({ status: "published", source_url: "", verified_at: "2026-11-27", verified_by: "test" })).toContain("来源 URL");
+    expect(validateRewardTraceability({ status: "published", source_url: "", verified_at: "2026-11-27", verified_by: "test" })).toBeNull();
+    expect(validateRewardTraceability({ status: "published", source_url: "http://example.com/x", verified_at: "2026-11-27", verified_by: "test" })).toContain("HTTPS");
   });
 
   it("公开读取返回四种非草稿状态（含来源与核验字段），草稿 404", async () => {

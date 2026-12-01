@@ -352,7 +352,7 @@ export default function ArticleForm({
         <Area label="内链（每行：文案|站内路径）" value={translation.internal_links} onChange={(v) => setTranslation({ ...translation, internal_links: v })} rows={3} />
         <Area label="外链来源（每行：标题|https://…）" value={translation.external_sources} onChange={(v) => setTranslation({ ...translation, external_sources: v })} rows={3} />
       </div>
-      <p className="text-xs text-zinc-500">保存文章后如需切换语言，先保存当前语言版本，再在编辑页切换语言继续填写。</p>
+      <p className="text-xs text-zinc-500">编辑页切换语言将丢弃当前语言未保存的修改，切换时会先弹出确认；新建页切换语言只切换当前填写语言，不会丢弃内容。</p>
     </div>
   );
 }

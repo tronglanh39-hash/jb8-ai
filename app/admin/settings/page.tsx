@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { api, Btn, Err, Field, Ok, useDirtyGuard, useErr, type PageData } from "../client";
-import { PageHead, Section, Table } from "../ui";
+import { EmptyState, ErrorState, PageHead, Section, Skeleton, Table } from "../ui";
 import { SEARCH_WEIGHT_SETTING_KEYS, DEFAULT_SEARCH_WEIGHTS } from "@/lib/search";
 
 interface Setting { key: string; value: string; updated_at: string }
@@ -57,7 +57,9 @@ function linesToCoins(text: string): { coins: Array<{ id: string; symbol: string
 /** 系统设置：system_settings 键值真实读写（密钥仍只放服务端环境变量）。 */
 export default function AdminSettingsPage() {
   const router = useRouter();
-  const [items, setItems] = useState<Setting[]>([]);
+  const [items, setItems] = useState<Setting[] | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadErr, setLoadErr] = useState("");
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [newKey, setNewKey] = useState("");
   const [newValue, setNewValue] = useState("");
@@ -65,6 +67,7 @@ export default function AdminSettingsPage() {
   const [savedDrafts, setSavedDrafts] = useState<Record<string, string>>({});
   // 备份导出记录（F3 N14）：最近 5 条，导出后刷新。
   const [backups, setBackups] = useState<BackupRecord[]>([]);
+  const [backupsErr, setBackupsErr] = useState("");
   const { err, run } = useErr();
   // MFA 两步验证（B 轮）：本人自助绑定/解绑/重新生成恢复码/撤销全部会话。
   const [mfaStatus, setMfaStatus] = useState<MfaStatus | null>(null);
@@ -140,13 +143,23 @@ export default function AdminSettingsPage() {
   useDirtyGuard(dirty);
 
   const load = async () => {
-    const d = await api<{ items: Setting[] }>("/api/admin/settings");
+    setLoadErr("");
+    let d: { items: Setting[] };
+    try {
+      d = await api<{ items: Setting[] }>("/api/admin/settings");
+    } catch (e) {
+      setLoadErr(e instanceof Error ? e.message : "加载失败");
+      setLoading(false);
+      return;
+    }
     setItems(d.items);
     try {
       const b = await api<PageData<BackupRecord>>("/api/admin/backup?limit=5");
       setBackups(b.items);
-    } catch {
+      setBackupsErr("");
+    } catch (e) {
       setBackups([]);
+      setBackupsErr(e instanceof Error ? e.message : "加载失败");
     }
     const next = Object.fromEntries(d.items.map((s) => [s.key, s.value]));
     setDrafts(next);
@@ -204,6 +217,7 @@ export default function AdminSettingsPage() {
     } catch {
       setUploadStats(null);
     }
+    setLoading(false);
   };
 
   useEffect(() => {
@@ -427,6 +441,25 @@ export default function AdminSettingsPage() {
     });
   }
 
+  /** 放弃更改（真重置）：通用配置 drafts + 市场/搜索/浏览器/上传四分区 state 全部回到已保存值，dirty 随之清零。 */
+  function discardAll() {
+    setDrafts(savedDrafts);
+    setMarketDefault(savedMarket.def);
+    setMarketExpanded(savedMarket.exp);
+    setMarketRefresh(savedMarket.ref);
+    setSearchPlatforms(savedSearch.p);
+    setSearchCommunity(savedSearch.c);
+    setSearchLimitP(savedSearch.lp);
+    setSearchLimitC(savedSearch.lc);
+    setSearchWeights(savedSearchWeights);
+    setExplorerMaxPages(savedExplorer.max);
+    setExplorerScanPages(savedExplorer.scan);
+    setUploadMaxMB(savedUpload.max);
+    setUploadHour(savedUpload.hour);
+    setUploadDay(savedUpload.day);
+    setUploadMimes([...savedUpload.mimes]);
+  }
+
   async function saveAll() {
     await run(async () => {
       await api("/api/admin/settings", { method: "PUT", body: JSON.stringify({ settings: drafts }) });
@@ -479,21 +512,25 @@ export default function AdminSettingsPage() {
             <button
               type="button"
               onClick={() => {
-                const blob = new Blob([JSON.stringify({ exported_at: new Date().toISOString(), settings: items }, null, 2)], { type: "application/json;charset=utf-8" });
+                const blob = new Blob([JSON.stringify({ exported_at: new Date().toISOString(), settings: items ?? [] }, null, 2)], { type: "application/json;charset=utf-8" });
                 const url = URL.createObjectURL(blob);
                 const a = document.createElement("a");
                 a.href = url;
                 a.download = `jb8-system-settings-${new Date().toISOString().slice(0, 10)}.json`;
                 a.click();
                 URL.revokeObjectURL(url);
-                setOkMsg(`已导出当前 ${items.length} 项系统设置 JSON（仅配置项快照，不是 D1 全库备份）。`);
+                setOkMsg(`已导出当前 ${(items ?? []).length} 项系统设置 JSON（仅配置项快照，不是 D1 全库备份）。`);
               }}
               className="rounded-xl border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-zinc-200 hover:bg-white/[0.08]"
             >
               导出系统设置 JSON ↓
             </button>
           </div>
-          {backups.length > 0 ? (
+          {loading ? (
+            <Skeleton className="mt-2 h-10" />
+          ) : backupsErr ? (
+            <p role="alert" className="mt-2 rounded-xl border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-red-200">备份记录加载失败：{backupsErr}（请重试导出或检查接口）。</p>
+          ) : backups.length > 0 ? (
             <ul className="mt-2 space-y-1 text-xs text-zinc-400">
               {backups.map((b) => (
                 <li key={b.id}>
@@ -502,7 +539,7 @@ export default function AdminSettingsPage() {
               ))}
             </ul>
           ) : (
-            <p className="mt-2 text-xs text-zinc-500">暂无备份导出记录（应用 migration-029 后首次导出即产生记录）。</p>
+            <EmptyState title="暂无备份导出记录" desc="应用 migration-029 后首次导出即产生记录。" />
           )}
         </div>
       </div>
@@ -717,6 +754,9 @@ export default function AdminSettingsPage() {
         <p className="text-xs text-zinc-400">
           关闭浮条后多少天内不再出现、同一用户每天最多看到浮条几次；留空按默认值（关闭记忆 7 天、每天 3 次），非法值同样回落默认值，不报错。
         </p>
+        <p className="mt-2 text-xs text-amber-300/90">
+          注意：下方按钮保存的是本页全部未保存的配置（通用配置项与市场、搜索、浏览器、上传各分区），不只保存浮条两项；各分区也可点各自的保存按钮单独保存。
+        </p>
         <div className="mt-3 flex flex-wrap items-end gap-3">
           <div className="w-56">
             <Field label="底部浮条关闭记忆天数（1–30，默认 7）" value={drafts["floating_ad_dismiss_days"] ?? ""} onChange={(v) => setDrafts((x) => ({ ...x, floating_ad_dismiss_days: v }))} type="number" hint="关闭浮条后多少天内不再出现；留空/非法值按 7 天" />
@@ -724,13 +764,17 @@ export default function AdminSettingsPage() {
           <div className="w-56">
             <Field label="底部浮条每日每用户上限（≥1，默认 3）" value={drafts["floating_ad_freq_cap_per_day"] ?? ""} onChange={(v) => setDrafts((x) => ({ ...x, floating_ad_freq_cap_per_day: v }))} type="number" hint="同一用户每天最多看到浮条的次数；留空按 3 次" />
           </div>
-          <Btn disabled={!dirty} onClick={saveAll}>保存浮条配置{dirty ? "（有改动）" : ""}</Btn>
+          <Btn disabled={!dirty} onClick={saveAll}>保存全部配置{dirty ? "（有改动）" : ""}</Btn>
         </div>
       </Section>
       <Section title="配置项">
-        <Table
-          headers={["配置项", "当前值", "更新时间"]}
-          rows={items.map((s) => [
+        {loadErr ? (
+          <ErrorState text={loadErr} onRetry={load} />
+        ) : (
+          <Table
+            loading={loading}
+            headers={["配置项", "当前值", "更新时间"]}
+            rows={(items ?? []).map((s) => [
             <code key="k" className="text-xs text-sky-300">{s.key}</code>,
             <input
               key="v"
@@ -740,12 +784,13 @@ export default function AdminSettingsPage() {
             />,
             s.updated_at ? s.updated_at.slice(0, 19).replace("T", " ") : "—",
           ])}
-        />
+          />
+        )}
       </Section>
       <div className="mt-4 flex flex-wrap items-center gap-2">
         <Btn disabled={!dirty} onClick={saveAll}>保存全部修改{dirty ? "（有改动）" : ""}</Btn>
         {dirty ? (
-          <Btn kind="ghost" onClick={() => { setDrafts(savedDrafts); setOkMsg("未保存的改动已放弃。"); }}>放弃更改</Btn>
+          <Btn kind="ghost" onClick={discardAll}>放弃更改</Btn>
         ) : null}
         {dirty ? <span className="text-xs text-amber-300">有未保存的改动（离开页面前会提醒）。</span> : null}
       </div>

@@ -4,8 +4,10 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import Logo from "@/components/Logo";
+import Avatar from "@/components/Avatar";
 import FlagIcon from "@/components/FlagIcon";
 import NotificationBell from "@/components/NotificationBell";
+import { parseMeResponse, type HeaderUser } from "@/lib/header-auth";
 import { LANGUAGES, LOCALE_COOKIE, replaceLocaleInPath, type Locale } from "@/lib/i18n";
 import type { NavItem } from "@/lib/site-config";
 
@@ -72,6 +74,26 @@ export default function Header({
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [langOpen, setLangOpen] = useState(false);
+  // 顶栏会话状态（社区会话 jb8-user，与管理端 jb8_admin_session 完全分开）：
+  // 挂载时读一次 GET /api/auth/me，与 NotificationBell 的客户端 fetch
+  // 模式一致；layout 不读 cookies()，否则全站布局强制动态、丢 60s 缓存。
+  // 未登录 / 401 / 失败一律当未登录，仍显示"登录"。登录与退出都整页
+  // reload，Header 重新挂载时再读，不需要跨组件状态同步。
+  const [me, setMe] = useState<HeaderUser | null>(null);
+  useEffect(() => {
+    let alive = true;
+    void fetch("/api/auth/me")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        if (alive) setMe(parseMeResponse(j));
+      })
+      .catch(() => {
+        // 未登录或网络失败都当未登录处理，不阻塞顶栏。
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
   const langRef = useRef<HTMLDivElement>(null);
   // 切换器只列启用的语言；当前语言即使被停用也保留（用户已保存的手动选择）。
   const visibleLanguages = enabledLocales
@@ -246,12 +268,28 @@ export default function Header({
 
           <NotificationBell locale={locale} dict={dict} />
 
-          <Link
-            href={`/${locale}/login`}
-            className="inline-flex shrink-0 items-center justify-center rounded-lg border border-white/20 bg-white/[0.06] px-3.5 py-1.5 text-sm font-medium whitespace-nowrap text-slate-100 transition hover:border-white/40 hover:bg-white/10 active:scale-[0.98]"
-          >
-            {t(dict, "nav.login", "Log in")}
-          </Link>
+          {/* 登录态：已登录显示账号入口（头像 + 显示名，进用户中心），
+              未登录显示"登录"。首屏挂载时 /me 未返回前先显示"登录"
+             （匿名占多数，不做占位闪烁；登录后整页 reload 再读即切换）。 */}
+          {me ? (
+            <Link
+              href={`/${locale}/account`}
+              aria-label={me.displayName || undefined}
+              className="inline-flex shrink-0 items-center gap-2 rounded-lg border border-white/20 bg-white/[0.06] py-1.5 pe-3 ps-1.5 text-sm font-medium whitespace-nowrap text-slate-100 transition hover:border-white/40 hover:bg-white/10 active:scale-[0.98]"
+            >
+              <Avatar name={me.displayName} src={me.avatarUrl || null} size={24} />
+              {me.displayName ? (
+                <span className="hidden max-w-24 truncate sm:inline">{me.displayName}</span>
+              ) : null}
+            </Link>
+          ) : (
+            <Link
+              href={`/${locale}/login`}
+              className="inline-flex shrink-0 items-center justify-center rounded-lg border border-white/20 bg-white/[0.06] px-3.5 py-1.5 text-sm font-medium whitespace-nowrap text-slate-100 transition hover:border-white/40 hover:bg-white/10 active:scale-[0.98]"
+            >
+              {t(dict, "nav.login", "Log in")}
+            </Link>
+          )}
 
           {/* H5 折叠菜单按钮 */}
           <button

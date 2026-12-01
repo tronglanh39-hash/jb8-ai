@@ -87,8 +87,8 @@ export default function PostTranslateButton({
           <p className="text-xs text-slate-400">
             {labels.translatedFrom.replaceAll("{lang}", languageLabel(translation.sourceLocale))}
           </p>
-          <p className="mt-1 text-sm font-semibold text-slate-200">{translation.title}</p>
-          <p className="mt-1 text-sm leading-relaxed whitespace-pre-line text-slate-400">
+          <p className="mt-1 break-words text-sm font-semibold text-slate-200">{translation.title}</p>
+          <p className="mt-1 break-words text-sm leading-relaxed whitespace-pre-line text-slate-400">
             {translation.body}
           </p>
         </div>

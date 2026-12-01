@@ -9,7 +9,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { api, Btn, Err, Ok, SelectField, useErr } from "../client";
-import { PageHead, Section, StatusPill, Table, Tabs } from "../ui";
+import { Card, PageHead, Section, StatusPill, Table, Tabs } from "../ui";
+import { DonutChart, HBarList } from "../charts";
 import { GradeBadge } from "./_components/GradeBadge";
 import type { BrandDetail, BrandListItem, ModuleDef } from "./_components/types";
 import { BrandEditor } from "./_components/BrandEditor";
@@ -73,6 +74,23 @@ export default function AdminEvaluationPage() {
   }, [run, loadDetail, selectedSlug]);
 
   const currentModule = modules.find((m) => m.module === module);
+  // 图表分布：与下方品牌列表同筛选口径（评级/状态过滤后），全部来自已加载的 brands。
+  const gradeOrder = ["A", "A-", "B+", "B", "C+", "C", "D"];
+  const gradeDonut = gradeOrder
+    .map((g) => ({ label: `${g} 档`, value: brands.filter((b) => b.grade === g).length }))
+    .filter((d) => d.value > 0);
+  const compositeBuckets = [
+    { label: "90+", value: brands.filter((b) => b.composite !== null && b.composite >= 90).length },
+    { label: "80–90", value: brands.filter((b) => b.composite !== null && b.composite >= 80 && b.composite < 90).length },
+    { label: "70–80", value: brands.filter((b) => b.composite !== null && b.composite >= 70 && b.composite < 80).length },
+    { label: "60–70", value: brands.filter((b) => b.composite !== null && b.composite >= 60 && b.composite < 70).length },
+    { label: "<60", value: brands.filter((b) => b.composite !== null && b.composite < 60).length },
+    { label: "待评分", value: brands.filter((b) => b.composite === null).length },
+  ];
+  const statusDonut = [
+    { label: "已发布", value: brands.filter((b) => b.status === "published").length },
+    { label: "草稿", value: brands.filter((b) => b.status !== "published").length },
+  ];
   const refreshAll = () => {
     setAuditRefresh((x) => x + 1);
     run(loadBrands);
@@ -106,6 +124,30 @@ export default function AdminEvaluationPage() {
             setDetail(null);
           }}
         />
+      </div>
+
+      <div className="mt-6 grid gap-4 lg:grid-cols-3">
+        <Card className="p-5">
+          <h3 className="font-semibold text-white">评级分布</h3>
+          <p className="mt-0.5 text-xs text-zinc-500">来源：本模块品牌列表 · 与下方列表同筛选口径</p>
+          <div className="mt-4">
+            <DonutChart data={gradeDonut} size={160} thickness={24} centerLabel="品牌" />
+          </div>
+        </Card>
+        <Card className="p-5">
+          <h3 className="font-semibold text-white">综合分分布</h3>
+          <p className="mt-0.5 text-xs text-zinc-500">来源：本模块品牌列表 · 按综合分段统计</p>
+          <div className="mt-4">
+            <HBarList rows={compositeBuckets} />
+          </div>
+        </Card>
+        <Card className="p-5">
+          <h3 className="font-semibold text-white">发布状态</h3>
+          <p className="mt-0.5 text-xs text-zinc-500">来源：本模块品牌列表 · 已发布 / 草稿</p>
+          <div className="mt-4">
+            <DonutChart data={statusDonut} size={160} thickness={24} centerLabel="品牌" />
+          </div>
+        </Card>
       </div>
 
       <Section

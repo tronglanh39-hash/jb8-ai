@@ -6,7 +6,7 @@ import { api, Btn, Check, Err, Field, Area, isHttpUrl, Ok, Pager, SearchInput, S
 import { getLogoEntry, logoNeedsLightChip, logoNeedsTextChip, resolveLogoPath } from "@/lib/logo-manifest";
 import LogoTextChip from "@/components/LogoTextChip";
 import { IS_STAGING_BUILD } from "@/lib/staging";
-import { Card, ConfirmDialog, EmptyState, PageHead, Section, StatusPill, Table, Tabs } from "../ui";
+import { Card, ConfirmDialog, EmptyState, ErrorState, PageHead, Section, SkeletonCards, SkeletonTable, StatusPill, Table, Tabs } from "../ui";
 
 interface Platform {
   id: string; slug: string; name: string; brand_name: string; category: string;
@@ -49,6 +49,8 @@ export default function AdminPlatformsPage() {
   const [subAssignSnapshot, setSubAssignSnapshot] = useState<string[]>([]);
   const [okMsg, setOkMsg] = useState("");
   const { err, setErr, run } = useErr();
+  const [loading, setLoading] = useState(true);
+  const [loadErr, setLoadErr] = useState("");
   const [catForm, setCatForm] = useState({ slug: "", name: "", description: "", sort_order: "" });
   /** F1（N03）：分类“改名 / 翻译”编辑面板。D1 name/description 列可为纯文本或
    * locale→文本 JSON 对象；本页为客户端组件，解析/编码用下方同款本地
@@ -234,31 +236,39 @@ export default function AdminPlatformsPage() {
   }
 
   const load = useCallback(async () => {
-    const sp = new URLSearchParams({ page: String(page), limit: "20" });
-    if (q) sp.set("q", q);
-    if (category) sp.set("category", category);
-    if (status) sp.set("status", status);
-    if (deleted) sp.set("deleted", "1");
-    const [p, c] = await Promise.all([
-      api<PageData<Platform>>(`/api/admin/platforms?${sp}`),
-      api<{ items: Category[] }>("/api/admin/platform-categories"),
-    ]);
-    setList(p);
-    setCats(c.items);
-    setSelected([]);
-    // 子类目表不存在（migration-019 未应用）时不阻塞整页：只提示先应用迁移。
+    setLoading(true);
+    setLoadErr("");
     try {
-      const s = await api<{ items: FunSub[]; migration_missing?: boolean }>("/api/admin/fun-web-subcategories");
-      setSubs(s.items ?? []);
-      setSubMigrationMissing(!!s.migration_missing);
-    } catch {
-      setSubs([]);
+      const sp = new URLSearchParams({ page: String(page), limit: "20" });
+      if (q) sp.set("q", q);
+      if (category) sp.set("category", category);
+      if (status) sp.set("status", status);
+      if (deleted) sp.set("deleted", "1");
+      const [p, c] = await Promise.all([
+        api<PageData<Platform>>(`/api/admin/platforms?${sp}`),
+        api<{ items: Category[] }>("/api/admin/platform-categories"),
+      ]);
+      setList(p);
+      setCats(c.items);
+      setSelected([]);
+      // 子类目表不存在（migration-019 未应用）时不阻塞整页：只提示先应用迁移。
+      try {
+        const s = await api<{ items: FunSub[]; migration_missing?: boolean }>("/api/admin/fun-web-subcategories");
+        setSubs(s.items ?? []);
+        setSubMigrationMissing(!!s.migration_missing);
+      } catch {
+        setSubs([]);
+      }
+    } catch (e) {
+      setLoadErr(e instanceof Error ? e.message : "加载失败");
+    } finally {
+      setLoading(false);
     }
   }, [page, q, category, status, deleted]);
 
   useEffect(() => {
-    run(load);
-  }, [load, run]);
+    void load();
+  }, [load]);
 
   /** Logo 回滚（F 组 2026-11-27，migration-013）：上一地址只由详情接口返回（列表接口不含该列）。 */
   const [logoPrev, setLogoPrev] = useState("");
@@ -357,6 +367,57 @@ export default function AdminPlatformsPage() {
     setOkMsg("详情区已删除，前台已回退到模板/覆盖内容。");
     await loadDetailSections(ds.platform, dsLocale, dsSection);
   }
+
+  /** 子面板未保存提醒（B 组，2026-12-01，审计 §2 标准5）：评分 / 展示数据 /
+   * 翻译 / 详情三区 / 分类改名 / 子类目改名各面板关闭时先确认。各面板 dirty
+   * 以打开时载入的基线为准（与各 load/open 函数填入表单的初值同口径）。 */
+  const starStr = (v: number | null | undefined) => (v === null || v === undefined ? "" : String(v));
+  const ratingDirty = !!rating && (
+    ratingForm.value !== (rating.manual ? String(rating.manual.manual_rating) : "") ||
+    ratingForm.reason !== "" ||
+    defaultForm.value !== String(rating.defaultRating ?? 5) ||
+    defaultForm.count !== String(rating.defaultReviewCount ?? 10) ||
+    defaultForm.reason !== "" ||
+    defaultForm.stars5 !== starStr(rating.defaultStars5) ||
+    defaultForm.stars4 !== starStr(rating.defaultStars4) ||
+    defaultForm.stars3 !== starStr(rating.defaultStars3) ||
+    defaultForm.stars2 !== starStr(rating.defaultStars2) ||
+    defaultForm.stars1 !== starStr(rating.defaultStars1));
+  const { guard: ratingGuard, discardDialog: ratingDiscard } = useDirtyGuard(ratingDirty);
+  const countsDirty = !!counts && (
+    countsForm.views !== String(counts.platform.views ?? 0) ||
+    countsForm.hotness !== String(counts.platform.hotness ?? 0) ||
+    countsForm.clicks !== String(counts.platform.displayClicks ?? 0) ||
+    countsForm.reason !== "");
+  const { guard: countsGuard, discardDialog: countsDiscard } = useDirtyGuard(countsDirty);
+  const trRow = tr ? tr.items.find((r) => r.locale === trLocale) : null;
+  const trBaseline = tr
+    ? trRow
+      ? { name: trRow.name, tagline: trRow.tagline, description: trRow.description, official_url: trRow.official_url, affiliate_url: trRow.affiliate_url, backup_url: trRow.backup_url, status: trRow.status }
+      : { name: tr.platform.name, tagline: tr.platform.tagline, description: tr.platform.description, official_url: "", affiliate_url: "", backup_url: "", status: "draft" }
+    : null;
+  const trDirty = !!tr && !!trBaseline && JSON.stringify(trForm) !== JSON.stringify(trBaseline);
+  const { guard: trGuard, discardDialog: trDiscard } = useDirtyGuard(trDirty);
+  const dsRow = ds ? ds.items.find((r) => r.locale === dsLocale && r.section === dsSection) : null;
+  const dsBaseline = ds
+    ? dsRow
+      ? { title: dsRow.title ?? "", body: dsRow.body, sort_order: String(dsRow.sort_order), status: dsRow.status, expires_at: dsRow.expires_at ?? "" }
+      : { title: "", body: "", sort_order: "0", status: "published", expires_at: "" }
+    : null;
+  const dsDirty = !!ds && !!dsBaseline && JSON.stringify(dsForm) !== JSON.stringify(dsBaseline);
+  const { guard: dsGuard, discardDialog: dsDiscard } = useDirtyGuard(dsDirty);
+  const catEditDirty = !!catEdit && (
+    JSON.stringify(catEdit.names) !== JSON.stringify(seedLocalized(catEdit.cat.name)) ||
+    JSON.stringify(catEdit.descriptions) !== JSON.stringify(seedLocalized(catEdit.cat.description)) ||
+    catEdit.sort_order !== String(catEdit.cat.sort_order) ||
+    catEdit.active !== (catEdit.cat.active === 1));
+  const { guard: catEditGuard, discardDialog: catEditDiscard } = useDirtyGuard(catEditDirty);
+  const subEditDirty = !!subEdit && (
+    subEdit.name !== subEdit.sub.name ||
+    subEdit.sort_order !== String(subEdit.sub.sort_order) ||
+    subEdit.active !== (subEdit.sub.active === 1) ||
+    JSON.stringify(subEdit.names) !== JSON.stringify(subEdit.sub.names));
+  const { guard: subEditGuard, discardDialog: subEditDiscard } = useDirtyGuard(subEditDirty);
 
   function startCreate() {
     setForm(EMPTY);
@@ -663,6 +724,39 @@ export default function AdminPlatformsPage() {
   const set = (k: keyof typeof EMPTY) => (v: string | boolean) => setForm((f) => ({ ...f, [k]: v as never }));
   const urlErr = (v: string) => (v && !isHttpUrl(v) ? "须为 http(s) 开头的完整 URL。" : undefined);
 
+  if (loading) {
+    return (
+      <div>
+        <PageHead
+          title="平台管理"
+          intro="管理平台的分类、Logo、官方链接、推广链接、排序与上下线；Fun Web（fun-web 分类）行与其它平台共用本页编辑，详情三区与 Logo 回滚见行内入口；Fun Web 子类目（成人视频 / 影视 / VPN / 体育直播）见下方专区；打标签见行内「标签」入口（标签本身在「标签管理」页维护）。编辑保存后前台同步。"
+          source="D1 · /api/admin/platforms · /api/admin/platform-categories · /api/admin/fun-web-subcategories"
+        />
+        <div className="mt-6">
+          <SkeletonTable rows={5} cols={6} />
+        </div>
+        <div className="mt-4">
+          <SkeletonCards count={3} />
+        </div>
+      </div>
+    );
+  }
+  if (loadErr) {
+    return (
+      <div>
+        <PageHead
+          title="平台管理"
+          intro="管理平台的分类、Logo、官方链接、推广链接、排序与上下线；Fun Web（fun-web 分类）行与其它平台共用本页编辑，详情三区与 Logo 回滚见行内入口；Fun Web 子类目（成人视频 / 影视 / VPN / 体育直播）见下方专区；打标签见行内「标签」入口（标签本身在「标签管理」页维护）。编辑保存后前台同步。"
+          source="D1 · /api/admin/platforms · /api/admin/platform-categories · /api/admin/fun-web-subcategories"
+        />
+        <Err text={err} />
+        <div className="mt-6">
+          <ErrorState text={loadErr} onRetry={() => void load()} />
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div>
       <PageHead
@@ -673,6 +767,12 @@ export default function AdminPlatformsPage() {
       />
       <Err text={err} />
       <Ok text={okMsg} />
+      {ratingDiscard}
+      {countsDiscard}
+      {trDiscard}
+      {dsDiscard}
+      {catEditDiscard}
+      {subEditDiscard}
       {IS_STAGING_BUILD ? (
         <p className="mt-4 rounded-2xl border border-amber-400/40 bg-amber-400/10 px-4 py-3 text-sm text-amber-200">
           测试环境只读预览：保存 / 上传 / 删除 / 批量操作均已禁用，不会写入生产 D1；仅可查看各品牌新 Logo 的深浅背景预览与清单状态。
@@ -708,7 +808,7 @@ export default function AdminPlatformsPage() {
         <Section
           title={`分类：${catEdit.cat.slug}`}
           desc="改名（十语言名）、描述、排序、显隐；各语言留空 = 删除该语言翻译，前台缺译语言回退词典/英文。名称至少填一种语言；只填一种语言时存纯文本，多语言时存 JSON 对象。保存后前台即刻同步，已记审计。"
-          actions={<Btn kind="ghost" onClick={() => setCatEdit(null)}>关闭</Btn>}
+          actions={<Btn kind="ghost" onClick={() => catEditGuard(() => setCatEdit(null))}>关闭</Btn>}
         >
           <div className="mb-4">
             <Tabs<string> tabs={TR_LOCALES.map((l) => ({ value: l, label: l }))} value={catEdit.locale} onChange={(v) => setCatEdit({ ...catEdit, locale: v })} />
@@ -778,7 +878,7 @@ export default function AdminPlatformsPage() {
         <Section
           title={`子类目：${subEdit.sub.slug}`}
           desc="改名（英文标准名）、排序、显隐；各语言名留空 = 删除该语言翻译，前台回退英文。保存后前台 Fun Web 列表即刻同步，已记审计。"
-          actions={<Btn kind="ghost" onClick={() => setSubEdit(null)}>关闭</Btn>}
+          actions={<Btn kind="ghost" onClick={() => subEditGuard(() => setSubEdit(null))}>关闭</Btn>}
         >
           <div className="mb-4">
             <Tabs<string> tabs={TR_LOCALES.map((l) => ({ value: l, label: l }))} value={subEdit.locale} onChange={(v) => setSubEdit({ ...subEdit, locale: v })} />
@@ -832,7 +932,7 @@ export default function AdminPlatformsPage() {
             <div className="sm:col-span-2">
               <p className="mb-1 block text-sm font-medium text-zinc-200">所属子类目</p>
               {subs.length === 0 ? (
-                <p className="text-sm text-zinc-500">暂无子类目：请先在上方“Fun Web 子类目”新增（或先应用 migration-019）。</p>
+                <EmptyState title="暂无子类目" desc="请先在上方“Fun Web 子类目”新增（或先应用 migration-019）。" />
               ) : (
                 <div className="flex flex-wrap gap-x-4 gap-y-2">
                   {subs.map((s) => (
@@ -862,7 +962,7 @@ export default function AdminPlatformsPage() {
           </div>
           <Field label="排序（留空自动排到末尾；冲突时自动顺移）" value={form.sort_order} onChange={set("sort_order")} type="number" />
           <Field label="一句话介绍" value={form.tagline} onChange={set("tagline")} />
-          <Field label="Logo 地址（URL 或站内路径）" value={form.logo_path} onChange={set("logo_path")} placeholder="/platforms/xxx.svg 或 https://…" hint="官方资源填官方 URL；二次设计填 /platforms/xxx.svg 站内路径。本站无文件直传：直传需开通 R2 对象存储；未开通前须先放好文件或取到官方链接再填地址。" error={form.logo_path && !isHttpUrl(form.logo_path) && !form.logo_path.startsWith("/") ? "须为 http(s) URL 或以 / 开头的站内路径。" : undefined} />
+          <Field label="Logo 地址（URL 或站内路径）" value={form.logo_path} onChange={set("logo_path")} placeholder="/platforms/xxx.svg 或 https://…" hint="官方资源填官方 URL；二次设计填 /platforms/xxx.svg 站内路径。也可以点下方「上传 Logo」直接上传文件（走 /api/uploads，上传后自动填入本栏，仍须点「保存」才写入 D1）。" error={form.logo_path && !isHttpUrl(form.logo_path) && !form.logo_path.startsWith("/") ? "须为 http(s) URL 或以 / 开头的站内路径。" : undefined} />
           <SelectField label="Logo 来源" value={form.logo_kind} onChange={set("logo_kind")}
             options={[{ value: "jb8", label: "二次设计（JB8.ai）" }, { value: "official", label: "官方（Brand Kit / 官网资源）" }, { value: "user", label: "用户提供（用户上传的品牌标志）" }]} />
           <Field label="Logo 来源说明" value={form.logo_source} onChange={set("logo_source")} placeholder="官方：Brand Kit 页面或资源出处；二次设计：设计说明；用户提供：用户上传文件说明" hint="须按实际来源如实记录；不可把二次设计标成官方，不可把用户提供的图标成官方或二次设计。官方 / 用户提供 Logo 必填。" />
@@ -966,7 +1066,7 @@ export default function AdminPlatformsPage() {
         </div>
       ) : null}
 
-      <Section title={`全部平台（共 ${list?.total ?? 0} 家）`} desc="勾选行首复选框可批量操作；删除为软删除，可恢复。">
+      <Section title={list ? `全部平台（共 ${list.total} 家）` : "全部平台"} desc="勾选行首复选框可批量操作；删除为软删除，可恢复。">
         {list && list.items.length > 0 ? (
           <Table
             headers={["", "平台", "Slug", "分类", "排序", "启用", "总体评分", "展示数据", "操作"]}
@@ -1019,7 +1119,7 @@ export default function AdminPlatformsPage() {
         <Section
           title={`总体评分：${rating.platform.name}`}
           desc="V3.8 第 2 节：前台只显示一个分数和星级，绝不显示任何“编辑评分”标识；手动调整只在后台审计日志与下方历史里可见。"
-          actions={<Btn kind="ghost" onClick={() => setRating(null)}>关闭</Btn>}
+          actions={<Btn kind="ghost" onClick={() => ratingGuard(() => setRating(null))}>关闭</Btn>}
         >
           <div className="grid gap-4 bg-[#111a30] p-4 sm:grid-cols-3">
             <div>
@@ -1094,7 +1194,7 @@ export default function AdminPlatformsPage() {
         <Section
           title={`展示数据：${counts.platform.name}`}
           desc="浏览量、热度与展示点击数为展示用数字：手动值锁定后前台即刻显示，不再被自动统计覆盖；改回自动请到“数据调整”页。每次修改须填原因并记审计。浏览量、热度与展示点击数自动值均为按平台种子生成的固定默认值（300–1200），三值盐值各不相同。展示点击数不是真实点击，不影响点击榜单与排序。"
-          actions={<Btn kind="ghost" onClick={() => setCounts(null)}>关闭</Btn>}
+          actions={<Btn kind="ghost" onClick={() => countsGuard(() => setCounts(null))}>关闭</Btn>}
         >
           <div className="grid gap-4 bg-[#111a30] p-4 sm:grid-cols-2">
             <Field label="浏览量（未手动改时为种子默认值 300–1200）" value={countsForm.views} onChange={(v) => setCountsForm({ ...countsForm, views: v })} type="number" />
@@ -1116,7 +1216,7 @@ export default function AdminPlatformsPage() {
         >
           <div className="bg-[#111a30] p-4">
             {tagDlg.tags.length === 0 ? (
-              <p className="text-sm text-zinc-400">暂无标签，请先到「标签管理」页新增（标签表未建时请先应用 migration-016）。</p>
+              <EmptyState title="暂无标签" desc="请先到「标签管理」页新增（标签表未建时请先应用 migration-016）。" />
             ) : (
               <div className="flex flex-wrap gap-x-4 gap-y-2">
                 {tagDlg.tags.filter((t) => t.active).map((t) => (
@@ -1147,7 +1247,7 @@ export default function AdminPlatformsPage() {
         <Section
           title={`多语言翻译：${tr.platform.name}`}
           desc="按语言编辑简介与官方/推广/备用链接；链接留空 = 沿用平台主链接。状态为“已发布”该语言才在前台生效；缺语言时下方会明确列出警告，前台缺失语言只回退英文并标注机器翻译，绝不显示中文。"
-          actions={<Btn kind="ghost" onClick={() => setTr(null)}>关闭</Btn>}
+          actions={<Btn kind="ghost" onClick={() => trGuard(() => setTr(null))}>关闭</Btn>}
         >
           <div className="mb-4">
             <Tabs<string> tabs={TR_LOCALES.map((l) => ({ value: l, label: l }))} value={trLocale} onChange={(v) => void loadTranslations(tr.platform, v)} />
@@ -1180,7 +1280,7 @@ export default function AdminPlatformsPage() {
         <Section
           title={`详情三区：${ds.platform.name}`}
           desc="参与条件 / 操作指引 / 风险披露（migration-012）。标题留空 = 沿用类别模板标题；正文必填；状态“草稿”前台不显示。到期日（F3 C5）：留空 = 不过期，到期后前台不再展示该区（后台仍可见、可编辑）。删除行后前台回退到类别模板/平台覆盖内容，不留空区。Fun Web 平台同样在此编辑。"
-          actions={<Btn kind="ghost" onClick={() => setDs(null)}>关闭</Btn>}
+          actions={<Btn kind="ghost" onClick={() => dsGuard(() => setDs(null))}>关闭</Btn>}
         >
           <div className="mb-4">
             <Tabs<string> tabs={TR_LOCALES.map((l) => ({ value: l, label: l }))} value={dsLocale} onChange={(v) => { setDsLocale(v); dsFill(ds.items, v, dsSection); }} />
@@ -1214,7 +1314,7 @@ export default function AdminPlatformsPage() {
               </ul>
             </div>
           ) : (
-            <p className="bg-[#111a30] px-4 pb-4 text-sm text-zinc-500">该平台暂无后台写入的三区行，前台按类别模板/平台覆盖显示。</p>
+            <EmptyState title="暂无三区行" desc="该平台暂无后台写入的三区行，前台按类别模板/平台覆盖显示。" />
           )}
         </Section>
       ) : null}

@@ -7,7 +7,7 @@ import { EmptyState, ErrorState, PageHead, Section, StatusPill, Table } from "..
 /**
  * 点击榜单配置（V3.7 第 4.3 节 + V3.8 第 5.5 节）。
  * 后台接口由 B 组建设（/api/admin/leaderboard/**），本页调用这些接口；
- * 接口未交付时如实显示待交付状态，不编造榜单排名。
+ * 接口已交付（config/overrides/reset 路由均已存在，GET 不返回 404）。
  */
 interface LeaderboardConfig { enabled: number; limit_count: number; default_range: string; sort_rule: string; position: string; updated_at?: string }
 interface Override { platform_slug: string; action: string; sort_order: number; reason: string; updated_at?: string }
@@ -17,7 +17,6 @@ export default function AdminLeaderboardPage() {
   const [config, setConfig] = useState<LeaderboardConfig | null>(null);
   const [overrides, setOverrides] = useState<Override[]>([]);
   const [live, setLive] = useState<LiveItem[] | null>(null);
-  const [missing, setMissing] = useState(false);
   const [loadErr, setLoadErr] = useState("");
   const [loading, setLoading] = useState(true);
   const [form, setForm] = useState({ platform_slug: "", action: "pin", reason: "" });
@@ -26,12 +25,12 @@ export default function AdminLeaderboardPage() {
   const { err, run } = useErr();
   const [okMsg, setOkMsg] = useState("");
   const configDirty = config !== null && savedConfig !== null && JSON.stringify(config) !== JSON.stringify(savedConfig);
-  useDirtyGuard(configDirty);
+  const formDirty = form.platform_slug.trim() !== "" || form.reason.trim() !== "";
+  const { guard, discardDialog } = useDirtyGuard(configDirty || formDirty);
 
   const load = useCallback(async () => {
     setLoading(true);
     setLoadErr("");
-    setMissing(false);
     try {
       const [c, o] = await Promise.all([
         api<LeaderboardConfig>("/api/admin/leaderboard/config"),
@@ -47,9 +46,7 @@ export default function AdminLeaderboardPage() {
         setLive([]);
       }
     } catch (e) {
-      const msg = e instanceof Error ? e.message : "加载失败";
-      if (/404|请求失败（HTTP 404/.test(msg)) setMissing(true);
-      else setLoadErr(msg);
+      setLoadErr(e instanceof Error ? e.message : "加载失败");
     } finally {
       setLoading(false);
     }
@@ -94,16 +91,6 @@ export default function AdminLeaderboardPage() {
     await load();
   }
 
-  if (missing) {
-    return (
-      <div>
-        <PageHead title="点击榜单" intro="Web3 App 右侧点击榜单（前 10，今日/本周/本月）的后台配置。" source="D1 · platform_clicks / leaderboard_config / leaderboard_overrides（接口由 B 组提供）" />
-        <div className="mt-6">
-          <ErrorState text="后台接口 /api/admin/leaderboard/config、/api/admin/leaderboard/overrides 尚未交付（由 B 组建设中）。本页不展示编造的排名；接口上线后刷新即可配置。" onRetry={load} />
-        </div>
-      </div>
-    );
-  }
   if (loading) return <div><PageHead title="点击榜单" intro="正在加载榜单配置…" /><div className="mt-6"><Section title="榜单配置"><Table headers={["配置", "值"]} rows={[]} loading /></Section></div></div>;
   if (loadErr) {
     return (
@@ -123,6 +110,7 @@ export default function AdminLeaderboardPage() {
       />
       <Err text={err} />
       <Ok text={okMsg} />
+      {discardDialog}
       {config ? (
         <div className="mt-6 grid gap-4 lg:grid-cols-2">
           <div className="rounded-2xl border border-white/10 bg-[#0d1428] p-5">
@@ -137,7 +125,7 @@ export default function AdminLeaderboardPage() {
               </div>
               <div className="flex flex-wrap items-end gap-2">
                 <Btn onClick={() => void saveConfig()}>保存配置{configDirty ? "（有改动）" : ""}</Btn>
-                {configDirty ? <Btn kind="ghost" onClick={() => { setConfig(savedConfig); setOkMsg("未保存的榜单配置已放弃。"); }}>放弃更改</Btn> : null}
+                {configDirty ? <Btn kind="ghost" onClick={() => guard(() => { setConfig(savedConfig); setForm({ platform_slug: "", action: "pin", reason: "" }); setOkMsg("未保存的榜单配置与干预表单已放弃。"); })}>放弃更改</Btn> : null}
                 <div className="w-36">
                   <SelectField label="重置范围" value={resetScope} onChange={(v) => setResetScope(v as typeof resetScope)} options={[{ value: "today", label: "仅今日" }, { value: "week", label: "仅本周" }, { value: "month", label: "仅本月" }, { value: "all", label: "全部" }]} />
                 </div>

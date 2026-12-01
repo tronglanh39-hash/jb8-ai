@@ -10,7 +10,7 @@ import Link from "next/link";
 import {
   api, Btn, Err, Field, Ok, Pager, SelectField, useErr, type PageData,
 } from "../client";
-import { PageHead, Section, StatusPill, Table } from "../ui";
+import { ErrorState, PageHead, Section, StatusPill, Table } from "../ui";
 import { CMS_CATEGORY_OPTIONS } from "./ArticleForm";
 
 const STATUS_OPTIONS = [
@@ -38,6 +38,7 @@ export default function AdminCmsArticlesPage() {
   const [okMsg, setOkMsg] = useState("");
   const [data, setData] = useState<PageData<ArticleRow> | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadErr, setLoadErr] = useState("");
   const [category, setCategory] = useState("");
   const [status, setStatus] = useState("");
   const [locale, setLocale] = useState("");
@@ -48,6 +49,7 @@ export default function AdminCmsArticlesPage() {
   const [nowMs] = useState(() => Date.now());
 
   const load = useCallback(async () => {
+    setLoadErr("");
     const sp = new URLSearchParams({ page: String(pg), limit: "20" });
     if (category) sp.set("category", category);
     if (status) sp.set("status", status);
@@ -55,10 +57,15 @@ export default function AdminCmsArticlesPage() {
     if (author) sp.set("author", author);
     if (q) sp.set("q", q);
     if (showDeleted) sp.set("deleted", "1");
-    const res = await run(() => api<PageData<ArticleRow>>(`/api/admin/cms-articles?${sp}`));
-    if (res) setData(res);
-    setLoading(false);
-  }, [pg, category, status, locale, author, q, showDeleted, run]);
+    try {
+      const res = await api<PageData<ArticleRow>>(`/api/admin/cms-articles?${sp}`);
+      setData(res);
+    } catch (e) {
+      setLoadErr(e instanceof Error ? e.message : "加载失败");
+    } finally {
+      setLoading(false);
+    }
+  }, [pg, category, status, locale, author, q, showDeleted]);
 
   useEffect(() => {
     run(load);
@@ -115,11 +122,14 @@ export default function AdminCmsArticlesPage() {
       <div className="mt-4 rounded-xl border border-sky-400/30 bg-sky-400/10 px-4 py-3 text-sm text-sky-200">
         法律页数据驱动（F2 N13）：新建分类为 <code>legal</code> 的文章并发布翻译，即新增法律页（前台 <code>/legal/&lt;slug&gt;</code>，页脚自动收录），无需改代码；内置 7 页（about / terms / privacy / risk / cookies / affiliate-disclosure / disclaimer）的已发布译文会覆盖内置九语言全文，未发布语言继续显示内置全文。
       </div>
-      <Section title={`文章（共 ${data?.total ?? 0} 篇）`} desc="状态流转：草稿 → 待审 → 已排期/已发布 → 已撤回；退回后回草稿重走。">
-        <Table
-          headers={["Slug", "分类", "状态", "作者", "排期 / 发布", "浏览", "操作"]}
-          loading={loading}
-          rows={(data?.items ?? []).map((a) => [
+      <Section title={loading ? "文章" : `文章（共 ${data?.total ?? 0} 篇）`} desc="状态流转：草稿 → 待审 → 已排期/已发布 → 已撤回；退回后回草稿重走。">
+        {loadErr ? (
+          <ErrorState text={loadErr} onRetry={load} />
+        ) : (
+          <Table
+            headers={["Slug", "分类", "状态", "作者", "排期 / 发布", "浏览", "操作"]}
+            loading={loading}
+            rows={(data?.items ?? []).map((a) => [
             <span key="s" className="font-mono text-xs">{a.slug}</span>,
             <span key="c">{CMS_CATEGORY_OPTIONS.find((x) => x.value === a.category)?.label ?? a.category}</span>,
             <StatusPill key="st" text={STATUS_LABEL[a.status] ?? a.status} />,
@@ -149,7 +159,8 @@ export default function AdminCmsArticlesPage() {
               )}
             </span>,
           ])}
-        />
+          />
+        )}
       </Section>
       {data ? <Pager page={data.page} pages={data.pages} total={data.total} onPage={setPg} /> : null}
       {err ? <p className="mt-2 text-xs text-zinc-500">若提示表不存在，说明迁移 database/cms/migration-001-articles.sql 尚未应用到当前库（见 docs/CMS_GAP_ASSESSMENT.md §4）。</p> : null}

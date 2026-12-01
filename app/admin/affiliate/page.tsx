@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { api, Btn, Err, Field, Ok, Pager, SelectField, useErr, downloadCsv, type PageData } from "../client";
-import { PageHead, Section, StatusPill, Table } from "../ui";
+import { PageHead, Section, StatusPill, Table, EmptyState, ErrorState, Card } from "../ui";
+import { DonutChart, FunnelBars } from "../charts";
 
 interface AffEvent {
   id: string; click_id: string; platform_slug: string; event_type: string; sub_id: string;
@@ -23,15 +24,26 @@ export default function AdminAffiliatePage() {
   const [status, setStatus] = useState("");
   const [page, setPage] = useState(1);
   const [okMsg, setOkMsg] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [loadErr, setLoadErr] = useState("");
   const [pending, setPending] = useState<{ event: AffEvent; next: "confirmed" | "settled" | "rejected" } | null>(null);
   const [reason, setReason] = useState("");
   const { err, run } = useErr();
 
   const load = useCallback(async () => {
+    setLoading(true);
+    setLoadErr("");
+    setData(null);
     const sp = new URLSearchParams({ page: String(page), limit: "20" });
     if (type) sp.set("event_type", type);
     if (status) sp.set("status", status);
-    setData(await api<PageData<AffEvent> & { byPlatform: ByPlatform[]; byStatus: ByStatus[] }>(`/api/admin/affiliate-events?${sp}`));
+    try {
+      setData(await api<PageData<AffEvent> & { byPlatform: ByPlatform[]; byStatus: ByStatus[] }>(`/api/admin/affiliate-events?${sp}`));
+    } catch (e) {
+      setLoadErr(e instanceof Error ? e.message : "加载失败");
+    } finally {
+      setLoading(false);
+    }
   }, [page, type, status]);
 
   /**
@@ -59,6 +71,20 @@ export default function AdminAffiliatePage() {
   useEffect(() => {
     run(load);
   }, [load, run]);
+
+  // 转化漏斗：点击 → 注册 → 转化（byPlatform 按 event_type 全平台合计；转化
+  // 仅合作方真实回传才有，0 时漏斗尾段显 0，绝不伪造）。
+  const funnelTotals = (data?.byPlatform ?? []).reduce<Record<string, number>>((acc, b) => {
+    acc[b.event_type] = (acc[b.event_type] ?? 0) + b.n;
+    return acc;
+  }, {});
+  const funnelSteps = [
+    { label: "点击", value: funnelTotals.click ?? 0 },
+    { label: "注册", value: funnelTotals.register ?? 0 },
+    { label: "转化", value: funnelTotals.conversion ?? 0 },
+  ];
+  const STATUS_LABELS: Record<string, string> = { pending: "待确认", confirmed: "已确认", settled: "已结算", rejected: "已拒绝" };
+  const statusDonut = (data?.byStatus ?? []).map((b) => ({ label: STATUS_LABELS[b.status] ?? b.status, value: b.n }));
 
   return (
     <div>
@@ -95,13 +121,45 @@ export default function AdminAffiliatePage() {
             options={[{ value: "", label: "全部" }, { value: "pending", label: "待确认" }, { value: "confirmed", label: "已确认" }, { value: "settled", label: "已结算" }, { value: "rejected", label: "已拒绝" }]} />
         </div>
       </div>
+      {loading ? (
+        <>
+          <Section title="分平台统计（真实事件聚合）">
+            <Table headers={["平台", "事件类型", "数量"]} rows={[]} loading />
+          </Section>
+          <Section title="结算汇总（按事件状态）" desc="服务端全量聚合（与当前类型筛选同口径，不限分页）；只有合作方真实回传的转化才产生佣金；pending 为待确认，confirmed 为已确认待结算，settled 为已结算。">
+            <Table headers={["状态", "事件数", "金额合计"]} rows={[]} loading />
+          </Section>
+          <Section title="事件记录">
+            <Table headers={["时间", "平台", "类型", "Click ID", "来源", "金额", "状态", "操作"]} rows={[]} loading />
+          </Section>
+        </>
+      ) : loadErr ? (
+        <div className="mt-6"><ErrorState text={loadErr} onRetry={() => void load()} /></div>
+      ) : (
+        <>
+      <div className="mt-6 grid gap-4 lg:grid-cols-2">
+        <Card className="p-5">
+          <h3 className="font-semibold text-white">转化漏斗</h3>
+          <p className="mt-0.5 text-xs text-zinc-500">来源：affiliate_events 真实事件 · 点击 → 注册 → 转化；转化仅合作方回传时记录</p>
+          <div className="mt-4">
+            <FunnelBars steps={funnelSteps} />
+          </div>
+        </Card>
+        <Card className="p-5">
+          <h3 className="font-semibold text-white">结算状态分布</h3>
+          <p className="mt-0.5 text-xs text-zinc-500">来源：affiliate_events 按状态汇总 · 金额只在下方结算汇总表里出现</p>
+          <div className="mt-4">
+            <DonutChart data={statusDonut} size={170} thickness={24} centerLabel="事件" />
+          </div>
+        </Card>
+      </div>
       <Section title="分平台统计（真实事件聚合）">
         {data && data.byPlatform.length > 0 ? (
           <Table
             headers={["平台", "事件类型", "数量"]}
             rows={data.byPlatform.map((b) => [b.platform_slug, b.event_type, String(b.n)])}
           />
-        ) : <p className="bg-[#111a30] px-4 py-4 text-sm text-zinc-400">暂无 Affiliate 事件。</p>}
+        ) : <EmptyState title="暂无 Affiliate 事件" desc="当前筛选下没有 Affiliate 事件记录。" />}
       </Section>
       <Section title="结算汇总（按事件状态）" desc="服务端全量聚合（与当前类型筛选同口径，不限分页）；只有合作方真实回传的转化才产生佣金；pending 为待确认，confirmed 为已确认待结算，settled 为已结算。">
         {data && data.byStatus.length > 0 ? (
@@ -109,7 +167,7 @@ export default function AdminAffiliatePage() {
             headers={["状态", "事件数", "金额合计"]}
             rows={data.byStatus.map((b) => [b.status, String(b.n), b.amount ? Number(b.amount).toFixed(2) : "—"])}
           />
-        ) : <p className="bg-[#111a30] px-4 py-4 text-sm text-zinc-400">暂无事件记录。</p>}
+        ) : <EmptyState title="暂无事件记录" desc="当前筛选下没有事件记录。" />}
       </Section>
       <Section title={`事件记录（共 ${data?.total ?? 0} 条）`}>
         {data && data.items.length > 0 ? (
@@ -135,8 +193,10 @@ export default function AdminAffiliatePage() {
               </span>,
             ])}
           />
-        ) : <p className="bg-[#111a30] px-4 py-4 text-sm text-zinc-400">暂无事件记录。</p>}
+        ) : <EmptyState title="暂无事件记录" desc="当前筛选下没有事件记录。" />}
       </Section>
+        </>
+      )}
       {data ? <Pager page={data.page} pages={data.pages} total={data.total} onPage={setPage} /> : null}
       <div className="mt-4 flex flex-wrap gap-2">
         <Btn kind="subtle" onClick={() => data && downloadCsv("affiliate-events.csv", data.items.map((e) => ({ created_at: e.created_at, platform_slug: e.platform_slug, event_type: e.event_type, click_id: e.click_id, sub_id: e.sub_id, utm_source: e.utm_source, utm_medium: e.utm_medium, utm_campaign: e.utm_campaign, amount: e.amount, currency: e.currency, status: e.status })), ["created_at", "platform_slug", "event_type", "click_id", "sub_id", "utm_source", "utm_medium", "utm_campaign", "amount", "currency", "status"])}>导出当前页 CSV</Btn>

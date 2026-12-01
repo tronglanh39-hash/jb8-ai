@@ -199,8 +199,19 @@ export default async function CommunityPage({
     const qs = p.toString();
     return `/${locale}/community${qs ? `?${qs}` : ""}`;
   };
-  const counts = (p: { viewsCount: number; likesCount: number; commentsCount: number; favoritesCount?: number; sharesCount?: number }) =>
-    `${labels.views} ${formatNumber(p.viewsCount, locale)} · ${labels.likes} ${formatNumber(p.likesCount, locale)} · ${labels.comments} ${formatNumber(p.commentsCount, locale)} · ${labels.favorites} ${formatNumber(p.favoritesCount ?? 0, locale)} · ${labels.shares} ${formatNumber(p.sharesCount ?? 0, locale)}`;
+  const counts = (p: { viewsCount: number; likesCount: number; commentsCount: number; favoritesCount?: number; sharesCount?: number }) => (
+    <>
+      <span className="whitespace-nowrap">{labels.views} {formatNumber(p.viewsCount, locale)}</span>
+      {" · "}
+      <span className="whitespace-nowrap">{labels.likes} {formatNumber(p.likesCount, locale)}</span>
+      {" · "}
+      <span className="whitespace-nowrap">{labels.comments} {formatNumber(p.commentsCount, locale)}</span>
+      {" · "}
+      <span className="whitespace-nowrap">{labels.favorites} {formatNumber(p.favoritesCount ?? 0, locale)}</span>
+      {" · "}
+      <span className="whitespace-nowrap">{labels.shares} {formatNumber(p.sharesCount ?? 0, locale)}</span>
+    </>
+  );
 
   return (
     <div className="mx-auto w-full max-w-7xl min-w-0 px-4 py-8 sm:px-6">
@@ -249,7 +260,7 @@ export default async function CommunityPage({
             <Link href={hrefWith({ sort: "latest" })} className={`rounded-full border px-3 py-2 text-sm ${sort === "latest" ? "border-[#7cc4ff] bg-[#7cc4ff]/15 text-white" : "border-slate-700 text-slate-300"}`}>{labels.latest}</Link>
             <Link href={hrefWith({ sort: "hot" })} className={`rounded-full border px-3 py-2 text-sm ${sort === "hot" ? "border-[#7cc4ff] bg-[#7cc4ff]/15 text-white" : "border-slate-700 text-slate-300"}`}>{labels.hot}</Link>
           </div>
-          <span className="ms-4 text-sm text-slate-400" id="community-lang-label">{labels.langFilter}</span>
+          <span className="ms-0 text-sm text-slate-400 sm:ms-4" id="community-lang-label">{labels.langFilter}</span>
           <div className="flex gap-2" role="group" aria-labelledby="community-lang-label">
             <Link href={hrefWith({ lang: null })} aria-current={lang !== "all" ? "true" : undefined} className={`rounded-full border px-3 py-2 text-sm ${lang !== "all" ? "border-[#7cc4ff] bg-[#7cc4ff]/15 text-white" : "border-slate-700 text-slate-300"}`}>
               {labels.langCurrent}（{languageLabel(locale)}）
@@ -334,7 +345,7 @@ export default async function CommunityPage({
                       {p.tags.map((tagName) => (
                         // hrefWith 经 URLSearchParams 编码一次，URL 里不出现中文原文
                         //（P1 L-2；手写 href 时用 lib/community.ts encodeCommunityTag）。
-                        <Link key={tagName} href={hrefWith({ tag: tagName })} className="rounded-full bg-slate-800 px-2 py-0.5 text-xs text-slate-300 hover:text-white">
+                        <Link key={tagName} href={hrefWith({ tag: tagName })} className="break-all rounded-full bg-slate-800 px-2 py-0.5 text-xs text-slate-300 hover:text-white">
                           #{tagName}
                         </Link>
                       ))}

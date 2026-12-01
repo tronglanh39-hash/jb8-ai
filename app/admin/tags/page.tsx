@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { api, Btn, Check, Err, Field, Ok, useDirtyGuard, useErr } from "../client";
-import { ConfirmDialog, EmptyState, PageHead, Section, StatusPill, Table } from "../ui";
+import { ConfirmDialog, EmptyState, ErrorState, PageHead, Section, SkeletonTable, StatusPill, Table } from "../ui";
 
 /**
  * 标签管理（C 组，2026-11-27，migration-016）：
@@ -57,12 +57,18 @@ export default function AdminTagsPage() {
   const [active, setActive] = useState(true);
   const [okMsg, setOkMsg] = useState("");
   const { err, setErr, run } = useErr();
+  const [loadErr, setLoadErr] = useState("");
   const [confirm, setConfirm] = useState<TagAdmin | null>(null);
 
   const load = useCallback(async () => {
-    const d = await run(() => api<{ items: TagAdmin[] }>("/api/admin/tags"));
-    if (d) setTags(d.items);
-  }, [run]);
+    setLoadErr("");
+    try {
+      const d = await api<{ items: TagAdmin[] }>("/api/admin/tags");
+      setTags(d.items);
+    } catch (e) {
+      setLoadErr(e instanceof Error ? e.message : "加载失败");
+    }
+  }, []);
 
   useEffect(() => {
     run(load);
@@ -74,7 +80,8 @@ export default function AdminTagsPage() {
       || sortOrder !== String(editing.sortOrder) || active !== editing.active
     : slug !== "" || JSON.stringify(names) !== JSON.stringify(EMPTY_NAMES)
       || sortOrder !== "" || active !== true);
-  useDirtyGuard(tagDirty);
+  // E 组：页内切走（新增/编辑入口）同样守卫，未保存时弹共享确认；关闭/取消表单仍走原 window.confirm。
+  const { guard, discardDialog } = useDirtyGuard(tagDirty);
 
   function closeForm() {
     if (tagDirty && !window.confirm("标签表单有未保存的修改，确定关闭并放弃吗？")) return;
@@ -82,25 +89,29 @@ export default function AdminTagsPage() {
   }
 
   function startCreate() {
-    setEditing(null);
-    setSlug("");
-    setNames(EMPTY_NAMES);
-    setSortOrder("");
-    setActive(true);
-    setShowForm(true);
-    setErr("");
-    setOkMsg("");
+    guard(() => {
+      setEditing(null);
+      setSlug("");
+      setNames(EMPTY_NAMES);
+      setSortOrder("");
+      setActive(true);
+      setShowForm(true);
+      setErr("");
+      setOkMsg("");
+    });
   }
 
   function startEdit(t: TagAdmin) {
-    setEditing(t);
-    setSlug(t.slug);
-    setNames({ ...EMPTY_NAMES, ...t.names });
-    setSortOrder(String(t.sortOrder));
-    setActive(t.active);
-    setShowForm(true);
-    setErr("");
-    setOkMsg("");
+    guard(() => {
+      setEditing(t);
+      setSlug(t.slug);
+      setNames({ ...EMPTY_NAMES, ...t.names });
+      setSortOrder(String(t.sortOrder));
+      setActive(t.active);
+      setShowForm(true);
+      setErr("");
+      setOkMsg("");
+    });
   }
 
   async function save(e: React.FormEvent) {
@@ -144,6 +155,7 @@ export default function AdminTagsPage() {
 
   return (
     <div>
+      {discardDialog}
       <PageHead
         title="标签管理"
         intro="平台标签：九语言名称、排序、启用/停用；标签同时服务 Web3 平台与 Fun Web 站点。改动记审计；前台分类页按标签筛选、卡片与详情页显示标签。"
@@ -199,8 +211,10 @@ export default function AdminTagsPage() {
         title="全部标签"
         desc="使用数为打标的平台/站点数；有平台在用的标签不可删除，须先到「平台管理」取消打标。"
       >
-        {tags === null ? (
-          <p className="p-4 text-sm text-zinc-400">加载中…</p>
+        {loadErr ? (
+          <ErrorState text={loadErr} onRetry={load} />
+        ) : tags === null ? (
+          <SkeletonTable rows={5} cols={7} />
         ) : tags.length === 0 ? (
           <EmptyState title="暂无标签" desc="还没有任何标签，可点右上角新增。" action={<Btn onClick={startCreate}>+ 新增标签</Btn>} />
         ) : (

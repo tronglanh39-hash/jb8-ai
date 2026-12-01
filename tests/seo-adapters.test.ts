@@ -42,7 +42,7 @@ import { gscAdapter } from "@/lib/seo/adapters/gsc";
 import { bingWebmasterAdapter } from "@/lib/seo/adapters/bing-webmaster";
 import { dataforseoAdapter } from "@/lib/seo/adapters/dataforseo";
 import { serpapiAdapter } from "@/lib/seo/adapters/serpapi";
-import { getProvider } from "@/lib/seo/providers";
+import { getProvider, markProviderConnected } from "@/lib/seo/providers";
 import type { SeoProviderRow, SerpTask } from "@/lib/seo/types";
 
 const d1 = makeD1(db);
@@ -324,4 +324,43 @@ describe("SEO 适配器（Step 3）", () => {
     expect(fetchSpy.mock.calls.filter((c) => String(c[0]).includes("GetQueryStats")).length).toBe(2);
     expect(fetchSpy.mock.calls.filter((c) => String(c[0]).includes("GetPageStats")).length).toBe(1);
   }, 10000);
+
+  it("markProviderConnected：not_connected → connected，写 last_success_at、清 fail_count/last_error", async () => {
+    const before = await providerRow("brightdata");
+    expect(before.status).toBe("not_connected");
+    const r = await markProviderConnected(d1, "brightdata");
+    expect(r).toEqual({ providerId: "brightdata", previousStatus: "not_connected", flipped: true, status: "connected" });
+    const after = await providerRow("brightdata");
+    expect(after.status).toBe("connected");
+    expect(after.fail_count).toBe(0);
+    expect(after.last_success_at).toBeTruthy();
+    expect(after.last_error).toBe("");
+  });
+
+  it("markProviderConnected：已 connected 再次调用不重复翻转", async () => {
+    await markProviderConnected(d1, "brightdata");
+    const again = await markProviderConnected(d1, "brightdata");
+    expect(again.flipped).toBe(false);
+    expect(again.previousStatus).toBe("connected");
+    expect(again.status).toBe("connected");
+  });
+
+  it("markProviderConnected：failed 不自动恢复（须人工复核）", async () => {
+    db.prepare("UPDATE seo_providers SET status='failed', fail_count=3, last_error='boom' WHERE id='brightdata'").run();
+    const r = await markProviderConnected(d1, "brightdata");
+    expect(r.flipped).toBe(false);
+    expect(r.status).toBe("failed");
+    const after = await providerRow("brightdata");
+    expect(after.status).toBe("failed");
+    expect(after.fail_count).toBe(3);
+  });
+
+  it("markProviderConnected：degraded 不动；不存在的服务商返回 flipped=false、status=null", async () => {
+    db.prepare("UPDATE seo_providers SET status='degraded' WHERE id='brightdata'").run();
+    const d = await markProviderConnected(d1, "brightdata");
+    expect(d.flipped).toBe(false);
+    expect(d.status).toBe("degraded");
+    const missing = await markProviderConnected(d1, "no-such-provider");
+    expect(missing).toEqual({ providerId: "no-such-provider", previousStatus: null, flipped: false, status: null });
+  });
 });

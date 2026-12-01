@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { api, Err, Field, Pager, SelectField, useErr, type PageData } from "../client";
-import { PageHead, Section, Table } from "../ui";
+import { PageHead, Section, Table, EmptyState, ErrorState } from "../ui";
 import { ROLE_PERMISSIONS, ROLE_LABELS, describePermissions, type AdminRole } from "@/lib/role-permissions";
 
 interface Log {
@@ -21,13 +21,24 @@ export default function AdminAuditPage() {
   const [q, setQ] = useState("");
   const [entity, setEntity] = useState("");
   const [page, setPage] = useState(1);
+  const [loading, setLoading] = useState(true);
+  const [loadErr, setLoadErr] = useState("");
   const { err, run } = useErr();
 
   const load = useCallback(async () => {
+    setLoading(true);
+    setLoadErr("");
+    setLogs(null);
     const sp = new URLSearchParams({ page: String(page), limit: "20" });
     if (q) sp.set("q", q);
     if (entity) sp.set("entity", entity);
-    setLogs(await api<PageData<Log>>(`/api/admin/audit?${sp}`));
+    try {
+      setLogs(await api<PageData<Log>>(`/api/admin/audit?${sp}`));
+    } catch (e) {
+      setLoadErr(e instanceof Error ? e.message : "加载失败");
+    } finally {
+      setLoading(false);
+    }
   }, [page, q, entity]);
 
   useEffect(() => {
@@ -88,6 +99,13 @@ export default function AdminAuditPage() {
             ]} />
         </div>
       </div>
+      {loading ? (
+        <Section title="审计日志">
+          <Table headers={["时间", "操作人", "动作", "对象", "详情"]} rows={[]} loading />
+        </Section>
+      ) : loadErr ? (
+        <div className="mt-6"><ErrorState text={loadErr} onRetry={() => void load()} /></div>
+      ) : (
       <Section title={`审计日志（共 ${logs?.total ?? 0} 条）`}>
         {logs && logs.items.length > 0 ? (
           <Table
@@ -101,8 +119,9 @@ export default function AdminAuditPage() {
               </details>,
             ])}
           />
-        ) : <p className="bg-[#111a30] px-4 py-4 text-sm text-zinc-400">暂无审计日志记录。</p>}
+        ) : <EmptyState title="暂无审计日志记录" desc="当前筛选下没有审计日志记录。" />}
       </Section>
+      )}
       {logs ? <Pager page={logs.page} pages={logs.pages} total={logs.total} onPage={setPage} /> : null}
     </div>
   );
