@@ -169,10 +169,14 @@ export default async function AppsPage({
   const browseBase = activeCategory
     ? all.filter((p) => p.category === activeCategory)
     : all;
-  const categoryCounts = new Map<string, number>();
-  for (const p of all) {
-    categoryCounts.set(p.category, (categoryCounts.get(p.category) ?? 0) + 1);
-  }
+  // 分类计数与卡片同源：取 loadCategories 的 D1 COUNT（platform_count），
+  // 不再数 getPlatforms() 数组——D1 限额故障时后者静默回退静态注册表
+  // （43 行：含已下线 coinex/sportsbet，缺 8 趣站），会与卡片打架
+  // （2026-12-05 apps-counts-fix）。
+  const categoryCounts = new Map<string, number>(
+    categories.map((c) => [c.slug, c.platform_count] as const),
+  );
+  const totalCategoryCount = [...categoryCounts.values()].reduce((a, b) => a + b, 0);
   const recommended = all
     .filter((p) => p.featured)
     .slice(0, 8)
@@ -286,6 +290,14 @@ export default async function AppsPage({
       (a, b) => (browseScoreBySlug.get(b.slug) ?? 0) - (browseScoreBySlug.get(a.slug) ?? 0),
     );
   }
+
+  // 浏览区标题计数与 pills 同口径：无搜索时取分类 COUNT（总量或当前分类），
+  // 有搜索词时标题仍为搜索命中数。
+  const browseTitleCount = browseQ
+    ? browseItems.length
+    : activeCategory
+      ? (categoryCounts.get(activeCategory) ?? 0)
+      : totalCategoryCount;
 
   const browseCatQuery = activeCategory
     ? `&category=${encodeURIComponent(activeCategory)}`
@@ -418,7 +430,7 @@ export default async function AppsPage({
           {/* 浏览全部平台（W-A/W-1）：分类筛选 + 站内搜索 + 排序，状态全进 URL。 */}
           <section aria-label={s.searchAria} className="mt-10">
             <h2 className="text-xl font-semibold text-slate-100">
-              {fmt(s.platformsCount, { count: browseItems.length })}
+              {fmt(s.platformsCount, { count: browseTitleCount })}
             </h2>
             <div className="mt-4 flex flex-wrap items-center gap-2" role="group" aria-label={s.categories}>
               <Link
@@ -430,7 +442,7 @@ export default async function AppsPage({
                     : "inline-flex min-h-9 items-center rounded-full border border-white/15 px-3 py-1.5 text-xs text-slate-300 hover:border-white/30"
                 }
               >
-                {s.allTags} ({all.length})
+                {s.allTags} ({totalCategoryCount})
               </Link>
               {ORDER.map((slug) => (
                 <Link

@@ -547,6 +547,20 @@ export async function collectCexReserves(
 const isMissingTableError = (e: unknown): boolean =>
   /no such table: cex_reserves_snapshots/i.test(e instanceof Error ? e.message : String(e));
 
+/**
+ * D1 不可用类错误（7500 日读限额等）：读路径回退 null，让调用方降级
+ * 旧概览卡，而不是把错抛回页面致整页打不开。判定取稳妥子集：7500 码
+ * （message 含 "7500"，或 error 的 code 属性 === 7500）与限额类文案；
+ * 裸 "exceeded" 过宽不取——wrangler 实测文案 "Your account has exceeded
+ * D1's free tier daily row read limit" 已被 daily.*limit / row read limit 覆盖。
+ */
+const isD1UnavailableError = (e: unknown): boolean => {
+  const msg = e instanceof Error ? e.message : String(e);
+  const code = (e as { code?: unknown } | null)?.code;
+  if (code === 7500 || /7500/.test(msg)) return true;
+  return /row read limit|daily.*limit/i.test(msg);
+};
+
 interface SnapshotDbRow {
   slug: string;
   name: string;
@@ -647,7 +661,7 @@ export async function getLatestCexReserves(db: D1Like | null): Promise<CexReserv
       rows,
     };
   } catch (e) {
-    if (isMissingTableError(e)) return null;
+    if (isMissingTableError(e) || isD1UnavailableError(e)) return null;
     throw e;
   }
 }

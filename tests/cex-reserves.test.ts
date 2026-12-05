@@ -111,6 +111,16 @@ class StubDb implements D1Like {
 
 const FETCHED_AT = "2026-12-02T03:00:00.000Z";
 
+/** 只抛指定错误的 D1 stub：模拟 D1 7500 限额 / 表不存在等读失败。 */
+class ThrowingDb extends StubDb {
+  constructor(private readonly thrown: unknown) {
+    super();
+  }
+  override prepare(): never {
+    throw this.thrown;
+  }
+}
+
 describe("dedupeDailyPoints", () => {
   it("同一天午夜点 + 日内更新点只留最后一点", () => {
     const points = [
@@ -512,5 +522,26 @@ describe("getLatestCexReserves", () => {
   it("无 DB 返回 null；空库返回 null", async () => {
     expect(await getLatestCexReserves(null)).toBeNull();
     expect(await getLatestCexReserves(new StubDb())).toBeNull();
+  });
+
+  it("D1 7500 日读限额错误返回 null（降级旧概览卡，不抛错）", async () => {
+    const err = new Error(
+      "Your account has exceeded D1's free tier daily row read limit [code: 7500]",
+    );
+    expect(await getLatestCexReserves(new ThrowingDb(err))).toBeNull();
+  });
+
+  it("code 属性为 7500 的错误同样返回 null", async () => {
+    const err = Object.assign(new Error("D1_ERROR: row read limit"), { code: 7500 });
+    expect(await getLatestCexReserves(new ThrowingDb(err))).toBeNull();
+  });
+
+  it("表不存在仍返回 null", async () => {
+    const err = new Error("no such table: cex_reserves_snapshots");
+    expect(await getLatestCexReserves(new ThrowingDb(err))).toBeNull();
+  });
+
+  it("其他错误仍抛错（不放宽）", async () => {
+    await expect(getLatestCexReserves(new ThrowingDb(new Error("boom")))).rejects.toThrow("boom");
   });
 });
