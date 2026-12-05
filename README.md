@@ -5,6 +5,17 @@
 - **Live site:** https://jb8-ai.tronglanh39.workers.dev
 - **Stack:** Next.js 16 · React 19 · TypeScript (strict) · Tailwind CSS 4 · Cloudflare Workers (OpenNext) · D1 · R2
 
+## Scale
+
+JB8.ai is a large, production codebase — not a demo or a starter template:
+
+- **2,472 files** tracked in this repo; **~234,000 lines** of TypeScript, TSX, SQL, and tests (app 57,537 · components 20,208 · lib 64,625 · tests 61,788 · database 13,342 · locales 12,740 · scripts 2,317 · public 1,717).
+- **49 platforms** catalogued (crypto casinos, centralized exchanges, DEX/wallets), **21 blockchains** in the explorer, **10 languages** (including full Arabic RTL), **541 pages** built, **90 database migrations**.
+- **Live in production** on Cloudflare Workers: https://jb8-ai.tronglanh39.workers.dev
+- A real six-dimension evaluation methodology with a full audit trail, a blockchain explorer with live prices and reserve data, an official-news collection pipeline on a 30-minute cycle, an articles CMS, a games hub, and a full bilingual admin backend (PBKDF2, TOTP MFA, roles, audit logs).
+
+Engineering discipline: one codebase, strict TypeScript, ~3,000 Vitest tests, and production deploys through Wrangler to Cloudflare Workers (OpenNext + D1 + R2).
+
 ## What it is
 
 JB8.ai brings together four things that are usually scattered across separate sites:
