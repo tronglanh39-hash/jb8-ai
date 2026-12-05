@@ -434,6 +434,54 @@ export async function getPublishedDetail(
   }
 }
 
+/** 地球仪轻量取数：只取已发布评测的综合分/等级/核验日期/名称/官网。五字段
+ * 均来自 evaluation_meta 单行 + platforms JOIN，与 getPublishedDetail 同口径
+ *（composite/grade/review_date 取 meta 行；name/officialUrl 取 platforms 行，
+ * name 不走译文表——getPublishedDetail 同样不翻译 name）。
+ * 地球仪每家成员只用这五字段；走 getPublishedDetail 会额外发分数、国家
+ *（evaluation_countries 每家约 31 行）、译文三路查询，纯浪费。
+ * module 不存在或 meta 未发布时返回 null，与 getPublishedDetail 一致；
+ * 迁移未应用时返回 null，不抛错。 */
+export interface PublishedScoreSummary {
+  composite: number;
+  grade: Grade;
+  reviewDate: string;
+  name: string;
+  officialUrl: string | null;
+}
+
+export async function getPublishedScoreSummary(
+  db: D1Like,
+  module: ModuleId,
+  slug: string,
+): Promise<PublishedScoreSummary | null> {
+  const moduleDef = await getEvaluationModule(db, module);
+  if (!moduleDef) return null;
+  try {
+    const meta = await db
+      .prepare(
+        `SELECT m.composite AS composite, m.grade AS grade, m.review_date AS review_date,
+           p.name AS platform_name, p.official_url AS official_url
+         FROM evaluation_meta m
+         LEFT JOIN platforms p ON p.slug = m.platform_slug
+         WHERE m.platform_slug = ? AND m.module = ? AND m.status = 'published'`,
+      )
+      .bind(slug, module)
+      .first<Record<string, unknown>>();
+    if (!meta) return null;
+    return {
+      composite: Number(meta.composite),
+      grade: meta.grade as Grade,
+      reviewDate: (meta.review_date as string) ?? "2026-11-30",
+      name: (meta.platform_name as string | null) ?? slug,
+      officialUrl: (meta.official_url as string | null) ?? null,
+    };
+  } catch (e) {
+    if (isEvaluationUnavailableError(e)) return null;
+    throw e;
+  }
+}
+
 /** 按当前分数 + 模块权重重算某品牌综合分与评级（后台改分/改权重后用）。 */
 export async function recomputeBrandComposite(
   db: D1Like,

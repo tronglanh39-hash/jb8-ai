@@ -8,7 +8,7 @@
  * public/globe/seed.json 内嵌种子回退（与迁移 085 同源），分数区标注 DEMO
  *（demo=true；GlobeSection 面板无分数时即显示 DEMO，不编分数）。
  */
-import { getPublishedDetail, type ModuleId } from "@/lib/evaluation";
+import { getPublishedScoreSummary, type ModuleId } from "@/lib/evaluation";
 import type { D1Like } from "@/lib/d1";
 import type {
   CountryWeb3Groups,
@@ -206,26 +206,35 @@ async function loadGlobeDataFromDb(db: D1Like, locale: string): Promise<GlobePag
   }
 
   // 描述：D1 platform_translations 真实文案（R4）；当前语种缺译文回退 zh-CN。
+  // 一次查询取请求语种 + zh-CN 两行（D1 压量：原两次调用各全扫一次
+  // platform_translations，每非中文渲染省一次全表扫描；语种优先逻辑不变）。
   const descBySlug = new Map<string, string>();
-  const loadDescriptions = async (loc: string): Promise<void> => {
+  {
     const { results } = await db
       .prepare(
-        `SELECT p.slug AS slug, pt.description AS description
+        `SELECT p.slug AS slug, pt.locale AS locale, pt.description AS description
          FROM platform_translations pt JOIN platforms p ON p.id = pt.platform_id
-         WHERE pt.locale = ? AND pt.status = 'published'`,
+         WHERE pt.locale IN (?, 'zh-CN') AND pt.status = 'published'`,
       )
-      .bind(loc)
+      .bind(locale)
       .all<Record<string, unknown>>();
+    // 请求语种优先：同 slug 有两行时请求语种覆盖 zh-CN；空文案不入库。
+    const fallback = new Map<string, string>();
     for (const r of results) {
       const slug = String(r.slug);
       const text = String(r.description ?? "").trim();
-      if (text && !descBySlug.has(slug)) descBySlug.set(slug, text);
+      if (!text) continue;
+      if (String(r.locale) === locale) descBySlug.set(slug, text);
+      else if (!fallback.has(slug)) fallback.set(slug, text);
     }
-  };
-  await loadDescriptions(locale);
-  if (locale !== "zh-CN") await loadDescriptions("zh-CN");
+    for (const [slug, text] of fallback) {
+      if (!descBySlug.has(slug)) descBySlug.set(slug, text);
+    }
+  }
 
-  // 分数：逐家 getPublishedDetail（真实六维分，一位小数；无已发布评测为 null）。
+  // 分数：逐家轻量取数（综合分/等级/核验日期/名称/官网，五字段均来自
+  // evaluation_meta 单行，与 getPublishedDetail 同口径；地球仪不用分数明细、
+  // 国家与译文，走全量 getPublishedDetail 每家多付分数 + 国家约 31 行 + 译文）。
   const membersByLayer = new Map<string, Array<Record<string, unknown>>>();
   for (const m of memberRows) {
     const list = membersByLayer.get(String(m.layer_id)) ?? [];
@@ -243,7 +252,7 @@ async function loadGlobeDataFromDb(db: D1Like, locale: string): Promise<GlobePag
           const platform = platforms.get(slug);
           const detail =
             evalModule && db
-              ? await getPublishedDetail(db, evalModule, slug, locale).catch(() => null)
+              ? await getPublishedScoreSummary(db, evalModule, slug).catch(() => null)
               : null;
           const score =
             detail && Number.isFinite(detail.composite)

@@ -202,9 +202,11 @@ async function getPublishedFeaturedArticles(
   limit: number,
   category?: string,
 ): Promise<{ live: FeaturedFeedItem[]; staticTitles: Set<string> }> {
+  // total 不用（只取卡片），skipTotal 跳过 COUNT(*)（D1 压量）。
   const { items } = await getPublishedCmsArticles(db, locale, {
     limit: limit + 8,
     ...(category ? { category } : {}),
+    skipTotal: true,
   });
   const live: FeaturedFeedItem[] = [];
   const staticTitles = new Set<string>();

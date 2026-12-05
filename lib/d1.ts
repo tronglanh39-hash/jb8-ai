@@ -61,10 +61,24 @@ export function isMissingColumnError(e: unknown): boolean {
   return /no such column|has no column named/i.test(m);
 }
 
+/**
+ * 已确认非空的 D1 实例（D1 读量压量，2026-12-05）：seedIfEmpty 每次都
+ * SELECT COUNT(*) FROM platforms（56 行），每天约 4,441 次，约 245,000 行/日。
+ * Workers 每 isolate 的 env.DB 是同一对象，COUNT > 0 确认非空后记 flag，
+ * 之后同 db 对象直接 return；表为空时永远走原检查 + seeding 流程、不记 flag。
+ * WeakMap 以 db 对象为 key：测试里每个 fake D1 是新对象，每次都重新检查，
+ * 测试行为不变；且不用模块级 boolean 全局缓存（会污染跨测试的空库用例）。
+ */
+const seededDbs = new WeakMap<object, boolean>();
+
 /** One-time seed from the reviewed static seed files. Idempotent. */
 export async function seedIfEmpty(db: D1Like): Promise<void> {
+  if (seededDbs.has(db)) return;
   const row = await db.prepare("SELECT COUNT(*) AS n FROM platforms").first<{ n: number }>();
-  if (row && row.n > 0) return;
+  if (row && row.n > 0) {
+    seededDbs.set(db, true);
+    return;
+  }
   // Categories (fixed sort order: cex 1, dex 2, casino 3 — categories are
   // admin-editable afterwards via platform_categories).
   for (const c of PLATFORM_CATEGORIES) {

@@ -193,11 +193,14 @@ export function keywordsOf(t: CmsTranslationRow | null): string[] {
   }
 }
 
-/** 已发布文章列表（前台/公开接口）：按 publish_at 倒序，可按分类筛选。 */
+/** 已发布文章列表（前台/公开接口）：按 publish_at 倒序，可按分类筛选。
+ * skipTotal=true 时跳过 COUNT(*)（D1 压量：COUNT 每次扫约 90 已发布行；
+ * 首页三路调用均只取 items、total 直接丢弃，分页页与公开 API 仍需 total，
+ * 不传本选项）。 */
 export async function getPublishedCmsArticles(
   db: D1Like,
   locale: string,
-  opts: { category?: string; limit?: number; offset?: number } = {},
+  opts: { category?: string; limit?: number; offset?: number; skipTotal?: boolean } = {},
 ): Promise<{ items: CmsArticlePublic[]; total: number }> {
   try {
     const conds = ["a.status = 'published'", "a.deleted_at IS NULL", "a.category != 'legal'"];
@@ -207,10 +210,12 @@ export async function getPublishedCmsArticles(
       args.push(opts.category);
     }
     const where = `WHERE ${conds.join(" AND ")}`;
-    const totalRow = await db
-      .prepare(`SELECT COUNT(*) AS n FROM cms_articles a ${where}`)
-      .bind(...args)
-      .first<{ n: number }>();
+    const totalRow = opts.skipTotal
+      ? null
+      : await db
+          .prepare(`SELECT COUNT(*) AS n FROM cms_articles a ${where}`)
+          .bind(...args)
+          .first<{ n: number }>();
     // migration-038 新列缺失时回退旧列查询（normalize 补默认值）。
     let results: CmsArticleRow[] = [];
     for (const sel of [ARTICLE_SELECT, ARTICLE_SELECT_LEGACY]) {
@@ -339,7 +344,8 @@ export async function getFeaturedArticleCards(
 ): Promise<FeaturedArticleCard[]> {
   // 多取几行再按标题过滤：排在前面的已发布文章可能缺当前语言翻译，
   // 不能让一条无标题行挤掉后面的有效文章。
-  const { items } = await getPublishedCmsArticles(db, locale, { limit: limit + 4 });
+  // total 不用（只取卡片），skipTotal 跳过 COUNT(*)（D1 压量）。
+  const { items } = await getPublishedCmsArticles(db, locale, { limit: limit + 4, skipTotal: true });
   const cards: FeaturedArticleCard[] = [];
   for (const { article, translation } of items) {
     const title = translation?.h1 || translation?.seo_title || "";

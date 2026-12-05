@@ -809,9 +809,11 @@ export interface ContentOfficialPost {
  * 无公告时返回 []，首页该区隐藏，绝不编造。
  */
 async function d1OfficialPosts(db: D1Like, limit: number, locale?: Locale): Promise<ContentOfficialPost[]> {
+  // total 不用（只取帖子），skipTotal 跳过 COUNT(*)（D1 压量）。
   const { items } = await getPublishedCmsArticles(db, locale ?? "zh-CN", {
     category: "announcements",
     limit,
+    skipTotal: true,
   });
   const out: ContentOfficialPost[] = [];
   for (const { article, translation } of items) {

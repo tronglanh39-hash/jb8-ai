@@ -228,19 +228,52 @@ export async function sweepUpdateTranslations(
   const windowDays = opts.windowDays ?? UPDATE_TRANSLATION_SWEEP_WINDOW_DAYS;
   if (!ai) return { ok: false, checked: 0, translated: 0, failed: 0, skipped: "AI_UNAVAILABLE" };
   const cutoff = new Date(Date.now() - windowDays * 24 * 3600 * 1000).toISOString();
-  let rows: Array<{ id: number; title: string; summary: string | null }>;
+  // D1 压量：原相关子查询 `(SELECT COUNT(*) ... WHERE t.update_id = u.id ...)`
+  // 对每个候选行全扫一次 published 译文索引（约 659 行/次），每轮约 1,696 行。
+  // 改为候选先取 + 一次批量 COUNT：候选按发布时间倒序分页取（每页 20），一次
+  // `GROUP BY update_id` 批量数已发布译文，JS 里筛出缺译文的前 maxItems 条。
+  // 选中顺序、条数上限、窗口与原 SQL 完全一致（分页循环保证一页内完整行多时
+  // 继续往旧翻，不会少译）；缺表时同样返回 TABLE_MISSING。
+  const CHUNK = 20;
+  const rows: Array<{ id: number; title: string; summary: string | null }> = [];
   try {
-    const { results } = await db
-      .prepare(
-        `SELECT u.id, u.title, u.summary FROM evaluation_updates u
-         WHERE u.status = 'published' AND u.kind = 'official' AND u.published_at >= ?
-         AND (SELECT COUNT(*) FROM evaluation_update_translations t
-              WHERE t.update_id = u.id AND t.status = 'published') < ?
-         ORDER BY u.published_at DESC, u.id DESC LIMIT ?`,
-      )
-      .bind(cutoff, UPDATE_TRANSLATION_TARGET_COUNT, Math.max(maxItems, 1))
-      .all<{ id: number; title: string; summary: string | null }>();
-    rows = results;
+    let cursor: { publishedAt: string; id: number } | null = null;
+    while (rows.length < Math.max(maxItems, 1)) {
+      const conds = ["u.status = 'published'", "u.kind = 'official'", "u.published_at >= ?"];
+      const args: unknown[] = [cutoff];
+      if (cursor) {
+        conds.push("(u.published_at < ? OR (u.published_at = ? AND u.id < ?))");
+        args.push(cursor.publishedAt, cursor.publishedAt, cursor.id);
+      }
+      const { results } = await db
+        .prepare(
+          `SELECT u.id, u.title, u.summary, u.published_at AS publishedAt FROM evaluation_updates u
+           WHERE ${conds.join(" AND ")}
+           ORDER BY u.published_at DESC, u.id DESC LIMIT ?`,
+        )
+        .bind(...args, CHUNK)
+        .all<{ id: number; title: string; summary: string | null; publishedAt: string }>();
+      if (results.length === 0) break;
+      const ids = results.map((r) => r.id);
+      const placeholders = ids.map(() => "?").join(",");
+      const { results: counts } = await db
+        .prepare(
+          `SELECT update_id, COUNT(*) AS c FROM evaluation_update_translations
+           WHERE update_id IN (${placeholders}) AND status = 'published' GROUP BY update_id`,
+        )
+        .bind(...ids)
+        .all<{ update_id: number; c: number }>();
+      const publishedCount = new Map(counts.map((r) => [Number(r.update_id), Number(r.c)]));
+      for (const r of results) {
+        if (rows.length >= Math.max(maxItems, 1)) break;
+        if ((publishedCount.get(r.id) ?? 0) < UPDATE_TRANSLATION_TARGET_COUNT) {
+          rows.push({ id: r.id, title: r.title, summary: r.summary });
+        }
+      }
+      const last = results[results.length - 1];
+      cursor = { publishedAt: String(last.publishedAt), id: Number(last.id) };
+      if (results.length < CHUNK) break;
+    }
   } catch {
     return { ok: false, checked: 0, translated: 0, failed: 0, skipped: "TABLE_MISSING" };
   }

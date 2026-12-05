@@ -8,22 +8,25 @@
  *     有新已发布资讯时推）、heartbeat（每 25 秒一次）、done（服务端
  *     55 秒主动断开，data: {"reason":"timeout"}，客户端立即重连）。
  *
- * 服务端：连接建立后每 5 秒查一次 D1 水位（已发布文章 MAX(publish_at) /
- * COUNT + 官方帖 MAX(created_at) / COUNT + 已发布官方平台动态
- * MAX(published_at) / COUNT（全语种；动态按语种取译文）；水位变化 → 取当前实时流与
- * 已推 key 集做差分再推送）。重连带 since 时先回放 since 之后的新行
+ * 服务端：连接建立后每 5 秒查一次 D1 水位 MAX（已发布文章 MAX(publish_at) +
+ * 已发布官方平台动态 MAX(published_at)，走索引寻首条，约 1–3 行）；
+ * COUNT 每 6 轮询（约 30 秒，见 COUNT_EVERY_POLLS）刷新一次；
+ * 水位变化 → 取当前实时流与已推 key 集做差分再推送）。重连带 since 时先回放 since 之后的新行
  * 再进入轮询，重连不丢不重（客户端按 key 去重兜底）。
  * 另补一条：draft → published 的发布动作只改变 COUNT（不产生新 id）；
  * COUNT 变化而 MAX 不变时同样取当前流做 key 差分再推送，避免
- * “后台点了发布、页面却等不到推送”的漏推。
+ * “后台点了发布、页面却等不到推送”的漏推；COUNT 每 30 秒才刷新，
+ * 故该类发布最迟 30 秒发现（新行仍 5 秒内，见下方诚实口径）。
  *
  * 限流：每 IP 同时最多 3 条 stream 连接 + 全局连接数软上限 100；
  * 超限返回 429 JSON，客户端直接进轮询模式（EventSource 拿不到状态码，
  * 靠“3 次重连失败 → 轮询”兜底，见 FeaturedLive）。
  *
  * 诚实口径：“10 秒内显示”指内容进入 D1 已发布态之后 10 秒内
- * 出现在已打开的页面上；采集/发布本身（管理端发布、定时发布 cron）
- * 不在这 10 秒内。本路由只对“已入库已发布”负责。
+ * 出现在已打开的页面上（新行靠 MAX 变化 5 秒内发现）；采集/发布本身（管理端发布、定时发布 cron）
+ * 不在这 10 秒内。例外：draft→published 翻转与回填旧闻只变 COUNT，
+ * 最迟 30 秒发现（2026-12-05 D1 读量压降的代价，见 COUNT_EVERY_POLLS）。
+ * 本路由只对“已入库已发布”负责。
  * 本流不设人工审核关卡：只读 published 行，发布即自动进入流；
  * 自动过滤（去重 + 广告过滤）见 lib/featured-feed.ts isFeaturedAd。
  *
@@ -192,48 +195,71 @@ export async function GET(req: Request) {
        * channel 给定时水位同口径过滤：文章按 category、动态按 module。
        * 2026-12-05 趣社区下架阶段 1：官方帖水位一路已下线
        *（community_posts 不再是实时流来源）。
+       *
+       * D1 读量压降（2026-12-05，D1 当日读量 90.9% 告警）：
+       * COUNT(*) 每轮询扫全量已发布行（文章约 195 行 + 动态约 257 行，
+       * 每连接每分钟约 4,600 行），是当日第二烧的查询。
+       * 改为 MAX 每轮询（走 idx 寻首条，约 1–3 行）+ COUNT 每 6 轮询
+       * 刷新一次（约 30 秒）：新行（MAX 变化）仍 5 秒内发现；
+       * draft→published 翻转与回填旧闻（只变 COUNT）最迟 30 秒发现。
+       * COUNT 刷新间隔由 COUNT_EVERY_POLLS 控制，可随时调回 1。
        */
+      let pollCount = 0;
+      let cachedCount: number | null = null;
+      const COUNT_EVERY_POLLS = 6;
       const snapshot = async (): Promise<{
         maxDate: string;
         count: number;
       } | null> => {
         try {
           const placeholders = STATIC_FEATURED_ARTICLE_SLUGS.map(() => "?").join(",");
+          pollCount += 1;
+          const needCount = cachedCount === null || pollCount % COUNT_EVERY_POLLS === 0;
           const updatesWaterLevel = (async (): Promise<{
             maxDate: string;
-            count: number;
+            count: number | null;
           }> => {
             if (channel && !updateModule) {
-              return { maxDate: "", count: 0 };
+              return { maxDate: "", count: needCount ? 0 : null };
             }
             try {
               const row = await db
                 .prepare(
-                  `SELECT MAX(published_at) AS maxDate, COUNT(*) AS count FROM evaluation_updates
+                  needCount
+                    ? `SELECT MAX(published_at) AS maxDate, COUNT(*) AS count FROM evaluation_updates
+                   WHERE status = 'published' AND kind = 'official'${updateModule ? " AND module = ?" : ""}`
+                    : `SELECT MAX(published_at) AS maxDate FROM evaluation_updates
                    WHERE status = 'published' AND kind = 'official'${updateModule ? " AND module = ?" : ""}`,
                 )
                 .bind(...(updateModule ? [updateModule] : []))
-                .first<{ maxDate: string | null; count: number }>();
-              return { maxDate: row?.maxDate ?? "", count: row?.count ?? 0 };
+                .first<{ maxDate: string | null; count?: number }>();
+              return { maxDate: row?.maxDate ?? "", count: needCount ? (row?.count ?? 0) : null };
             } catch {
-              return { maxDate: "", count: 0 };
+              return { maxDate: "", count: needCount ? 0 : null };
             }
           })();
           const [aRow, uRow] = await Promise.all([
             db
               .prepare(
-                `SELECT MAX(publish_at) AS maxDate, COUNT(*) AS count FROM cms_articles
+                needCount
+                  ? `SELECT MAX(publish_at) AS maxDate, COUNT(*) AS count FROM cms_articles
+                 WHERE status = 'published' AND deleted_at IS NULL AND category != 'legal'
+                 AND slug NOT IN (${placeholders})${channel ? " AND category = ?" : ""}`
+                  : `SELECT MAX(publish_at) AS maxDate FROM cms_articles
                  WHERE status = 'published' AND deleted_at IS NULL AND category != 'legal'
                  AND slug NOT IN (${placeholders})${channel ? " AND category = ?" : ""}`,
               )
               .bind(...STATIC_FEATURED_ARTICLE_SLUGS, ...(channel ? [channel] : []))
-              .first<{ maxDate: string | null; count: number }>(),
+              .first<{ maxDate: string | null; count?: number }>(),
             updatesWaterLevel,
           ]);
           const maxDate = [aRow?.maxDate ?? "", uRow.maxDate]
             .sort()
             .reverse()[0] ?? "";
-          const count = (aRow?.count ?? 0) + uRow.count;
+          if (needCount) {
+            cachedCount = (aRow?.count ?? 0) + (uRow.count ?? 0);
+          }
+          const count = cachedCount ?? 0;
           return { maxDate, count };
         } catch {
           // 缺表时静默当作无数据，不炸掉整条流。
