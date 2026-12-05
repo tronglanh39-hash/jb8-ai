@@ -40,9 +40,9 @@ const getHome = () =>
   (db.prepare("SELECT modules FROM page_layouts WHERE page = 'home'").get() as { modules: string }).modules;
 
 describe("首页默认排布不再含分类模块", () => {
-  it("DEFAULT_HOME_LAYOUT：七模块，search → partners → prices → chains → rewards → official → community，无 categories", async () => {
+  it("DEFAULT_HOME_LAYOUT：九模块，search → partners → prices → chains → rewards → official → announcements → articles → games，无 categories", async () => {
     const { DEFAULT_HOME_LAYOUT } = await import("@/lib/site-config");
-    expect([...DEFAULT_HOME_LAYOUT]).toEqual(["search", "partners", "prices", "chains", "rewards", "official", "community"]);
+    expect([...DEFAULT_HOME_LAYOUT]).toEqual(["search", "partners", "prices", "chains", "rewards", "official", "announcements", "articles", "games"]);
     expect(DEFAULT_HOME_LAYOUT).not.toContain("categories");
     expect(DEFAULT_HOME_LAYOUT.indexOf("prices")).toBeLessThan(DEFAULT_HOME_LAYOUT.indexOf("rewards"));
   });
@@ -50,7 +50,7 @@ describe("首页默认排布不再含分类模块", () => {
   it("getHomeLayout：无配置行时回默认（无 categories）", async () => {
     const { getHomeLayout } = await import("@/lib/site-config");
     db.prepare("DELETE FROM page_layouts WHERE page = 'home'").run();
-    expect(await getHomeLayout(makeD1(db))).toEqual(["search", "partners", "prices", "chains", "rewards", "official", "community"]);
+    expect(await getHomeLayout(makeD1(db))).toEqual(["search", "partners", "prices", "chains", "rewards", "official", "announcements", "articles", "games"]);
     expect(await getHomeLayout(null)).not.toContain("categories");
   });
 

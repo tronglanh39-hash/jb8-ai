@@ -312,7 +312,7 @@ describe("源码断言：舞台、看板、挂载、词典、迁移", () => {
   });
   it("主页挂载：site-config 默认顺序含 chains（prices 之后）", () => {
     const cfg = read("lib/site-config.ts");
-    expect(cfg).toContain('"search", "partners", "prices", "chains", "rewards", "official", "community"');
+    expect(cfg).toContain('"search", "partners", "prices", "chains", "rewards", "official", "announcements", "articles", "games"');
     const page = read("app/[locale]/(home)/page.tsx");
     expect(page).toContain("SolarSystemSection");
     expect(page).toContain("chains,");

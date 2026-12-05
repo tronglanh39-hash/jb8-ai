@@ -72,6 +72,10 @@ const NON_COLOR = new Set([
   "inset", "offset-0", "offset-1", "offset-2", "offset-4", "offset-8",
   // misc non-color words that appear in prose/CSS properties
   "box", "alpha",
+  // CSS property name, not a color token: `border-color` in the
+  // .card-hover transition (app/globals.css) is parsed as prefix
+  // `border` + name `color` — there is no --color-color token.
+  "color",
 ]);
 
 function isBuiltinColor(name) {

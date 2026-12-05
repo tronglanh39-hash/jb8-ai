@@ -127,8 +127,8 @@ describe("奖励精选分类过滤（内存 D1 实测）", () => {
 describe("首页默认顺序：实时价格在奖励精选之上", () => {
   it("DEFAULT_HOME_LAYOUT：prices 在 rewards 之前（其间为 chains 星轨模块）；分类模块已按用户 2026-11-28 决定移除", async () => {
     const { DEFAULT_HOME_LAYOUT } = await import("@/lib/site-config");
-    // 2026-12-03 用户定太阳系星轨：新增 chains（prices 之后），7 项为准。
-    expect([...DEFAULT_HOME_LAYOUT]).toEqual(["search", "partners", "prices", "chains", "rewards", "official", "community"]);
+    // 2026-12-03 用户定太阳系星轨：新增 chains（prices 之后）；2026-12-05 决策包加 articles、G4 加 announcements，9 项为准。
+    expect([...DEFAULT_HOME_LAYOUT]).toEqual(["search", "partners", "prices", "chains", "rewards", "official", "announcements", "articles", "games"]);
     expect(DEFAULT_HOME_LAYOUT).not.toContain("categories");
     expect(DEFAULT_HOME_LAYOUT.indexOf("prices")).toBeLessThan(DEFAULT_HOME_LAYOUT.indexOf("rewards"));
   });

@@ -17,8 +17,11 @@
  */
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import fs from "node:fs";
+import path from "node:path";
 import { describe, expect, it, vi, afterEach } from "vitest";
 import { formatChange, formatPrice, formatVolume } from "@/components/market/format";
+import { formatStaleNote } from "@/lib/market-stale";
 import MarketCoinCard, { type MarketCoinCardData } from "@/components/market/MarketCoinCard";
 import MarketGrid, { type MarketGridItem, type MarketGridLabels } from "@/components/explorer/MarketGrid";
 import PriceBoard from "@/components/PriceBoard";
@@ -155,22 +158,38 @@ describe("PriceBoard stale 标记渲染（2026-12-05 兜底第二轮裁决 4）"
     stale,
   });
 
-  it("stale 快照渲染“行情延迟”标记", () => {
-    const html = renderToStaticMarkup(createElement(PriceBoard, {
+  // #418 修复：stale 提示走 mounted 门控（rAF 后才渲染本地时间），SSR
+  // 首帧 mounted=false，两端都输出 null——服务端渲染永不含标记，
+  // 水合后 stale:true 才显示。本仓库无 jsdom / @testing-library/react
+  //（vitest environment: node），mounted 态无法挂载断言，故分三段：
+  // SSR 无标记 + 水合后文案生成 + 源码门控。
+  it("SSR 首帧不渲染“行情延迟”标记（mounted 门控，水合安全）", () => {
+    const staleHtml = renderToStaticMarkup(createElement(PriceBoard, {
       locale: "en",
       initialData: staleInitialData(true),
     }));
-    // 未传词典时模板回默认英文 "Delayed quotes · data as of {time}"；只断言
-    // 标记文案出现，不断言具体时刻（toLocaleTimeString 随测试环境时区变）。
-    expect(html).toContain("Delayed quotes");
-  });
-
-  it("新鲜快照不渲染“行情延迟”标记", () => {
-    const html = renderToStaticMarkup(createElement(PriceBoard, {
+    expect(staleHtml).not.toContain("Delayed quotes");
+    const freshHtml = renderToStaticMarkup(createElement(PriceBoard, {
       locale: "en",
       initialData: staleInitialData(false),
     }));
-    expect(html).not.toContain("Delayed quotes");
+    expect(freshHtml).not.toContain("Delayed quotes");
+  });
+
+  it("水合后（mounted）stale 快照的提示文案由 formatStaleNote 生成", () => {
+    const template = "Delayed quotes · data as of {time}";
+    const updatedAt = "2026-12-02T11:00:00.000Z";
+    const note = formatStaleNote(true, template, updatedAt, "en");
+    expect(note).not.toBeNull();
+    expect(note).toContain("Delayed quotes");
+    expect(note).toContain(new Date(updatedAt).toLocaleTimeString("en"));
+    expect(formatStaleNote(false, template, updatedAt, "en")).toBeNull();
+  });
+
+  it("PriceBoard 的 stale 提示只在 mounted 后渲染（源码门控）", () => {
+    const src = fs.readFileSync(path.join(process.cwd(), "components/PriceBoard.tsx"), "utf8");
+    expect(src).toContain("const staleNote = mounted");
+    expect(src).toContain("{staleNote ? (");
   });
 });
 

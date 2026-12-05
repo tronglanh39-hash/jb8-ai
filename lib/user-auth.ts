@@ -512,7 +512,7 @@ export async function getSessionUser(db: D1Like): Promise<SessionCommunityUser |
   return {
     id: user.id,
     email: user.email ?? "",
-    displayName: user.display_name || user.email || "用户",
+    displayName: user.display_name || user.email || "User",
     status: user.status,
   };
 }
