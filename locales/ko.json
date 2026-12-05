@@ -670,6 +670,7 @@
     "partnersSub": "파트너 플랫폼 {count}개 — 로고를 클릭하면 자세히 볼 수 있습니다",
     "prices": "실시간 시세",
     "official": "주요 소식",
+    "announcements": "플랫폼 공지",
     "officialEmpty": "아직 공식 고정 게시물이 없습니다.",
     "entryFun": "펀 커뮤니티",
     "entryFunDesc": "게시물, 혜택 & 장터",
@@ -1096,6 +1097,8 @@
     "explorerResultDesc": "온체인 조회 결과: 지갑 주소, 트랜잭션 해시, 블록 높이, 토큰 컨트랙트 실시간 데이터.",
     "articlesTitle": "아티클 | JB8.ai",
     "articlesDesc": "JB8.ai 편집팀 오리지널: 거래소 및 카지노 리뷰, 튜토리얼, 뉴스.",
+    "announcementsTitle": "플랫폼 공지 | JB8.ai",
+    "announcementsDesc": "JB8.ai에 등록된 플랫폼의 공식 공지입니다.",
     "legalDesc": "JB8.ai 법률 문서: 회사 소개, 이용약관, 개인정보처리방침, 위험 고지 및 제휴 공개.",
     "brandDesc": "JB8.ai 플랫폼 브랜드 개요: 공식 브랜드 자산과 JB8.ai 2차 디자인 브랜드 카드.",
     "accountDesc": "JB8.ai 사용자 센터: 프로필, 즐겨찾기, 리뷰 및 보안 설정을 관리하세요.",
@@ -1137,5 +1140,14 @@
     "disclosureInfo": "이 글은 뉴스 정리이며 투자 조언이 아닙니다. 암호화폐 가격은 변동성이 매우 크므로 최신 시세와 출처를 직접 확인해 주세요.",
     "affiliateDisclosure": "이 글의 브랜드 링크는 현재 공개된 공식 링크이며, 향후 프로모션 링크로 교체될 수 있습니다. 이 링크를 통해 브랜드를 방문하면 JB8.ai에 커미션이 지급될 수 있지만, 귀하의 비용이나 이 글의 결론에는 영향을 주지 않습니다. 최신 혜택 정보는 공식 웹사이트에서 확인해 주세요.",
     "viewPlatformDetails": "{name} 플랫폼 자세히 보기 →"
+  },
+  "announcements": {
+    "title": "플랫폼 공지",
+    "subtitle": "JB8.ai에 등록된 플랫폼의 공식 공지입니다.",
+    "empty": "아직 공지가 없습니다.",
+    "prevPage": "이전 페이지",
+    "nextPage": "다음 페이지",
+    "paginationLabel": "페이지 이동",
+    "source": "출처"
   }
 }

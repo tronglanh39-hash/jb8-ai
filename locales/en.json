@@ -670,6 +670,7 @@
     "partnersSub": "{count} partner platforms — click a logo to view details",
     "prices": "Live Prices",
     "official": "Featured Updates",
+    "announcements": "Platform announcements",
     "officialEmpty": "No official pinned posts yet.",
     "entryFun": "Fun Community",
     "entryFunDesc": "Posts, deals & bazaar",
@@ -1096,6 +1097,8 @@
     "explorerResultDesc": "On-chain lookup results: live data for wallet addresses, transaction hashes, block heights and token contracts.",
     "articlesTitle": "Articles | JB8.ai",
     "articlesDesc": "Originals from the JB8.ai editorial team: exchange and casino reviews, tutorials and news.",
+    "announcementsTitle": "Platform announcements | JB8.ai",
+    "announcementsDesc": "Official announcements from the platforms listed on JB8.ai.",
     "legalDesc": "JB8.ai legal documents: about us, terms of service, privacy policy, risk notice and affiliate disclosure.",
     "brandDesc": "JB8.ai platform brand overview: official brand assets and JB8.ai secondary brand cards.",
     "accountDesc": "JB8.ai User Center: manage your profile, favorites, reviews and security settings.",
@@ -1137,5 +1140,14 @@
     "disclosureInfo": "This article is a news roundup, not investment advice. Cryptocurrency prices are highly volatile — please verify the latest prices and sources yourself.",
     "affiliateDisclosure": "Brand links in this article are currently public official links; they may later be replaced with promotional links. Visiting a brand through these links may earn JB8.ai a commission, at no extra cost to you and without affecting this article's conclusions. Please check the official website for current offers.",
     "viewPlatformDetails": "View {name} platform details →"
+  },
+  "announcements": {
+    "title": "Platform announcements",
+    "subtitle": "Official announcements from the platforms listed on JB8.ai.",
+    "empty": "No announcements yet.",
+    "prevPage": "Previous page",
+    "nextPage": "Next page",
+    "paginationLabel": "Pagination",
+    "source": "Source"
   }
 }

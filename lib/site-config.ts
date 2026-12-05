@@ -81,7 +81,7 @@ export function defaultNavItems(locale: Locale): NavItem[] {
  *  后台排布编辑 LAYOUT_MODULES.home 亦补 articles）。2026-12-05
  *  趣社区下架：末位 community 模块位改为 games（位置不变），
  *  articles 仍保持在 official 之后（D1 已发布排布由迁移 088 同步）。 */
-export const DEFAULT_HOME_LAYOUT = ["search", "partners", "prices", "chains", "rewards", "official", "articles", "games"] as const;
+export const DEFAULT_HOME_LAYOUT = ["search", "partners", "prices", "chains", "rewards", "official", "announcements", "articles", "games"] as const;
 
 export type HomeModule = (typeof DEFAULT_HOME_LAYOUT)[number];
 

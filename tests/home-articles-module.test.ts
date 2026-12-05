@@ -93,11 +93,13 @@ async function renderSection(dict: Record<string, unknown> = {}) {
 }
 
 describe("首页默认排布含 articles（official 之后、games 之前）", () => {
-  it("DEFAULT_HOME_LAYOUT：八模块，articles 在 official 之后、games 之前", async () => {
+  it("DEFAULT_HOME_LAYOUT：九模块，announcements 在 official 之后、articles 之前", async () => {
     const { DEFAULT_HOME_LAYOUT } = await import("@/lib/site-config");
     expect([...DEFAULT_HOME_LAYOUT]).toEqual([
-      "search", "partners", "prices", "chains", "rewards", "official", "articles", "games",
+      "search", "partners", "prices", "chains", "rewards", "official", "announcements", "articles", "games",
     ]);
+    expect(DEFAULT_HOME_LAYOUT.indexOf("official")).toBeLessThan(DEFAULT_HOME_LAYOUT.indexOf("announcements"));
+    expect(DEFAULT_HOME_LAYOUT.indexOf("announcements")).toBeLessThan(DEFAULT_HOME_LAYOUT.indexOf("articles"));
     expect(DEFAULT_HOME_LAYOUT.indexOf("official")).toBeLessThan(DEFAULT_HOME_LAYOUT.indexOf("articles"));
     expect(DEFAULT_HOME_LAYOUT.indexOf("articles")).toBeLessThan(DEFAULT_HOME_LAYOUT.indexOf("games"));
   });
@@ -174,6 +176,15 @@ describe("后台排布编辑含 articles", () => {
     expect(ids.indexOf("articles")).toBeLessThan(ids.indexOf("games"));
     expect(LAYOUT_MODULES.home.find((m) => m.id === "articles")?.label).toBe("最新文章");
     expect(LAYOUT_MODULES.home.find((m) => m.id === "games")?.label).toBe("JB8 游戏");
+  });
+
+  it("LAYOUT_MODULES.home 含 announcements（official 之后、articles 之前），可关可排序", async () => {
+    const { LAYOUT_MODULES } = await import("@/app/api/admin/layouts/[page]/route");
+    const ids = LAYOUT_MODULES.home.map((m) => m.id);
+    expect(ids).toContain("announcements");
+    expect(ids.indexOf("official")).toBeLessThan(ids.indexOf("announcements"));
+    expect(ids.indexOf("announcements")).toBeLessThan(ids.indexOf("articles"));
+    expect(LAYOUT_MODULES.home.find((m) => m.id === "announcements")?.label).toBe("平台公告");
   });
 });
 

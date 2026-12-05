@@ -4,7 +4,7 @@
  * 每个用例 vi.resetModules 后动态 import，避免服务端内存缓存串扰。
  * 覆盖：① R2 复用窗 30 分钟（6 分钟旧复用、31 分钟旧拒绝——窗用例另见
  * tests/market-fallback.test.ts 已更新的同名用例）；② 写门限 ≥5/6 默认币 +
- * 不差于存量才覆盖；③ 逐币补旧价（部分相位补缺价币、标 stale、updatedAt
+ * 不差于存量才覆盖（2026-12-05 价格同一性守卫：同数且价格逐项相同时不覆盖，见 tests/market-identity-guard.test.ts）；③ 逐币补旧价（部分相位补缺价币、标 stale、updatedAt
  * 取 R2 时间、补过的快照不写回 R2）；④ PriceBoard stale 标记渲染见
  * tests/market-board.test.ts。
  */
@@ -189,7 +189,27 @@ describe("写门限 ≥5/6 默认币 + 不差于存量（2026-12-05 兜底第二
     expect(puts).toEqual([globalSnap.GLOBAL_MARKET_SNAPSHOT_R2_KEY]);
   });
 
-  it("新快照与存量同数有价时覆盖（不差于含等于），且存量不存在时直接写", async () => {
+  it("新快照与存量同数有价、且价格不同时覆盖（不差于含等于），且存量不存在时直接写", async () => {
+    const { store, puts, bucket } = memoryBucket();
+    const { globalSnap, market } = await loadModules();
+    globalSnap.__setMarketSnapshotBucketForTest(bucket);
+    store.set(
+      globalSnap.GLOBAL_MARKET_SNAPSHOT_R2_KEY,
+      storedSnapshotJson(new Date().toISOString(), { priceBase: 2000, missing: ["the-open-network"] }),
+    );
+    vi.stubGlobal("fetch", fetchWithGeckoDefaults(FIVE_DEFAULT));
+    const snap = await market.getUnifiedMarketSnapshot();
+    expect(snap.items.filter((c) => c.price !== null).length).toBe(5);
+    expect(puts).toEqual([globalSnap.GLOBAL_MARKET_SNAPSHOT_R2_KEY]);
+    const stored = JSON.parse(store.get(globalSnap.GLOBAL_MARKET_SNAPSHOT_R2_KEY) ?? "{}") as {
+      items: { id: string; price: number | null }[];
+    };
+    // 同为 5 币有价、价格不同，新快照覆盖旧快照（价格取新值）。
+    expect(stored.items.filter((c) => c.price !== null).length).toBe(5);
+    expect(stored.items.find((c) => c.id === "bitcoin")?.price).toBe(1000);
+  });
+
+  it("新快照与存量同数有价、且价格逐项相同时不覆盖（2026-12-05 价格同一性守卫）", async () => {
     const { store, puts, bucket } = memoryBucket();
     const { globalSnap, market } = await loadModules();
     globalSnap.__setMarketSnapshotBucketForTest(bucket);
@@ -200,12 +220,12 @@ describe("写门限 ≥5/6 默认币 + 不差于存量（2026-12-05 兜底第二
     vi.stubGlobal("fetch", fetchWithGeckoDefaults(FIVE_DEFAULT));
     const snap = await market.getUnifiedMarketSnapshot();
     expect(snap.items.filter((c) => c.price !== null).length).toBe(5);
-    expect(puts).toEqual([globalSnap.GLOBAL_MARKET_SNAPSHOT_R2_KEY]);
+    // 同数同价即同一组装：不写 R2，存量时间戳不被刷新（毒化组装不自我延续）。
+    expect(puts).toEqual([]);
     const stored = JSON.parse(store.get(globalSnap.GLOBAL_MARKET_SNAPSHOT_R2_KEY) ?? "{}") as {
       items: { id: string; price: number | null }[];
     };
-    // 同为 5 币有价，新快照覆盖旧快照（价格取新值；本例同价基，断言覆盖发生即可）。
-    expect(stored.items.filter((c) => c.price !== null).length).toBe(5);
+    expect(stored.items.find((c) => c.id === "bitcoin")?.price).toBe(1000);
   });
 });
 

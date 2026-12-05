@@ -670,6 +670,7 @@
     "partnersSub": "{count} 家合作平台，點擊查看詳情",
     "prices": "即時行情",
     "official": "資訊精選",
+    "announcements": "平台公告",
     "officialEmpty": "暫無官方置頂帖。",
     "entryFun": "趣社群",
     "entryFunDesc": "帖子、羊毛與市集",
@@ -1096,6 +1097,8 @@
     "explorerResultDesc": "鏈上查詢結果：錢包地址、交易雜湊、區塊高度與 Token 合約的即時鏈上數據。",
     "articlesTitle": "文章 | JB8.ai",
     "articlesDesc": "JB8.ai 編輯部原創：交易所與賭場評測、教學、資訊。",
+    "announcementsTitle": "平台公告 | JB8.ai",
+    "announcementsDesc": "來自 JB8.ai 收錄平台的官方公告。",
     "legalDesc": "JB8.ai 法律文件：關於我們、服務條款、隱私政策、風險提示與聯盟揭露。",
     "brandDesc": "JB8.ai 平台品牌總覽：官方品牌資產與 JB8.ai 二次設計品牌牌。",
     "accountDesc": "JB8.ai 用戶中心：管理個人資料、收藏、評價與安全設定。",
@@ -1137,5 +1140,14 @@
     "disclosureInfo": "本文僅為資訊梳理，不構成投資建議。加密貨幣價格波動劇烈，請自行核實最新行情與來源。",
     "affiliateDisclosure": "本文品牌官網連結現為公開官方連結；後續可能更換為推廣連結，透過連結訪問品牌，JB8.ai 可能獲得佣金，不影響你的費用與本文結論。具體優惠資訊以官方網站為準。",
     "viewPlatformDetails": "查看 {name} 平台詳情 →"
+  },
+  "announcements": {
+    "title": "平台公告",
+    "subtitle": "來自 JB8.ai 收錄平台的官方公告。",
+    "empty": "暫無公告。",
+    "prevPage": "上一頁",
+    "nextPage": "下一頁",
+    "paginationLabel": "分頁",
+    "source": "來源"
   }
 }

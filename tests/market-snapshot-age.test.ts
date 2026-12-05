@@ -16,10 +16,12 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function jsonResponse(body: unknown, status = 200): Response {
+function jsonResponse(body: unknown, status = 200, date?: string): Response {
+  const headers: Record<string, string> = { "content-type": "application/json" };
+  if (date) headers.date = date;
   return new Response(JSON.stringify(body), {
     status,
-    headers: { "content-type": "application/json" },
+    headers,
   });
 }
 
@@ -97,6 +99,92 @@ function stubAllSourcesDown() {
     }),
   );
 }
+
+describe("写守卫：新快照数据时间不得早于存量（R2 快照年龄单调不退）", () => {
+  /** 按统一清单 23 币造一份 R2 快照 JSON（可改 updatedAt / 价格基数）。 */
+  function storedUnifiedJson(market: { UNIFIED_COINS: { id: string; symbol: string; name: string }[] }, updatedAt: string, priceBase: number) {
+    return JSON.stringify({
+      items: market.UNIFIED_COINS.map((d, i) => ({
+        ...d,
+        price: priceBase + i,
+        change24h: 1,
+        volume24h: 100,
+        volumeScope: "market",
+        marketCap: 1,
+        circulatingSupply: 1,
+        sparkline: [],
+      })),
+      source: "coingecko",
+      updatedAt,
+      refreshSeconds: 30,
+      sources: { bitcoin: "coingecko" },
+    });
+  }
+
+  /** CoinGecko 返回统一清单全部 23 行（价格基数可改），Date 头由调用方定。 */
+  function fetchGeckoUnified(market: { UNIFIED_COINS: { id: string }[] }, priceBase: number, date?: string) {
+    return vi.fn(async (url: string) => {
+      if (url.includes("coins/markets")) {
+        return jsonResponse(
+          market.UNIFIED_COINS.map((c, i) => ({
+            id: c.id,
+            current_price: priceBase + i,
+            price_change_percentage_24h: 1,
+            total_volume: 100 + i,
+            market_cap: 1000000 + i,
+            circulating_supply: 1000 + i,
+            sparkline_in_7d: { price: [1, 2] },
+          })),
+          200,
+          date,
+        );
+      }
+      throw new Error(`unexpected url ${url}`);
+    });
+  }
+
+  it("旧数据组装（Date 头 10 分钟前、23 币有价）不得覆盖较新鲜的存量（R2 时间不倒退）", async () => {
+    const { store, puts, bucket } = memoryBucket();
+    const { globalSnap, market } = await loadModules();
+    globalSnap.__setMarketSnapshotBucketForTest(bucket);
+    const storedAt = new Date().toISOString(); // 存量新鲜
+    store.set(globalSnap.GLOBAL_MARKET_SNAPSHOT_R2_KEY, storedUnifiedJson(market, storedAt, 1000));
+    const oldDate = new Date(Date.now() - 10 * 60_000).toUTCString(); // 新组装数据 10 分钟前
+    vi.stubGlobal("fetch", fetchGeckoUnified(market, 2000, oldDate));
+    const snap = await market.getUnifiedMarketSnapshot({ refreshSeconds: 30 });
+    // 调用方仍拿到新组装（旧价 + stale 标记，updatedAt 取旧数据时间）——
+    // 守卫只拦 R2 写入，不拦本次返回。
+    expect(snap.items.find((c) => c.id === "bitcoin")?.price).toBe(2000);
+    expect(snap.stale).toBe(true);
+    const ageSec = (Date.now() - Date.parse(snap.updatedAt)) / 1000;
+    expect(ageSec).toBeGreaterThan(550);
+    expect(ageSec).toBeLessThan(660);
+    // 但 R2 不被覆盖：存量仍为新鲜快照。
+    expect(puts).toEqual([]);
+    const stored = JSON.parse(store.get(globalSnap.GLOBAL_MARKET_SNAPSHOT_R2_KEY) ?? "{}") as {
+      items: { id: string; price: number | null }[];
+      updatedAt: string;
+    };
+    expect(stored.items.find((c) => c.id === "bitcoin")?.price).toBe(1000);
+    expect(stored.updatedAt).toBe(storedAt);
+  }, 30000);
+
+  it("新鲜组装可覆盖较旧的存量（数据时间前进时写守卫放行）", async () => {
+    const { store, puts, bucket } = memoryBucket();
+    const { globalSnap, market } = await loadModules();
+    globalSnap.__setMarketSnapshotBucketForTest(bucket);
+    const storedAt = new Date(Date.now() - 10 * 60_000).toISOString(); // 存量 10 分钟前
+    store.set(globalSnap.GLOBAL_MARKET_SNAPSHOT_R2_KEY, storedUnifiedJson(market, storedAt, 1000));
+    vi.stubGlobal("fetch", fetchGeckoUnified(market, 2000, new Date().toUTCString()));
+    const snap = await market.getUnifiedMarketSnapshot({ refreshSeconds: 30 });
+    expect(snap.items.find((c) => c.id === "bitcoin")?.price).toBe(2000);
+    expect(puts).toEqual([globalSnap.GLOBAL_MARKET_SNAPSHOT_R2_KEY]);
+    const stored = JSON.parse(store.get(globalSnap.GLOBAL_MARKET_SNAPSHOT_R2_KEY) ?? "{}") as {
+      items: { id: string; price: number | null }[];
+    };
+    expect(stored.items.find((c) => c.id === "bitcoin")?.price).toBe(2000);
+  }, 30000);
+});
 
 describe("四源全挂 + R2 旧快照兜底：updatedAt 取快照数据时间、标 stale", () => {
   it("默认 6 币请求：BTC 出旧快照价、updatedAt 等于快照时间（非取数时刻）、stale=true", async () => {

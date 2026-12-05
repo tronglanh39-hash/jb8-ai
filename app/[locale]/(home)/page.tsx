@@ -8,6 +8,7 @@ import SearchBox from "@/components/SearchBox";
 import { getHomeData, type ContentOfficialPost } from "@/lib/content";
 import FeaturedLive from "@/components/home/FeaturedLive";
 import LatestArticlesSection from "@/components/home/LatestArticlesSection";
+import AnnouncementsSection from "@/components/home/AnnouncementsSection";
 import FeaturedArticleImage from "@/components/home/FeaturedArticleImage";
 import SolarSystemSection from "@/components/home/SolarSystemSection";
 import GlobeHomeMount from "@/components/globe/GlobeHomeMount";
@@ -538,6 +539,15 @@ export default async function HomePage({
     <OfficialSection locale={locale} dict={sectionDict} posts={officialPosts} featuredArticles={featuredArticles} liveItems={liveFeaturedItems} channelLabels={channelLabels} />
   );
 
+  // 平台公告（G4 §3c，站内公告流，2026-12-05）：
+  // 取数在 AnnouncementsSection 内复用 getLatestAnnouncements（最新 5 条
+  // 已发布平台公告），无公告时整区隐藏；位置在 official 之后、articles
+  // 之前。数据只读 platform_announcements，与 OfficialSection 的
+  // cms_articles announcements（JB8.ai 站内公告）不同源、不重复。
+  const announcements = (
+    <AnnouncementsSection locale={locale} dict={dict} />
+  );
+
   // 最新文章（文章系统决策包第 3 项，推荐 B，2026-12-05 用户定）：
   // 取数在 LatestArticlesSection 内复用 getArticles（最新 6 篇已发布），
   // 无文章时整区隐藏；位置在 official 之后、games 之前（D-A5）。
@@ -578,6 +588,7 @@ export default async function HomePage({
     prices,
     chains,
     official,
+    announcements,
     articles,
     games,
   };

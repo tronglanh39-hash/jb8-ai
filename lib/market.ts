@@ -325,6 +325,18 @@ function countPricedCoins(payload: MarketSnapshot): number {
  * 形状非法 / 读失败时直接写（best-effort，不阻塞本次返回）。存量超 30 分钟
  * 复用窗时不再挡写——它已不会被复用（见 globalSnapshotFallback），再拿
  * 它拦新鲜快照只会让 R2 一直攥着一份死快照。
+ * 2026-12-05 快照兜底年龄修复：除币数外再比数据时间——新快照的数据时间
+ * （snapshotAtMs，冻结修复后即数据真实时间）早于存量时不覆盖。只比币数
+ * 时，陈旧组装（6/6 有价、数据旧）可覆盖较新鲜的存量，致 R2 快照的数据
+ * 时间倒退、兜底读回的旧价配着更旧的时间戳；数据时间单调不退，兜底年龄
+ * 才诚实。存量超窗时仍不挡写（见上）。
+ * 2026-12-05 价格同一性守卫：再比价格向量——存量窗内、有价币数相等、
+ * 且有价币价格逐项完全相等时不覆盖。Date 头新鲜/缺失但响应体陈旧时，
+ * 数据时间本身即取数时刻（被毒化），年龄比较拦不住“声称新鲜时间”的
+ * 毒化组装；价格逐项相同即同一组装，拦住它 R2 时间戳不再被旧价反复刷新。
+ * 只比价格：change24h / volume24h 有源依赖口径（volumeScope 分
+ * market/exchange、各源涨跌幅算法不同、引擎另有 getVolumes 单独补量），
+ * 纳入会让守卫在存量与新组装来自不同源时漏拦；价格是各源同一口径的美元价。
  */
 async function writeGlobalSnapshotIfNotWorse(payload: MarketSnapshot): Promise<void> {
   let stored: MarketSnapshot | null = null;
@@ -336,11 +348,33 @@ async function writeGlobalSnapshotIfNotWorse(payload: MarketSnapshot): Promise<v
   if (
     stored &&
     Date.now() - snapshotAtMs(stored) < GLOBAL_SNAPSHOT_MAX_AGE_MS &&
-    countPricedCoins(payload) < countPricedCoins(stored)
+    (countPricedCoins(payload) < countPricedCoins(stored) ||
+      snapshotAtMs(payload) < snapshotAtMs(stored) ||
+      (countPricedCoins(payload) === countPricedCoins(stored) &&
+        pricedCoinPricesAreIdentical(payload, stored)))
   ) {
     return;
   }
   await writeGlobalMarketSnapshot(payload);
+}
+
+/**
+ * 有价币价格向量是否逐项完全相等（2026-12-05 价格同一性守卫）：
+ * 按 id 建表，只比 price（null 不计入）；币种集合不同或任一币价不同即不等。
+ * 供 writeGlobalSnapshotIfNotWorse 在币数相等时再拦一刀。
+ */
+function pricedCoinPricesAreIdentical(a: MarketSnapshot, b: MarketSnapshot): boolean {
+  const pricedA = new Map(
+    a.items.filter((c) => c.price !== null).map((c) => [c.id, c.price as number]),
+  );
+  const pricedB = new Map(
+    b.items.filter((c) => c.price !== null).map((c) => [c.id, c.price as number]),
+  );
+  if (pricedA.size !== pricedB.size) return false;
+  for (const [id, price] of pricedA) {
+    if (pricedB.get(id) !== price) return false;
+  }
+  return true;
 }
 
 interface CacheEntry {

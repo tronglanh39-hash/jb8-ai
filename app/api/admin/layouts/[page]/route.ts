@@ -14,6 +14,7 @@ export const LAYOUT_MODULES: Record<string, Array<{ id: string; label: string }>
     { id: "prices", label: "实时价格" },
     { id: "chains", label: "太阳系星轨（支持的链）" },
     { id: "official", label: "资讯精选（官方置顶帖）" },
+    { id: "announcements", label: "平台公告" },
     { id: "articles", label: "最新文章" },
     { id: "games", label: "JB8 游戏" },
   ],

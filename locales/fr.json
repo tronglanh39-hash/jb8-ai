@@ -670,6 +670,7 @@
     "partnersSub": "{count} plateformes partenaires — cliquez sur un logo pour voir les détails",
     "prices": "Prix en direct",
     "official": "À la une",
+    "announcements": "Annonces de la plateforme",
     "officialEmpty": "Aucune publication officielle épinglée pour le moment.",
     "entryFun": "Communauté Fun",
     "entryFunDesc": "Publications, bons plans et bazar",
@@ -1096,6 +1097,8 @@
     "explorerResultDesc": "Résultats de recherche on-chain : données en direct pour les adresses de portefeuille, les hashs de transaction, les hauteurs de bloc et les contrats de tokens.",
     "articlesTitle": "Articles | JB8.ai",
     "articlesDesc": "Contenus originaux de l'équipe éditoriale JB8.ai : avis sur les exchanges et casinos, tutoriels et actualités.",
+    "announcementsTitle": "Annonces de la plateforme | JB8.ai",
+    "announcementsDesc": "Annonces officielles des plateformes listées sur JB8.ai.",
     "legalDesc": "Documents juridiques JB8.ai : à propos, conditions d'utilisation, politique de confidentialité, avertissement sur les risques et divulgation d'affiliation.",
     "brandDesc": "Aperçu des marques des plateformes JB8.ai : actifs officiels et cartes de marque secondaires JB8.ai.",
     "accountDesc": "Centre utilisateur JB8.ai : gérez votre profil, vos favoris, vos avis et vos paramètres de sécurité.",
@@ -1137,5 +1140,14 @@
     "disclosureInfo": "Cet article est un résumé d'actualités, pas un conseil en investissement. Les prix des cryptomonnaies sont très volatils ; vérifiez vous-même les cours les plus récents et les sources.",
     "affiliateDisclosure": "Les liens de marque de cet article sont actuellement des liens officiels publics ; ils pourront être remplacés ultérieurement par des liens promotionnels. Visiter une marque via ces liens peut générer une commission pour JB8.ai, sans coût supplémentaire pour vous ni effet sur les conclusions de cet article. Consultez les offres en vigueur sur le site officiel.",
     "viewPlatformDetails": "Voir les détails de la plateforme {name} →"
+  },
+  "announcements": {
+    "title": "Annonces de la plateforme",
+    "subtitle": "Annonces officielles des plateformes listées sur JB8.ai.",
+    "empty": "Aucune annonce pour le moment.",
+    "prevPage": "Page précédente",
+    "nextPage": "Page suivante",
+    "paginationLabel": "Pagination",
+    "source": "Source"
   }
 }
