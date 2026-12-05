@@ -44,6 +44,70 @@ const nextConfig: NextConfig = {
       },
     ];
   },
+  /* 趣社区下架 D-14（2026-12-05，阶段 2）：/community、/community/*、
+     /articles/fun-community-guide-2026 的 301 改向先于删路由生效。
+     帖子改向目标按 D-02 分类定：13 篇 → /articles，2 篇 → /sites。
+     /community/mine（我的内容）→ /account（个人中心为承接方）。
+     注意顺序：具体帖子规则在前，/community/:path* 兜底在后。 */
+  async redirects() {
+    const L = ":locale(zh-CN|zh-TW|en|ko|ja|ar|th|es|fr|ru)";
+    const toArticles = (id: string) => ({
+      source: `/${L}/community/${id}`,
+      destination: `/:locale/articles`,
+      permanent: true,
+    });
+    const toSites = (id: string) => ({
+      source: `/${L}/community/${id}`,
+      destination: `/:locale/sites`,
+      permanent: true,
+    });
+    return [
+      // 随社区下架的 CMS 文章（已发布）：旧 URL 301 至资讯首页。
+      {
+        source: `/${L}/articles/fun-community-guide-2026`,
+        destination: `/:locale/articles`,
+        permanent: true,
+      },
+      // 帖子 → Web3 资讯（/articles）：8 篇（D-02 归资讯）+ 5 篇（随社区下架）。
+      ...[
+        "post_mwwhc7m799fwfcw9", // 助记词保管
+        "post_mwwhcxlmwu737ty6", // Gas 错峰
+        "post_mwwhczkwc01owwiy", // 空投踩坑
+        "post_mwwhefs7xfl2qp6z", // CEX vs DEX
+        "post_mwwhm0l1anmnv9u5", // 新手必读（官方）
+        "post_mwwhnh41znyfxbsr", // 防骗公告（官方）
+        "post_mwwhg06txffmzk4b", // 稳定币理财
+        "post_mwwhhgdt34b3wbhy", // 冷钱包多签
+        "post_mwwhkkyptumrs2cv", // 发帖指南（官方，随社区下架）
+        "post_mwwhhj0b6nk9oqe6", // 闲置 Ledger（随社区下架）
+        "post_mwwhizzidfqedqxm", // 求购 Trezor（随社区下架）
+        "post_mwwhj2c1dcqinjqx", // USDT 兑换（随社区下架）
+        "post_mwwhj4n3ojdocucn", // 闲置入门书（随社区下架）
+      ].map(toArticles),
+      // 帖子 → 趣分享（/sites）：2 篇（分享具体站点/平台福利的羊毛帖）。
+      ...[
+        "post_mwwheh48edoxfnrk", // Layer2 免费额度
+        "post_mwwhfxiwl8p6obq1", // 新人礼包横评
+      ].map(toSites),
+      // 我的内容 → 个人中心。
+      {
+        source: `/${L}/community/mine`,
+        destination: `/:locale/account`,
+        permanent: true,
+      },
+      // 社区首页与一切剩余社区子路径 → 资讯首页。
+      {
+        source: `/${L}/community`,
+        destination: `/:locale/articles`,
+        permanent: true,
+      },
+      {
+        source: `/${L}/community/:path*`,
+        destination: `/:locale/articles`,
+        permanent: true,
+      },
+    ];
+  },
   turbopack: {
     rules: {
       "*.css": {
