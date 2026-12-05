@@ -1,7 +1,7 @@
 /**
  * Gate: admin completeness round-2 high-priority fixes (2026-12-01).
  * ① users: disable/enable/role change must confirm before PATCH.
- * ② community: ban execution + report resolve must confirm before POST.
+ * ② community: REMOVED with /admin/community (fun community removal, stage 2, 2026-12-05).
  * ③ seo/keywords: full keyword CRUD entries must exist on the page.
  * ④ seo/keywords + rankings: target-row generation entry must exist
  *    and the rankings empty state must link to it (not to nothing).
@@ -60,31 +60,6 @@ describe("admin high-4: double confirm before destructive admin actions", () => 
     }
   });
 
-  it("② community: resolve / ban / banUser confirm before POST", () => {
-    const code = src("app/admin/community/page.tsx");
-    for (const sig of [
-      'async function resolve(rep: Report, action: "upheld" | "dismissed")',
-      "async function ban(e: React.FormEvent)",
-      "async function banUser(u: CommunityUser)",
-    ]) {
-      const head = beforeApiCall(code, sig);
-      expect(head, `${sig} must confirm`).toContain("window.confirm");
-    }
-    // resolve must confirm BOTH branches, not only the "hide target" prompt.
-    const resolveHead = beforeApiCall(code, 'async function resolve(rep: Report, action: "upheld" | "dismissed")');
-    expect(resolveHead).toContain("t.reportUpheldConfirm");
-    expect(resolveHead).toContain("t.reportDismissConfirm");
-    // ban / banUser confirm through the dict
-    const banHead = beforeApiCall(code, "async function ban(e: React.FormEvent)");
-    expect(banHead).toContain("t.banConfirm");
-    const banUserHead = beforeApiCall(code, "async function banUser(u: CommunityUser)");
-    expect(banUserHead).toContain("t.banUserConfirm");
-    // the dict's zh confirm texts must state the action
-    const d = dict();
-    expect(d).toContain("确定处理该举报（成立）吗");
-    expect(d).toContain("确定驳回该举报吗");
-    expect(d).toContain("确定封禁");
-  });
 });
 
 describe("admin high-4: seo keywords management entries", () => {

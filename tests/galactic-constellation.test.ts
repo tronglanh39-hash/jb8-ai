@@ -90,9 +90,9 @@ describe("颜色取 token", () => {
     }
   });
 
-  it("三张入口卡片锚点颜色与卡片色对应：社区紫、应用蓝、浏览器青绿", () => {
+  it("三张入口卡片锚点颜色与卡片色对应：游戏紫、应用蓝、浏览器青绿", () => {
     const wide = CONSTELLATION_LAYOUT_WIDE;
-    expect(nodeColorHex(getConstellationNode(wide, "card-community")!)).toBe(GALAXY_COLORS.dex);
+    expect(nodeColorHex(getConstellationNode(wide, "card-games")!)).toBe(GALAXY_COLORS.dex);
     expect(nodeColorHex(getConstellationNode(wide, "card-apps")!)).toBe(GALAXY_COLORS.cex);
     expect(nodeColorHex(getConstellationNode(wide, "card-explorer")!)).toBe(GALAXY_COLORS.eco);
   });
@@ -212,7 +212,7 @@ describe("M10 红线：星图绝不含链", () => {
     for (const layout of LAYOUTS) {
       expect(layout.nodes.length).toBeLessThanOrEqual(12);
       for (const n of layout.nodes) {
-        expect(["search", "community", "apps", "explorer", "margin"]).toContain(n.anchor);
+        expect(["search", "games", "apps", "explorer", "margin"]).toContain(n.anchor);
       }
     }
   });

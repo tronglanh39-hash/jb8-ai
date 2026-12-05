@@ -82,12 +82,11 @@ describe("导航默认值按语言取，不再返回中文大字", () => {
   it("无 D1 时各语言导航大字与字典 nav 组一致", async () => {
     for (const locale of LOCALES) {
       const items = await getNavItems(null, locale);
-      expect(items.map((i) => i.id)).toEqual(["home", "community", "apps", "explorer"]);
+      expect(items.map((i) => i.id)).toEqual(["home", "games", "apps"]);
       const dict = await getDictionary(locale);
       expect(items[0].label).toBe(dict.nav.home);
-      expect(items[1].label).toBe(dict.nav.community);
+      expect(items[1].label).toBe(dict.nav.games);
       expect(items[2].label).toBe("Web3 App");
-      expect(items[3].label).toBe(dict.nav.explorer);
       for (const item of items) {
         expect(item.labelEn).not.toMatch(CJK);
       }
@@ -109,9 +108,9 @@ describe("导航默认值按语言取，不再返回中文大字", () => {
               auth_state: "all",
             },
             {
-              id: "community",
-              labels: JSON.stringify({ "zh-CN": "趣社区" }),
-              href: "/community",
+              id: "games",
+              labels: JSON.stringify({ "zh-CN": "JB8 游戏", en: "JB8 Games" }),
+              href: "/games",
               sort_order: 1,
               visible: 1,
               devices: "all",
@@ -133,11 +132,11 @@ describe("导航默认值按语言取，不再返回中文大字", () => {
     } as unknown as D1Like;
     const ko = await getNavItems(db, "ko");
     expect(ko[0].label).toBe("Home");
-    expect(ko[1].label).toBe("펀 커뮤니티");
+    expect(ko[1].label).toBe("JB8 Games");
     expect(ko.map((i) => i.label).join("")).not.toMatch(CJK);
     const zh = await getNavItems(db, "zh-CN");
     expect(zh[0].label).toBe("首页");
-    expect(zh[1].label).toBe("趣社区");
+    expect(zh[1].label).toBe("JB8 游戏");
   });
 });
 

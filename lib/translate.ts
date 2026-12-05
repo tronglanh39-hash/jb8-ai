@@ -343,7 +343,7 @@ export async function createTranslationJob(
  * - attempted：是否尝试同步（仅已知 entity + 支持字段才尝试）。
  * - applied：是否已写进前台表。
  * - target：写进的目标，如 platform_translations(<platform_id>, ar).description。
- * - skipped：未尝试 / 未应用的原因（community_post 走缓存、未知 entity、
+ * - skipped：未尝试 / 未应用的原因（未知 entity、
  *   不支持字段、已人工审校保护、空译文、前台实体不存在）。
  * - error：同步写库失败时的错误。同步失败不影响 job 本身（job 仍为 done），
  *   由调用方写审计 + 响应里带回，不静默丢。
@@ -397,7 +397,6 @@ const SYNC_TARGETS: Record<string, SyncTarget> = {
  *   reviewed=0，与 scripts/translate-ar.mjs 双写口径一致）；已存在行只改
  *   本次字段，其余字段不动；新建行 name/title 沿用前台原文，其余可译字段
  *   留空（前台读路径逐字段回退原文，空值不遮挡）。
- * - community_post：无前台表，走 translateEntity 缓存直出，不写表。
  * - 未知 entity / 不支持字段：跳过（不抛错、不写库）。
  * - 目标行 reviewed=1（已人工审校）：不覆盖，跳过并留痕。
  * - 前台实体不存在：不建孤儿翻译行，跳过并留痕。
@@ -407,14 +406,6 @@ export async function syncTranslationToFrontend(
   db: D1Like,
   job: TranslationJobRow,
 ): Promise<SyncResult> {
-  // community_post 无前台表：译文走 translateEntity 缓存直出，无需写表。
-  if (job.entity === "community_post") {
-    return {
-      attempted: false,
-      applied: false,
-      skipped: "community_post has no frontend table; translation is served directly from the translateEntity cache",
-    };
-  }
   const target = SYNC_TARGETS[job.entity];
   if (!target) {
     return { attempted: false, applied: false, skipped: `Unknown entity: ${job.entity}` };

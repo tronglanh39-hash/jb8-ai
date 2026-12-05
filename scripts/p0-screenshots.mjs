@@ -20,7 +20,7 @@ const FULL_CHROME = path.join(
 
 const SHOTS = [
   { name: "en-home", url: "/en", width: 1440, height: 900, fullPage: false },
-  { name: "en-community", url: "/en/community", width: 1440, height: 900, fullPage: false },
+  { name: "en-games", url: "/en/games", width: 1440, height: 900, fullPage: false },
   { name: "en-apps", url: "/en/apps", width: 1440, height: 900, fullPage: false },
   { name: "en-platform-bc-game", url: "/en/platform/bc-game", width: 1440, height: 900, fullPage: false },
   { name: "en-platform-binance", url: "/en/platform/binance", width: 1440, height: 900, fullPage: false },

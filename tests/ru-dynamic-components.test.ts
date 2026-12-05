@@ -48,26 +48,3 @@ describe("动态组件词典表含 ru（SearchBox / CommunityBar）", () => {
     expect(ru.community.note).toBeTruthy();
   });
 });
-
-describe("趣社区签到卡片加载文案走词典（common.loading）", () => {
-  it("十语言 common.loading 齐全非空；社区页不再用 en/中文三元兜底", () => {
-    const locales = ["zh-CN", "zh-TW", "en", "ko", "ja", "ar", "th", "es", "fr", "ru"];
-    for (const locale of locales) {
-      const dict = JSON.parse(
-        fs.readFileSync(path.join(process.cwd(), `locales/${locale}.json`), "utf8"),
-      ) as Record<string, Record<string, string>>;
-      expect(dict.common?.loading, `${locale}.common.loading`).toBeTruthy();
-      // zh-CN/zh-TW 用汉字、ja 用汉字假名混写，均属合法；其余语言不应含 CJK 字符。
-      if (locale !== "zh-CN" && locale !== "zh-TW" && locale !== "ja") {
-        expect(/[\u4e00-\u9fff]/.test(dict.common.loading), `${locale} common.loading 不应含中文`).toBe(false);
-      }
-      if (locale === "ru") expect(dict.common.loading).toBe("Загрузка…");
-    }
-    const src = fs.readFileSync(
-      path.join(process.cwd(), "app/[locale]/community/page.tsx"),
-      "utf8",
-    );
-    expect(src).not.toContain('locale === "en" ? "Loading…" : "加载中…"');
-    expect(src).toContain("dictionary.common?.loading");
-  });
-});

@@ -16,9 +16,8 @@ const pages = [
   { name: "en-apps-dex", url: "/en/apps/dex" },
   { name: "en-platform-bybit", url: "/en/platform/bybit" },
   { name: "zh-platform-bybit", url: "/zh-CN/platform/bybit" },
-  { name: "en-community", url: "/en/community" },
-  { name: "zh-community", url: "/zh-CN/community" },
-  { name: "en-community-new", url: "/en/community/new" },
+  { name: "en-games", url: "/en/games" },
+  { name: "zh-games", url: "/zh-CN/games" },
   { name: "ar-apps", url: "/ar/apps" },
   { name: "en-login", url: "/en/login" },
 ];

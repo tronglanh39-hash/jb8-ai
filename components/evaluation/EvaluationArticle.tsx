@@ -318,14 +318,12 @@ export default function EvaluationArticle({
           <ShareRow
             url={pageUrl}
             title={title}
-            communityHref={`/${locale}/community`}
             reviewsHref="#reviews"
             labels={{
               telegram: labels.shareTelegram,
               x: labels.shareX,
               copyLink: labels.copyLink,
               copied: labels.copied,
-              discuss: labels.discuss,
               writeReview: labels.writeReview,
             }}
           />

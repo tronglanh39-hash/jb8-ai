@@ -90,7 +90,7 @@ export default function Footer({
               {ov(
                 "tagline",
                 "footer.tagline",
-                "Global Web3 portal: platform directory, multi-chain explorer and fun community.",
+                "Global Web3 portal: platform directory and multi-chain explorer.",
               )}
             </p>
           </div>

@@ -202,9 +202,9 @@ describe("P2 通用 JSON-LD builder", () => {
   });
 });
 
-describe("补项 /apps + /community JSON-LD 与部署阻塞 2 号 import", () => {
-  it("/apps 与 /community 均为 CollectionPage + 首页 → 本页面包屑", () => {
-    for (const pagePath of ["/apps", "/community"]) {
+describe("补项 /apps JSON-LD 与部署阻塞 2 号 import", () => {
+  it("/apps 为 CollectionPage + 首页 → 本页面包屑", () => {
+    for (const pagePath of ["/apps"]) {
       const [page, crumb] = collectionJsonLd({
         siteUrl: SITE_URL,
         locale: "en",
@@ -220,8 +220,8 @@ describe("补项 /apps + /community JSON-LD 与部署阻塞 2 号 import", () =>
     }
   });
 
-  it("两页源码含 collectionJsonLd 调用与 ld+json 脚本渲染", () => {
-    for (const rel of ["app/[locale]/apps/page.tsx", "app/[locale]/community/page.tsx"]) {
+  it("页面源码含 collectionJsonLd 调用与 ld+json 脚本渲染", () => {
+    for (const rel of ["app/[locale]/apps/page.tsx"]) {
       const src = fs.readFileSync(path.join(process.cwd(), rel), "utf8");
       expect(src).toContain('from "@/lib/page-jsonld"');
       expect(src).toContain("collectionJsonLd({");

@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 /**
  * GET /api/admin/dashboard — 真实 D1 计数，无数据返回 0，绝不编造。
  * ?range=7d|30d（默认 7d）：趋势序列按天聚合。
- * 兼容说明：migration-003 的新表（platform_clicks / community_* / popup_*）
+ * 兼容说明：migration-003 的新表（platform_clicks / popup_*）
  * 在旧库不存在时安全降级为 0/[]，不让总览崩掉。
  */
 export async function GET(req?: Request) {
@@ -45,13 +45,12 @@ export async function GET(req?: Request) {
       count("SELECT COUNT(*) AS n FROM users WHERE status = 'active'"),
     ]);
 
-  // 待办：趣社区待审帖、未处理举报、待审趣站；异常：降级/停用链、有效封禁数。
-  // 2026-12-05 趣社区下架阶段 1：community_posts 计数已下线（待审帖与帖子
-  // 总数恒为 0，发帖趋势恒为 0 序列）；community_reports 举报计数与 user_bans
-  // 封禁数仍在，相关表随阶段 2 删除时再清理。
-  const [reportsOpen, chainsDegraded, bansActive, popupEnabled, popupImpToday, popupClickToday, usersNew7d] =
+  // 待办：待审趣站；异常：降级/停用链、有效封禁数。
+  // 趣社区下架阶段 2（2026-12-05）：社区计数已全部删除
+  //（待审帖 communityPosts、举报 reportsOpen、帖子总数 postsTotal、
+  // 发帖趋势 posts；community_reports / community_posts 表随迁移 088 删除）。
+  const [chainsDegraded, bansActive, popupEnabled, popupImpToday, popupClickToday, usersNew7d] =
     await Promise.all([
-      count("SELECT COUNT(*) AS n FROM community_reports WHERE status = 'open'"),
       count("SELECT COUNT(*) AS n FROM browser_chains WHERE status != 'active'"),
       count("SELECT COUNT(*) AS n FROM user_bans WHERE revoked_at IS NULL AND (expires_at IS NULL OR expires_at > datetime('now'))"),
       count("SELECT COUNT(*) AS n FROM popup_ad WHERE enabled = 1"),
@@ -59,8 +58,6 @@ export async function GET(req?: Request) {
       count("SELECT COUNT(*) AS n FROM popup_events WHERE type = 'click' AND created_at >= date('now') AND created_at < date('now', '+1 day')"),
       count("SELECT COUNT(*) AS n FROM users WHERE datetime(created_at) >= datetime('now', '-7 days')"),
     ]);
-  const communityPending = 0;
-  const postsTotal = 0;
 
   // 趋势序列：按天聚合（近 N 天，含今天；无数据的天补 0）。
   // 过滤用 created_at 范围（不用 date(created_at) >= ?，否则 created_at
@@ -82,8 +79,6 @@ export async function GET(req?: Request) {
     series("SELECT date(created_at) AS day, COUNT(*) AS n FROM ad_events WHERE event_type = 'impression' AND created_at >= ? GROUP BY day"),
     series("SELECT date(created_at) AS day, COUNT(*) AS n FROM affiliate_events WHERE event_type = 'click' AND created_at >= ? GROUP BY day"),
   ]);
-  // 2026-12-05 阶段 1：发帖趋势已下线（community_posts），恒为 0 序列。
-  const postsTrend = dayLabels.map(() => 0);
 
   const { results: auditRecent } = await db
     .prepare("SELECT id, actor_email, action, entity, entity_id, created_at FROM audit_logs ORDER BY created_at DESC LIMIT 10")
@@ -108,11 +103,10 @@ export async function GET(req?: Request) {
     usersActive: usersTotal,
     auditRecent,
     range: `${days}d`,
-    trend: { days: dayLabels, clicks: clicksTrend, posts: postsTrend, users: usersTrend, adImpressions: adImpTrend, affiliateClicks: affTrend },
-    pending: { communityPosts: communityPending, reportsOpen, funSites: funPending },
+    trend: { days: dayLabels, clicks: clicksTrend, users: usersTrend, adImpressions: adImpTrend, affiliateClicks: affTrend },
+    pending: { funSites: funPending },
     popup: { enabled: popupEnabled, impressionsToday: popupImpToday, clicksToday: popupClickToday },
     usersNew7d,
-    postsTotal,
     trafficToday,
     alerts: { chainsDegraded, bansActive },
   });

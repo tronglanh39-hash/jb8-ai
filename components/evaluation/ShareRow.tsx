@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * 分享行：Telegram / X / 复制链接 / 去社区讨论 / 写评价（接详情页评价区 #reviews）。
+ * 分享行：Telegram / X / 复制链接 / 写评价（接详情页评价区 #reviews）。
  * 复制状态只由点击事件驱动（无 effect）。不用 emoji 做 UI 元素。
  */
 import { useState } from "react";
@@ -9,20 +9,17 @@ import { useState } from "react";
 export default function ShareRow({
   url,
   title,
-  communityHref,
   reviewsHref,
   labels,
 }: {
   url: string;
   title: string;
-  communityHref: string;
   reviewsHref: string;
   labels: {
     telegram: string;
     x: string;
     copyLink: string;
     copied: string;
-    discuss: string;
     writeReview: string;
   };
 }) {
@@ -60,9 +57,6 @@ export default function ShareRow({
       <button type="button" onClick={copy} className={chip}>
         {copied ? labels.copied : labels.copyLink}
       </button>
-      <a href={communityHref} className={chip}>
-        {labels.discuss}
-      </a>
       <a href={reviewsHref} className={chip}>
         {labels.writeReview}
       </a>

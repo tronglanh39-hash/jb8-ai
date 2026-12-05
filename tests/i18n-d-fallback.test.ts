@@ -537,10 +537,11 @@ describe("D-07 日期/数字按页面语言格式化", () => {
 });
 
 // 别组文件扫描断言：A/B/C 组修复完成后取消 skip，由总协调人统一跑。
-// A/B 组 8 文件 + BannerAd/AdSlotClient/铃铛：去注释后零中文。
-// 社区 9 文件与通知 user-auth.ts：中文只允许出现在 zh 分支
-// （社区 zh/en 双语 TEXT 表、通知 zh/en 回退表、三元 else 分支），
-// 属于既定双语设计，不是漏翻；裸中文（无 zh 分支保护）仍算失败。
+// A/B 组 8 文件 + AdSlotClient/铃铛：去注释后零中文。
+// 趣社区已下架（阶段 2，2026-12-05）：社区 9 文件已随 A lane 删除，
+// 故 GUARDED 只剩通知 user-auth.ts；中文只允许出现在 zh 分支
+// （通知 zh/en 回退表、三元 else 分支），属于既定双语设计，
+// 不是漏翻；裸中文（无 zh 分支保护）仍算失败。
 describe("别组文件去注释扫描（A/B/C 组）", () => {
   const ZERO_CJK: Record<string, string> = {
     "A 组-平台详情页": "app/[locale]/platform/[slug]/page.tsx",
@@ -551,7 +552,6 @@ describe("别组文件去注释扫描（A/B/C 组）", () => {
     "B 组-登录页": "app/[locale]/login/page.tsx",
     "B 组-法律页": "app/[locale]/legal/[page]/page.tsx",
     "B 组-品牌页": "app/[locale]/brand/page.tsx",
-    "C 组-社区横幅广告": "app/[locale]/community/_components/BannerAd.tsx",
     "C 组-广告位客户端": "components/AdSlotClient.tsx",
     "C 组-通知铃铛": "components/NotificationBell.tsx",
   };
@@ -564,14 +564,6 @@ describe("别组文件去注释扫描（A/B/C 组）", () => {
 
 describe("双语文案文件：中文只出现在 zh 分支", () => {
   const GUARDED: Record<string, string> = {
-    "C 组-社区列表": "app/[locale]/community/page.tsx",
-    "C 组-社区详情": "app/[locale]/community/[id]/page.tsx",
-    "C 组-我的内容": "app/[locale]/community/mine/page.tsx",
-    "C 组-发帖页": "app/[locale]/community/new/page.tsx",
-    "C 组-发帖表单": "app/[locale]/community/_components/PostForm.tsx",
-    "C 组-评论区": "app/[locale]/community/_components/CommentSection.tsx",
-    "C 组-帖子操作": "app/[locale]/community/_components/PostActions.tsx",
-    "C 组-签到卡": "app/[locale]/community/_components/CheckinCard.tsx",
     "C 组-通知文案": "lib/user-auth.ts",
   };
   // 逐行判定含中文的行是否受 zh 分支保护：

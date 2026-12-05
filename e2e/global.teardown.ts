@@ -12,7 +12,6 @@ export default function globalTeardown() {
   const sql = [
     `DELETE FROM admin_sessions WHERE user_id IN ('${E2E_ADMIN.id}', '${E2E_ANALYST.id}');`,
     `DELETE FROM admin_users WHERE id IN ('${E2E_ADMIN.id}', '${E2E_ANALYST.id}');`,
-    `DELETE FROM community_posts WHERE title LIKE 'E2E %';`,
     `DELETE FROM user_sessions WHERE user_id IN (SELECT id FROM users WHERE email LIKE 'e2e-user-%@test.local');`,
     `DELETE FROM users WHERE email LIKE 'e2e-user-%@test.local';`,
     `DELETE FROM platforms WHERE slug LIKE 'e2e-smoke-%';`,

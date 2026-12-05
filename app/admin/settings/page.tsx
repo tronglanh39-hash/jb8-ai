@@ -106,13 +106,10 @@ export default function AdminSettingsPage() {
   const marketDirty =
     marketDefault !== savedMarket.def || marketExpanded !== savedMarket.exp || marketRefresh !== savedMarket.ref;
   // 站内搜索（G8）：搜索范围开关与每组结果上限，后台可配（system_settings
-  // search_scope_platforms / search_scope_community / search_limit_platforms /
-  // search_limit_community；未配时平台与帖子都搜、各 20 条，见 lib/search.ts）。
+  // search_scope_platforms / search_limit_platforms；未配时平台搜、20 条，见 lib/search.ts）。
   const [searchPlatforms, setSearchPlatforms] = useState(true);
-  const [searchCommunity, setSearchCommunity] = useState(true);
   const [searchLimitP, setSearchLimitP] = useState("20");
-  const [searchLimitC, setSearchLimitC] = useState("20");
-  const [savedSearch, setSavedSearch] = useState({ p: true, c: true, lp: "20", lc: "20" });
+  const [savedSearch, setSavedSearch] = useState({ p: true, lp: "20" });
   // 搜索匹配权重（F3 N12）：字段→字符串值；未配时用 DEFAULT_SEARCH_WEIGHTS。
   const [searchWeights, setSearchWeights] = useState<Record<string, string>>(
     Object.fromEntries(SEARCH_WEIGHT_SETTING_KEYS.map((k) => [k.field, String(DEFAULT_SEARCH_WEIGHTS[k.field])])),
@@ -121,8 +118,8 @@ export default function AdminSettingsPage() {
     Object.fromEntries(SEARCH_WEIGHT_SETTING_KEYS.map((k) => [k.field, String(DEFAULT_SEARCH_WEIGHTS[k.field])])),
   );
   const searchDirty =
-    searchPlatforms !== savedSearch.p || searchCommunity !== savedSearch.c ||
-    searchLimitP !== savedSearch.lp || searchLimitC !== savedSearch.lc ||
+    searchPlatforms !== savedSearch.p ||
+    searchLimitP !== savedSearch.lp ||
     JSON.stringify(searchWeights) !== JSON.stringify(savedSearchWeights);
   // 区块链浏览器（F1，N15）：地址交易分页上限与带筛选时的服务端扫描页数，
   // 后台可配（system_settings explorer_tx_max_pages /
@@ -185,14 +182,10 @@ export default function AdminSettingsPage() {
     setMarketRefresh(ref);
     setSavedMarket({ def: def ? coinsToLines(def) : "", exp: exp ? coinsToLines(exp) : "", ref });
     const sp = next.search_scope_platforms ?? "1";
-    const sc = next.search_scope_community ?? "1";
     const lp = next.search_limit_platforms ?? "20";
-    const lc = next.search_limit_community ?? "20";
     setSearchPlatforms(sp !== "0");
-    setSearchCommunity(sc !== "0");
     setSearchLimitP(lp);
-    setSearchLimitC(lc);
-    setSavedSearch({ p: sp !== "0", c: sc !== "0", lp, lc });
+    setSavedSearch({ p: sp !== "0", lp });
     // F1（N15）：区块链浏览器分页/扫描配置。
     const em = next.explorer_tx_max_pages ?? "10";
     const es = next.explorer_tx_filter_scan_pages ?? "10";
@@ -331,14 +324,10 @@ export default function AdminSettingsPage() {
   async function saveSearch() {
     await run(async () => {
       const lp = Number(searchLimitP);
-      const lc = Number(searchLimitC);
       if (!Number.isInteger(lp) || lp < 1 || lp > 50) {
         throw new Error(t.searchErrLimitPlatforms);
       }
-      if (!Number.isInteger(lc) || lc < 1 || lc > 50) {
-        throw new Error(t.searchErrLimitCommunity);
-      }
-      if (!searchPlatforms && !searchCommunity) {
+      if (!searchPlatforms) {
         throw new Error(t.searchErrNoScope);
       }
       // 权重逐项校验（与服务端 validateSearchWeightSetting 同口径）：非法值拒绝保存。
@@ -355,9 +344,7 @@ export default function AdminSettingsPage() {
         body: JSON.stringify({
           settings: {
             search_scope_platforms: searchPlatforms ? "1" : "0",
-            search_scope_community: searchCommunity ? "1" : "0",
             search_limit_platforms: String(lp),
-            search_limit_community: String(lc),
             ...weightSettings,
           },
         }),
@@ -461,9 +448,7 @@ export default function AdminSettingsPage() {
     setMarketExpanded(savedMarket.exp);
     setMarketRefresh(savedMarket.ref);
     setSearchPlatforms(savedSearch.p);
-    setSearchCommunity(savedSearch.c);
     setSearchLimitP(savedSearch.lp);
-    setSearchLimitC(savedSearch.lc);
     setSearchWeights(savedSearchWeights);
     setExplorerMaxPages(savedExplorer.max);
     setExplorerScanPages(savedExplorer.scan);
@@ -691,15 +676,8 @@ export default function AdminSettingsPage() {
             <input type="checkbox" checked={searchPlatforms} onChange={(e) => setSearchPlatforms(e.target.checked)} className="h-4 w-4 accent-[#7C5CFF]" />
             {t.searchPlatformsLabel}
           </label>
-          <label className="flex cursor-pointer items-center gap-2 text-sm text-zinc-200">
-            <input type="checkbox" checked={searchCommunity} onChange={(e) => setSearchCommunity(e.target.checked)} className="h-4 w-4 accent-[#7C5CFF]" />
-            {t.searchCommunityLabel}
-          </label>
           <div className="w-40">
             <Field label={t.searchLimitPlatformsLabel} value={searchLimitP} onChange={setSearchLimitP} type="number" />
-          </div>
-          <div className="w-40">
-            <Field label={t.searchLimitCommunityLabel} value={searchLimitC} onChange={setSearchLimitC} type="number" />
           </div>
           <Btn disabled={!searchDirty} onClick={saveSearch}>{t.saveSearchBtn}{searchDirty ? t.dirtySuffix : ""}</Btn>
           {searchDirty ? <span className="text-xs text-amber-300">{t.dirtyNote}</span> : null}

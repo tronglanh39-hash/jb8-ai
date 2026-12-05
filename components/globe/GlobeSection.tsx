@@ -51,7 +51,7 @@ import {
   STARLINK_TILT_Z,
   searchGlobe,
 } from "./starlink";
-import CountryPanel, { type CountryPostInput } from "./panels/CountryPanel";
+import CountryPanel from "./panels/CountryPanel";
 import CountryFlag from "./panels/CountryFlag";
 import PlatformPanel from "./panels/PlatformPanel";
 
@@ -112,13 +112,6 @@ export interface CountryWeb3Groups {
   unconfirmed: GlobePlatformRef[];
 }
 
-export interface GlobeCommunityPost {
-  id: string;
-  title: string;
-  likesCount: number;
-  authorLabel: string;
-}
-
 export interface GlobeSectionProps {
   locale: string;
   layers: GlobeOrbitLayer[];
@@ -167,9 +160,6 @@ const ZH: Record<string, string> = {
   meteorBusy: "飞行中，稍后再试",
   meteorLocked: "已锁定，再点跳转",
   pausedBadge: "已暂停",
-  postSuccess: "发布成功。",
-  postFailed: "发布失败，请稍后再试。",
-  postsLoadFailed: "社区帖子加载失败。",
   top5Asian: "TOP 5 亚洲赌场",
 };
 
@@ -192,9 +182,6 @@ const EN: Record<string, string> = {
   meteorBusy: "In flight — try again shortly",
   meteorLocked: "Locked — click again to open",
   pausedBadge: "Paused",
-  postSuccess: "Posted.",
-  postFailed: "Post failed, please try again.",
-  postsLoadFailed: "Failed to load community posts.",
   top5Asian: "TOP 5 Asian Casinos",
   close: "Close",
   offlineVenues: "Offline venues",
@@ -209,26 +196,13 @@ const EN: Record<string, string> = {
   unconfirmedBadge: "Unconfirmed",
   noneInGroup: "None",
   web3Loading: "Loading availability…",
-  communityPosts: "Community discussion",
   loading: "Loading…",
-  noPosts: "No posts with this country tag yet — be the first.",
-  likes: "Likes",
-  postReview: "Post a review",
-  checkingLogin: "Checking login status…",
-  loginToPost: "Log in to post a review",
-  yourRating: "Your rating",
-  postTitlePh: "Title (2–120 characters)",
-  postBodyPh: "Share your take on this country's venues, regulation or platforms…",
-  postSubmit: "Publish review",
-  posting: "Publishing…",
-  postInvalid: "Title needs at least 2 characters and body cannot be empty.",
   score: "Score",
   noScore: "No published score yet",
   lastVerified: "Last verified",
   about: "About",
   noDescription: "No description yet.",
   viewReview: "View review",
-  viewCommunity: "Community discussion",
   officialSite: "Official site",
   fallbackOffline: "No public information on large offline venues here yet.",
   fallbackOnline:
@@ -424,7 +398,6 @@ export default function GlobeSection({
   /** 手动发射被拒反馈（followup）：同组自动流星在飞时按钮显示“飞行中，稍后再试”的截止时间戳。 */
   const manualBusyUntilRef = useRef(0);
   const [manualBusy, setManualBusy] = useState(false);
-  const [loggedIn, setLoggedIn] = useState<boolean | null>(null);
   /** 星链/卫星/流星/国家悬停 tooltip（GlobeStage onHoverObject 回调进这里，DOM 浮层，R5）。 */
   const [hoverTip, setHoverTip] = useState<{ x: number; y: number; label: string } | null>(null);
   /** 悬停标签淡入（4c 追加③）：新标签先透明再 150ms 淡入，避免突然弹出；由 handleHover 驱动（事件回调内 setState，不用 effect）。 */
@@ -433,10 +406,6 @@ export default function GlobeSection({
   const tipRef = useRef<HTMLDivElement | null>(null);
   /** 舞台首帧就绪（4c 追加④）：日间贴图上屏前骨架盖住舞台，不露黑框；changeFilter / resetAll 重挂舞台时置 false 重新遮盖。 */
   const [stageReady, setStageReady] = useState(false);
-  const [posts, setPosts] = useState<GlobeCommunityPost[]>([]);
-  /** posts 当前对应的国家；与 selectedCountry 不一致即为加载中（派生，不另设 loading state）。 */
-  const [postsCountry, setPostsCountry] = useState<string | null>(null);
-  const [postsError, setPostsError] = useState<string | null>(null);
 
   useEffect(() => {
     pausedRef.current = paused;
@@ -512,22 +481,6 @@ export default function GlobeSection({
     return now.getUTCHours() + now.getUTCMinutes() / 60;
   }, []);
 
-  /* ---------------- 登录态（发帖表单用；失败即视为未登录，不假装已登录） ---------------- */
-
-  useEffect(() => {
-    let cancelled = false;
-    void fetch("/api/auth/me")
-      .then((r) => {
-        if (!cancelled) setLoggedIn(r.ok);
-      })
-      .catch(() => {
-        if (!cancelled) setLoggedIn(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
   /* ---------------- 视口内才跑流星计时器（冻结不叠加） ---------------- */
 
   useEffect(() => {
@@ -539,89 +492,6 @@ export default function GlobeSection({
     io.observe(el);
     return () => io.disconnect();
   }, []);
-
-  /* ---------------- 社区帖子：国家面板打开时拉取 ---------------- */
-
-  /** 只取数、不 setState（effect 内只在异步回调里 setState，见下方）。 */
-  const loadPosts = useCallback(
-    async (iso2: string): Promise<GlobeCommunityPost[]> => {
-      const url =
-        `/api/community/posts?tag=${encodeURIComponent(`country:${iso2}`)}` +
-        `&locale=${encodeURIComponent(locale)}&limit=5&sort=hot`;
-      const res = await fetch(url);
-      const json = (await res.json()) as {
-        ok?: boolean;
-        data?: { items?: Array<Record<string, unknown>> };
-      };
-      if (!res.ok || !json.ok) throw new Error("fetch failed");
-      return (json.data?.items ?? []).map((p) => ({
-        id: String(p.id ?? ""),
-        title: String(p.title ?? ""),
-        likesCount: Number(p.likesCount ?? 0),
-        authorLabel: String(p.authorLabel ?? ""),
-      }));
-    },
-    [locale],
-  );
-
-  useEffect(() => {
-    if (!selectedCountry) return;
-    let cancelled = false;
-    void loadPosts(selectedCountry).then(
-      (items) => {
-        if (cancelled) return;
-        setPosts(items);
-        setPostsError(null);
-        setPostsCountry(selectedCountry);
-      },
-      () => {
-        if (cancelled) return;
-        setPosts([]);
-        setPostsError(t("postsLoadFailed", "社区帖子加载失败。"));
-        setPostsCountry(selectedCountry);
-      },
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, [selectedCountry, loadPosts, t]);
-
-  const submitPost = useCallback(
-    async (input: CountryPostInput): Promise<{ ok: boolean; message: string }> => {
-      if (!selectedCountry) return { ok: false, message: t("postFailed", "发布失败，请稍后再试。") };
-      try {
-        const res = await fetch("/api/community/posts", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({
-            // 星级写进 body 首行（接口无专用评分字段，见 G15）。
-            title: input.title,
-            body: `评分 ${input.stars}/5\n${input.body}`,
-            category: "daily",
-            tags: [`country:${selectedCountry}`],
-            locale,
-          }),
-        });
-        const json = (await res.json()) as { ok?: boolean; error?: { message?: string } };
-        if (!res.ok || !json.ok) {
-          if (res.status === 401) setLoggedIn(false);
-          return { ok: false, message: json.error?.message ?? t("postFailed", "发布失败，请稍后再试。") };
-        }
-        await loadPosts(selectedCountry).then(
-          (items) => {
-            setPosts(items);
-            setPostsError(null);
-            setPostsCountry(selectedCountry);
-          },
-          () => undefined,
-        );
-        return { ok: true, message: t("postSuccess", "发布成功。") };
-      } catch {
-        return { ok: false, message: t("postFailed", "发布失败，请稍后再试。") };
-      }
-    },
-    [selectedCountry, locale, loadPosts, t],
-  );
 
   /* ---------------- 流星：创建 / 清除 ---------------- */
 
@@ -1354,13 +1224,8 @@ export default function GlobeSection({
                   "fallbackOnline",
                   "请遵守当地法律法规，通过持牌渠道参与；线上平台可用性以 Web3 分组为准。",
                 )}
-                posts={posts}
-                postsLoading={selectedCountry !== null && postsCountry !== selectedCountry}
-                postsError={postsError}
-                loggedIn={loggedIn}
                 onClose={closePanel}
                 onSelectPlatform={handleSelectPlatform}
-                onSubmitPost={submitPost}
                 t={t}
               />
             ) : selectedPlatformDetail ? (

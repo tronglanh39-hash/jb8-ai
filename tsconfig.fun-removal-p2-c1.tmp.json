@@ -1,0 +1,1 @@
+{"compilerOptions":{"incremental":true,"tsBuildInfoFile":"./tsconfig.fun-removal-p2-c1.tmp.tsbuildinfo"},"extends":"./tsconfig.json","include":["next-env.d.ts","app/[locale]/(home)/page.tsx","lib/site-config.ts","components/Header.tsx","app/sitemap.ts","lib/i18n.ts","lib/role-permissions.ts","app/admin/AdminShell.tsx","lib/galactic.ts","tests/galactic-constellation.test.ts"]}

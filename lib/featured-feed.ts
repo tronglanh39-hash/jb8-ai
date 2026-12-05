@@ -3,9 +3,7 @@
  *
  * 现状（2026-12-03 首页修复：静态集只剩 3 篇 top-5 专题）：
  * - 首页资讯精选静态区 = 静态例外文章（STATIC_FEATURED_ARTICLE_SLUGS，
- *   3 篇 top-5 专题）+ 置顶帖（pinned_home = 1，
- *   2026-12-02 起已无置顶帖——原 3 篇官方帖防骗公告 / 新手必读 /
- *   趣社区发帖指南已在 D1 取消置顶，见 community-posts-unpin-20261202.sql）。
+ *   3 篇 top-5 专题）。
  * - 静态例外文章按 slug 直取（getFeaturedArticleCardsBySlugs），不受
  *   publish_at 倒序窗口限制——老文章不会被新文章挤出静态区。
  * - 例外文章（保持静态不动）：top-5-crypto-exchanges-2026（交易所）、
@@ -17,8 +15,8 @@
  *   bc-game-review-2026）2026-12-03 起不再置顶：以普通文章流入实时流
  *   （按 publish_at 排序，超 FEATURED_LIVE_LIMIT 后老化），不另加显式排除。
  * - 平台动态（2026-12-02 接入，用户定）：已发布 evaluation_updates
- *   （status='published' 且 kind='official'）进入实时流，与文章、官方帖
- *   三路合并按 date DESC 取前 FEATURED_LIVE_LIMIT 条；动态按语种取译文
+ *   （status='published' 且 kind='official'）进入实时流，与文章
+ *   两路合并按 date DESC 取前 FEATURED_LIVE_LIMIT 条；动态按语种取译文
  *   （evaluation_update_translations，迁移 080，Workers AI 入库时译，
  *   缺译文回退原文），全语种进流；动态卡片整卡外链官方原文
  *   （sourceUrl = evaluation_updates.url，空时回退平台详情页
@@ -30,13 +28,11 @@
  * app/api/home/featured/stream/route.ts 与 components/home/FeaturedLive.tsx。
  *
  * 自动发布链路（用户 2026-12-01 追加规则，全自动、无人工审核）：
- * - 文章/官方帖经现有管理端发布流程进入 published 态后即自动进入本流，
+ * - 文章经现有管理端发布流程进入 published 态后即自动进入本流，
  *   不设人工审核关卡；过滤失败的内容不发布。
  * - 自动过滤 = 去重（slug/id + 标题去重，复用 cms-store 的口径）+
  *   广告过滤（isFeaturedAd：结构性判定——空标题、纯链接、legal 分类）。
  *   内容源为团队撰写的编辑内容与官方公告，本身不含广告；过滤是安全网。
- * - 趣社区先发后审规则不动：本流只读 official=1 且 published 的官方帖，
- *   普通用户帖不进资讯精选。
  *
  * 研报日报（2026-12-04，Gate Research 日报 update:193 呈现层错位）：
  * 日报回顾前一日行情，标题/摘要里的 24h 涨跌数字以昨日收盘为基准，
@@ -74,27 +70,27 @@ export const STATIC_FEATURED_ARTICLE_SLUGS: readonly string[] = [
 ];
 
 export interface FeaturedFeedItem {
-  /** 唯一键：article:<slug> 或 post:<id> 或 update:<id>（三表 id 空间不同，前缀防碰撞）。 */
+  /** 唯一键：article:<slug> 或 update:<id>（两表 id 空间不同，前缀防碰撞）。 */
   key: string;
-  kind: "article" | "post" | "update";
+  kind: "article" | "update";
   title: string;
   summary: string;
-  /** 文章 featured_image；官方帖取 images 首张；动态取 media_url，无图为 null。 */
+  /** 文章 featured_image；动态取 media_url，无图为 null。 */
   imageUrl: string | null;
-  /** 发布时间（文章 publish_at / 帖子 created_at / 动态 published_at，ISO 文本，可字典序比较）。 */
+  /** 发布时间（文章 publish_at / 动态 published_at，ISO 文本，可字典序比较）。 */
   date: string;
-  /** 站内路径（不含语言前缀）：articles/<slug> 或 community 或 platform/<slug>。 */
+  /** 站内路径（不含语言前缀）：articles/<slug> 或 platform/<slug>。 */
   path: string;
-  /** 动态的官方原文链接（evaluation_updates.url）；文章/帖子不用。为空时卡片回退平台详情页。 */
+  /** 动态的官方原文链接（evaluation_updates.url）；文章不用。为空时卡片回退平台详情页。 */
   sourceUrl?: string | null;
   category: string;
-  /** 动态卡片眉标：平台显示名（platforms.name，查不到回退 slug）；文章/帖子不用。 */
+  /** 动态卡片眉标：平台显示名（platforms.name，查不到回退 slug）；文章不用。 */
   platformName?: string | null;
   /**
    * 研报日报（如 Gate Research 日报）：回顾前一日行情，标题/摘要里的
    * 24h 涨跌数字以昨日收盘为基准，不是实时快讯。展示层据此打标签、
    * 标覆盖日、超 2 小时降权（见 isResearchDaily / demoteStaleResearchDaily）。
-   * 仅动态（kind="update"）可能为 true；文章/帖子不用。
+   * 仅动态（kind="update"）可能为 true；文章不用。
    */
   isResearchDaily?: boolean;
 }
@@ -192,9 +188,8 @@ export function dedupeFeaturedItems<T extends { key: string }>(items: readonly T
  * 实时流的已发布文章（静态例外 slug 除外）+ 静态例外文章的标题集合。
  * 复用 getPublishedCmsArticles（只读 published 行、排除 legal 分类、
  * 无已发布翻译的行跳过）；再按 slug 去重、广告过滤。
- * staticTitles 用于去重：与静态例外文章同题的官方帖不进实时流
- *（原首页 excludePostsMatchingArticles 是拿全部文章比对的，否则
- * 静态文章与同题帖子会同时出现）。
+ * staticTitles 用于去重：与静态例外文章同题的动态不进实时流
+ *（否则静态文章与同题动态会同时出现）。
  */
 async function getPublishedFeaturedArticles(
   db: D1Like,
@@ -273,7 +268,7 @@ interface FeaturedUpdateRow {
 /**
  * 实时流的已发布平台动态（evaluation_updates）。
  * 只读 status='published' 且 kind='official' 的动态：热帖（kind='hot'，非官方渠道）
- * 不进首页精选（与官方帖只读 official=1 同口径）。全语种进流：标题/摘要按
+ * 不进首页精选（只读官方渠道动态）。全语种进流：标题/摘要按
  * 请求语种取 evaluation_update_translations 的 published 行（迁移 080，
  * Workers AI 入库时译），缺行回退原文（读路径绝不调翻译）。
  * 卡片整卡外链官方原文（sourceUrl = evaluation_updates.url）；sourceUrl 为空时
@@ -362,11 +357,11 @@ export async function getLiveFeaturedUpdates(
 /**
  * 实时流当前列表（文章 + 平台动态，按 date DESC 合并、去重、去标题重复）。
  * 与首页 OfficialSection 的口径一致：与文章同题的动态不重复出现
- *（优先级：文章 > 动态）。2026-12-05 阶段 1 起官方帖一路已下线。
+ *（优先级：文章 > 动态）。
  *
  * opts.channel（资讯频道 slug，如 casino/exchange/dex）：给定时只取该频道——
  * 文章按 category=频道过滤；动态按频道→module 过滤（无对应 module 的频道
- * 不取动态）。不传 channel 时行为与原来完全一致（除官方帖一路已下线）。
+ * 不取动态）。不传 channel 时取全部频道。
  */
 export async function getLiveFeaturedItems(
   db: D1Like,
@@ -376,8 +371,7 @@ export async function getLiveFeaturedItems(
 ): Promise<FeaturedFeedItem[]> {
   const channel = opts.channel?.trim() || "";
   const updateModule = channel ? channelToUpdateModule(channel) : undefined;
-  // 2026-12-05 趣社区下架阶段 1：官方帖一路已下线（community_posts 不再是
-  // 实时流来源），只剩文章 + 平台动态两路合并。
+  // 只剩文章 + 平台动态两路合并。
   const [{ live: articles, staticTitles }, updates] = await Promise.all([
     getPublishedFeaturedArticles(db, locale, limit, channel || undefined),
     channel && !updateModule

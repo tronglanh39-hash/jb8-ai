@@ -19,7 +19,7 @@ export interface NavItem {
   label: string;
   /** 英文名（规范英文名，供校验与回退用；AD-6 起前台不再渲染英文小字）。 */
   labelEn: string;
-  /** 站内相对路径，如 "/"、"/community"、"/apps"。 */
+  /** 站内相对路径，如 "/"、"/games"、"/apps"。 */
   href: string;
   sortOrder: number;
   visible: boolean;
@@ -29,28 +29,27 @@ export interface NavItem {
 
 export const DEFAULT_NAV_ITEMS: NavItem[] = [
   { id: "home", label: "首页", labelEn: "Home", href: "/", sortOrder: 0, visible: true, devices: "all", authState: "all" },
-  { id: "community", label: "趣社区", labelEn: "Fun Community", href: "/community", sortOrder: 1, visible: true, devices: "all", authState: "all" },
+  { id: "games", label: "JB8 游戏", labelEn: "JB8 Games", href: "/games", sortOrder: 1, visible: true, devices: "all", authState: "all" },
   { id: "apps", label: "Web3 App", labelEn: "Web3 App", href: "/apps", sortOrder: 2, visible: true, devices: "all", authState: "all" },
-  { id: "explorer", label: "区块链浏览器", labelEn: "Blockchain Explorer", href: "/explorer", sortOrder: 3, visible: true, devices: "all", authState: "all" },
 ];
 
 /**
- * 内置导航的各语言大字（与 locales/*.json 的 nav.home / nav.community /
- * nav.apps / nav.explorer 同值；A 组，V3.8 本地化修复）。
+ * 内置导航的各语言大字（与 locales/*.json 的 nav.home / nav.games /
+ * nav.apps 同值；A 组，V3.8 本地化修复）。
  * 无 D1 或 nav_items 为空时，旧实现直接返回中文大字的 DEFAULT_NAV_ITEMS，
- * 导致 /en、/ko 等页顶导航出现“首页 / 趣社区”中文。现按当前语言取默认值。
+ * 导致 /en、/ko 等页顶导航出现“首页 / JB8 游戏”中文。现按当前语言取默认值。
  */
 const DEFAULT_NAV_LABELS: Record<Locale, Record<string, string>> = {
-  "zh-CN": { home: "首页", community: "趣社区", apps: "Web3 App", explorer: "区块链浏览器" },
-  "zh-TW": { home: "首頁", community: "趣社區", apps: "Web3 App", explorer: "區塊鏈瀏覽器" },
-  en: { home: "Home", community: "Fun Community", apps: "Web3 App", explorer: "Blockchain Explorer" },
-  ko: { home: "홈", community: "펀 커뮤니티", apps: "Web3 App", explorer: "블록체인 탐색기" },
-  ja: { home: "ホーム", community: "ファンコミュニティ", apps: "Web3 App", explorer: "ブロックチェーンエクスプローラー" },
-  ar: { home: "الرئيسية", community: "المجتمع", apps: "Web3 App", explorer: "مستكشف البلوك تشين" },
-  th: { home: "หน้าแรก", community: "ชุมชน", apps: "Web3 App", explorer: "ตัวสำรวจบล็อกเชน" },
-  es: { home: "Inicio", community: "Comunidad", apps: "Web3 App", explorer: "Explorador de blockchain" },
-  fr: { home: "Accueil", community: "Communauté", apps: "Web3 App", explorer: "Explorateur de blockchain" },
-  ru: { home: "Главная", community: "Fun-сообщество", apps: "Web3 App", explorer: "Обозреватель блокчейна" },
+  "zh-CN": { home: "首页", games: "JB8 游戏", apps: "Web3 App" },
+  "zh-TW": { home: "首頁", games: "JB8 遊戲", apps: "Web3 App" },
+  en: { home: "Home", games: "JB8 Games", apps: "Web3 App" },
+  ko: { home: "홈", games: "JB8 게임", apps: "Web3 App" },
+  ja: { home: "ホーム", games: "JB8 ゲーム", apps: "Web3 App" },
+  ar: { home: "الرئيسية", games: "ألعاب JB8", apps: "Web3 App" },
+  th: { home: "หน้าแรก", games: "เกม JB8", apps: "Web3 App" },
+  es: { home: "Inicio", games: "Juegos JB8", apps: "Web3 App" },
+  fr: { home: "Accueil", games: "Jeux JB8", apps: "Web3 App" },
+  ru: { home: "Главная", games: "Игры JB8", apps: "Web3 App" },
 };
 
 /** 按语言取内置导航默认值（未知 id 时大字与英文小字均为 id 本身）。 */
@@ -79,9 +78,10 @@ export function defaultNavItems(locale: Locale): NavItem[] {
  *  2026-12-05 文章系统决策包第 3 项（推荐 B，用户定）：新增 articles
  *  （首页「最新文章」模块，最新 6 篇已发布文章），位置在 official
  *  之后、community 之前（migration-090 同步更新已发布排布；
- *  后台排布编辑 LAYOUT_MODULES.home 亦补 articles）。下架 lane 把
- *  community 换 games 后，articles 仍保持在 official 之后。 */
-export const DEFAULT_HOME_LAYOUT = ["search", "partners", "prices", "chains", "rewards", "official", "articles", "community"] as const;
+ *  后台排布编辑 LAYOUT_MODULES.home 亦补 articles）。2026-12-05
+ *  趣社区下架：末位 community 模块位改为 games（位置不变），
+ *  articles 仍保持在 official 之后（D1 已发布排布由迁移 088 同步）。 */
+export const DEFAULT_HOME_LAYOUT = ["search", "partners", "prices", "chains", "rewards", "official", "articles", "games"] as const;
 
 export type HomeModule = (typeof DEFAULT_HOME_LAYOUT)[number];
 
@@ -180,7 +180,8 @@ function parseLabels(raw: string): Record<string, string> {
 }
 
 /**
- * 导航项（4 项：用户 2026-11-30 决定接受 Explorer 入场，早先"导航保持 3 项"作废；
+ * 导航项（3 项：首页 / JB8 游戏 / Web3 App；2026-12-05 趣社区下架，
+ * community 行改 JB8 游戏、explorer 行删；D1 nav_items 行由迁移 088 同步。
  * 顺序与显示由后台 nav_items 控制）。
  * 某语言缺 label 时：中文语言回退 zh-CN，其他语言回退 en，再回退当前语言
  * 的内置默认值——永不向非中文页面漏出中文（A 组，V3.8 本地化修复；

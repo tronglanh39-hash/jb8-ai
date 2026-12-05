@@ -12,7 +12,7 @@ export type AdminRole = "super_admin" | "operator" | "ad_operator" | "editor" | 
 
 export const ROLE_PERMISSIONS: Record<AdminRole, string[]> = {
   super_admin: ["*"],
-  operator: ["platforms", "fun_sites", "ads", "communities", "articles", "translations", "chains", "settings", "audit:read", "dashboard", "seo"],
+  operator: ["platforms", "fun_sites", "ads", "communities", "games", "articles", "translations", "chains", "settings", "audit:read", "dashboard", "seo"],
   ad_operator: ["ads", "affiliate", "dashboard"],
   editor: ["fun_sites", "articles", "translations", "dashboard", "seo"],
   analyst: ["dashboard"],
@@ -33,6 +33,7 @@ export const PERMISSION_LABELS: Record<string, string> = {
   fun_sites: "趣站",
   ads: "广告系统",
   communities: "社区生态",
+  games: "JB8 游戏",
   articles: "文章 CMS",
   translations: "翻译",
   chains: "区块链 API",
@@ -60,12 +61,16 @@ export interface MatrixCell {
 
 export type RoleMatrix = Record<AdminRole, Record<string, MatrixCell>>;
 
-/** 矩阵模块清单：全仓 requireAdmin/guard 实际在用的 12 个权限键（audit:read 归为 audit 模块）。 */
+/** 矩阵模块清单：全仓 requireAdmin/guard 实际在用的 13 个权限键（audit:read 归为 audit 模块）。
+ * communities 键保留（2026-12-05 趣社区下架协调人定）：它守卫保留的
+ * /admin/communities 与 /admin/display-overrides，删了会 403；D1 行删掉
+ * 后该模块即无权限，不回退代码矩阵。 */
 export const ROLE_MATRIX_MODULES: string[] = [
   "dashboard",
   "platforms",
   "fun_sites",
   "communities",
+  "games",
   "articles",
   "translations",
   "ads",

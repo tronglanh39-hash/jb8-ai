@@ -25,14 +25,13 @@ const CJK = /[\u4e00-\u9fff]/;
 const GLOBE_KEYS = [
   "title", "subtitle", "searchPlaceholder", "searchHint", "filterAll", "filterCex",
   "filterCasino", "filterDex", "sunLabel", "sunManual", "sunRealtime", "pause", "resume",
-  "reset", "launchMeteor", "meteorBusy", "meteorLocked", "pausedBadge", "postSuccess", "postFailed",
-  "postsLoadFailed", "top5Asian", "close", "offlineVenues", "onlineRegulation",
+  "reset", "launchMeteor", "meteorBusy", "meteorLocked", "pausedBadge",
+  "top5Asian", "close", "offlineVenues", "onlineRegulation",
   "web3Availability", "groupCasino", "groupCex", "groupDex", "groupRestricted",
   "groupUnconfirmed", "restrictedBadge", "unconfirmedBadge", "noneInGroup", "web3Loading",
-  "communityPosts", "loading", "noPosts", "likes", "postReview", "checkingLogin",
-  "loginToPost", "yourRating", "postTitlePh", "postBodyPh", "postSubmit", "posting",
-  "postInvalid", "score", "noScore", "lastVerified", "about", "noDescription",
-  "viewReview", "viewCommunity", "officialSite", "fallbackOffline", "fallbackOnline",
+  "loading",
+  "score", "noScore", "lastVerified", "about", "noDescription",
+  "viewReview", "officialSite", "fallbackOffline", "fallbackOnline",
 ];
 
 describe("G11：33 家硬上限与黑名单（写路径服务端校验）", () => {
@@ -189,10 +188,9 @@ describe("177 国名单（TopoJSON 生成）", () => {
 });
 
 describe("10 语种 globe 词条齐全", () => {
-  // followup 改写原因：手动发射被拒新增 meteorBusy 词条
-  // （GlobeSection 按钮“飞行中，稍后再试”），57→58。
-  it("58 键全量、键集一致、无空值", () => {
-    expect(GLOBE_KEYS).toHaveLength(58);
+  // 趣社区下架阶段 2（2026-12-05）：社区帖子/发帖 16 键随地球仪帖子区下线，58→42。
+  it("42 键全量、键集一致、无空值", () => {
+    expect(GLOBE_KEYS).toHaveLength(42);
     let base: string[] | null = null;
     for (const locale of LOCALES) {
       const dict = JSON.parse(

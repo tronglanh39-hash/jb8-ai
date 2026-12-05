@@ -10,8 +10,8 @@ import { getAdminDict, resolveAdminLocale } from "@/lib/admin-i18n";
 import { LUMINOUS_LOGO_URL } from "@/lib/brand-assets";
 
 const LOCALES = ["zh-CN", "zh-TW", "en", "ko", "ja", "ar", "th", "es", "fr", "ru"];
-const TEXT_PAGES = ["home", "apps", "community", "explorer", "auth", "account", "footer", "common", "brand", "legal", "popup", "search"];
-const LAYOUT_PAGES = ["home", "apps", "community", "explorer"] as const;
+const TEXT_PAGES = ["home", "apps", "explorer", "auth", "account", "footer", "common", "brand", "legal", "popup", "search"];
+const LAYOUT_PAGES = ["home", "apps", "explorer"] as const;
 
 interface SiteText { id: string; page: string; key: string; locale: string; value: string; status: string; updated_by: string; updated_at: string }
 interface CatalogItem { page: string; key: string; label: string }
@@ -494,7 +494,7 @@ function NavTab({ run, setErr, setOk, bindTabGuard, onTabChange }: { run: <T>(fn
                 <Btn kind="subtle" onClick={() => void move(n, 1)} disabled={i === items.length - 1}>↓</Btn>
                 <Btn kind="subtle" onClick={() => startEdit(n)}>{t.edit}</Btn>
                 <Btn kind="subtle" onClick={() => void toggleVisible(n)}>{n.visible === 1 ? t.hide : t.show}</Btn>
-                <Btn kind="danger" onClick={() => setConfirm(n)} disabled={["home", "community", "apps"].includes(n.id)}>{t.del}</Btn>
+                <Btn kind="danger" onClick={() => setConfirm(n)} disabled={["home", "apps"].includes(n.id)}>{t.del}</Btn>
               </span>,
             ])}
           />
@@ -1041,7 +1041,6 @@ function BrandTab({ run, setErr, setOk, bindTabGuard, onTabChange }: { run: <T>(
                   </button>
                 ))}
               </div>
-              <p className="mt-2 text-xs text-zinc-500">{t.communityLangNote}</p>
             </div>
             <p className="text-xs text-zinc-500">
               {t.clearLangMemoryNote}

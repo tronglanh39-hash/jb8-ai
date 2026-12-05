@@ -4,12 +4,14 @@ import { getDb } from "@/lib/d1";
 import { edgeCacheGet, edgeCachePut } from "@/lib/edge-cache";
 import { LOCALES } from "@/lib/i18n";
 import { getLegalSlugs } from "@/lib/legal-content";
+import { buildGameSitemapEntries } from "@/lib/games-seo";
 import { SITE_URL, pageAlternates } from "@/lib/seo";
 
-// Sitemap（V3.8）：十语言首页 + Web3 App 总览及 4 个类目 + 趣社区列表页 +
-// 评测 hub + 品牌总览 + 法律页 +
+// Sitemap（V3.8）：十语言首页 + Web3 App 总览及 4 个类目 + JB8 游戏列表页 +
+// 游戏详情页 + 评测 hub + 品牌总览 + 法律页 +
 // 全部平台详情（均按语言展开），每条 URL 带全语言 hreflang alternates 与 canonical（自身）。
-// 2026-12-05 趣社区下架阶段 1：社区帖子详情已不再收录。
+// 2026-12-05 趣社区下架阶段 2：/community 列表页条目已移除（路由随 A lane 删除），
+// 社区帖子详情自阶段 1 起已不再收录；游戏条目由 lib/games-seo.ts 接线。
 // 旧路由已下线，不再收录：/category/**（→ /apps）、/sites/**（→ /community）、
 // /news/**（→ /community，由 C 组 301）。
 // 平台 slug 从 D1（lib/content.ts）实时读，无 D1 绑定时回退静态种子；
@@ -18,7 +20,7 @@ import { SITE_URL, pageAlternates } from "@/lib/seo";
 // 只含 status='published' 且未删除、非 legal 的行），12-03 起发布的
 // Phase B 文章自动进 sitemap，不再写死 slug；草稿/已删/legal 不进。
 // lastmod（2026-12-01，SEO 走查 P4）：一律用行真实时间（平台 updated_at、
-// 文章 updated_at ?? publish_at），静态页（首页/总览/类目/趣社区/浏览器/
+// 文章 updated_at ?? publish_at），静态页（首页/总览/类目/JB8 游戏/浏览器/
 // 文章索引）无行时间，不输出 lastmod，不再用请求时时间戳。
 
 export const dynamic = "force-dynamic";
@@ -80,13 +82,13 @@ async function buildSitemapEntries(): Promise<MetadataRoute.Sitemap> {
   const entries: MetadataRoute.Sitemap = [];
 
   const db = getDb();
-  // 2026-12-05 趣社区下架阶段 1：社区帖子详情不再进 sitemap
-  //（listPublishedPosts / community_posts 已下线；/community 列表页条目
-  // 本身随路由保留，阶段 2 删路由时一并移除）。
-  const [platforms, articles, legalSlugs] = await Promise.all([
+  // 2026-12-05 趣社区下架阶段 2：/community 列表页条目随路由删除一并移除；
+  // 游戏条目（列表页 + 已发布游戏详情页，全语种）由 lib/games-seo.ts 接线。
+  const [platforms, articles, legalSlugs, gameEntries] = await Promise.all([
     getPlatforms("zh-CN"),
     getArticles("zh-CN"),
     getLegalSlugs(db),
+    buildGameSitemapEntries(db),
   ]);
 
   for (const locale of LOCALES) {
@@ -110,12 +112,6 @@ async function buildSitemapEntries(): Promise<MetadataRoute.Sitemap> {
         alternates: { languages: alternatesFor(`/apps/${type}`) },
       });
     }
-    entries.push({
-      url: `${SITE_URL}/${locale}/community`,
-      changeFrequency: "daily",
-      priority: 0.8,
-      alternates: { languages: alternatesFor("/community") },
-    });
     // 区块链浏览器首页（2026-12-01 CTO 定夺）：十语言展开，带全语言 hreflang。
     // 只收首页；?chain= 与地址/交易/区块结果页（动态无限页）不进 sitemap。
     entries.push({
@@ -174,6 +170,19 @@ async function buildSitemapEntries(): Promise<MetadataRoute.Sitemap> {
         alternates: { languages: alternatesFor(`/platform/${p.slug}`) },
       });
     }
+  }
+
+  // JB8 游戏（2026-12-05 趣社区下架阶段 2 + 阶段 3 整合）：
+  // 列表页 /games（10 语种，daily/0.8）+ 已发布游戏详情页（weekly/0.7）；
+  // 空库时只出 10 条列表页条目，绝不编造游戏 URL。
+  for (const g of gameEntries) {
+    const isList = g.path === "/games";
+    entries.push({
+      url: `${SITE_URL}/${g.locale}${g.path}`,
+      changeFrequency: isList ? "daily" : "weekly",
+      priority: isList ? 0.8 : 0.7,
+      alternates: { languages: alternatesFor(g.path) },
+    });
   }
 
   return entries;

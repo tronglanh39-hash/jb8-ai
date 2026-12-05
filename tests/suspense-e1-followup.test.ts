@@ -20,7 +20,6 @@ const read = (rel: string) => fs.readFileSync(path.join(process.cwd(), rel), "ut
 const DETAIL = "app/[locale]/platform/[slug]/page.tsx";
 const REVIEW = "app/[locale]/platform/[slug]/ReviewSection.tsx";
 const ARTICLE = "app/[locale]/articles/[slug]/page.tsx";
-const COMMUNITY = "app/[locale]/community/page.tsx";
 const APPS = "app/[locale]/apps/page.tsx";
 
 /** 去注释源码：断言只看代码，避免历史注释误触发。 */
@@ -91,21 +90,20 @@ describe("E1 同款 Suspense 隔离（文章页 slot D）", () => {
   });
 });
 
-describe("社区/App 骨架屏调查（③：不同原因，不修）", () => {
-  it("两页均无 headers()/AdSlot，不存在 E1 同款读数", () => {
-    for (const f of [COMMUNITY, APPS]) {
+describe("App 骨架屏调查（③：不同原因，不修；趣社区页已随阶段 2 删除）", () => {
+  it("App 页无 headers()/AdSlot，不存在 E1 同款读数", () => {
+    for (const f of [APPS]) {
       const src = read(f);
       expect(src).not.toContain("headers()");
       expect(src).not.toContain("AdSlot");
     }
   });
 
-  it("两页均为显式 force-dynamic，且动态来自 searchParams/会话读数", () => {
-    for (const f of [COMMUNITY, APPS]) {
+  it("App 页为显式 force-dynamic，且动态来自 searchParams/会话读数", () => {
+    for (const f of [APPS]) {
       const src = read(f);
       expect(src).toContain('export const dynamic = "force-dynamic";');
       expect(src).toContain("await searchParams");
     }
-    expect(read(COMMUNITY)).toContain("getSessionUser(db)");
   });
 });

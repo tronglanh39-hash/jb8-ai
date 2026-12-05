@@ -143,7 +143,7 @@ export async function getFullMatrix(db: D1Like): Promise<{ matrix: RoleMatrix; s
     matrix[role] = r.matrix;
     if (r.source === "code") source = "code";
   }
-  // 补全：库模式下各行只含表里有的模块，缺的模块补“无权限”，保证 5×12 完整。
+  // 补全：库模式下各行只含表里有的模块，缺的模块补“无权限”，保证 5×13 完整。
   const full = codeMatrix();
   for (const role of Object.keys(ROLE_PERMISSIONS) as AdminRole[]) {
     for (const mod of Object.keys(full[role])) {

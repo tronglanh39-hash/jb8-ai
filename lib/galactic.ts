@@ -16,7 +16,7 @@
  *
  * 颜色：节点色只取 GALAXY_COLORS 的键（与 app/globals.css @theme
  * 的 --color-galaxy-* token 同值），不在本文件写死色值。
- * 入口卡片三色映射：趣社区→紫 dex、Web3 App→蓝 cex、区块链浏览器
+ * 入口卡片三色映射：JB8 游戏→紫 dex、Web3 App→蓝 cex、区块链浏览器
  * →青绿 eco；搜索框中枢→淡金 gold；侧边点缀→冰蓝 starIce。
  */
 import { GALAXY_COLORS, type GalaxyIntensity } from "@/components/galactic/galactic.config";
@@ -24,7 +24,7 @@ import { GALAXY_COLORS, type GalaxyIntensity } from "@/components/galactic/galac
 /** 节点锚点：它在 Hero 里指引什么（导航锚点，不是链）。 */
 export type ConstellationAnchor =
   | "search" // 搜索框中枢
-  | "community" // 趣社区入口卡片
+  | "games" // JB8 游戏入口卡片
   | "apps" // Web3 App 入口卡片
   | "explorer" // 区块链浏览器入口卡片
   | "margin"; // 两侧留白点缀（无入口指向，纯氛围）
@@ -89,7 +89,7 @@ export const CONSTELLATION_LAYOUT_WIDE: ConstellationLayout = {
     { id: "side-tr", anchor: "margin", colorKey: "cex", size: 1.0, nx: 0.93, ny: 0.22 },
     { id: "side-mr", anchor: "margin", colorKey: "gold", size: 0.8, nx: 0.88, ny: 0.48 },
     { id: "side-br", anchor: "margin", colorKey: "eco", size: 0.8, nx: 0.94, ny: 0.72 },
-    { id: "card-community", anchor: "community", colorKey: "dex", size: 1.1, nx: 0.322, ny: 0.745 },
+    { id: "card-games", anchor: "games", colorKey: "dex", size: 1.1, nx: 0.322, ny: 0.745 },
     { id: "card-apps", anchor: "apps", colorKey: "cex", size: 1.1, nx: 0.5, ny: 0.745 },
     { id: "card-explorer", anchor: "explorer", colorKey: "eco", size: 1.1, nx: 0.678, ny: 0.745 },
   ],
@@ -98,9 +98,9 @@ export const CONSTELLATION_LAYOUT_WIDE: ConstellationLayout = {
     { id: "lane-l2", from: "side-ml", to: "side-bl", kind: "guide", note: "左侧留白纵向引导线，装饰引导、非数据关系", bow: -0.02 },
     { id: "lane-r1", from: "side-tr", to: "side-mr", kind: "guide", note: "右侧留白纵向引导线，装饰引导、非数据关系", bow: 0.02 },
     { id: "lane-r2", from: "side-mr", to: "side-br", kind: "guide", note: "右侧留白纵向引导线，装饰引导、非数据关系", bow: 0.02 },
-    { id: "lane-g1", from: "side-ml", to: "card-community", kind: "guide", note: "左侧留白引向趣社区卡片顶缘，装饰引导、非数据关系", bow: 0.03 },
+    { id: "lane-g1", from: "side-ml", to: "card-games", kind: "guide", note: "左侧留白引向 JB8 游戏卡片顶缘，装饰引导、非数据关系", bow: 0.03 },
     { id: "lane-g2", from: "side-mr", to: "card-explorer", kind: "guide", note: "右侧留白引向区块链浏览器卡片顶缘，装饰引导、非数据关系", bow: -0.03 },
-    { id: "lane-g3", from: "card-community", to: "card-apps", kind: "guide", note: "卡片顶缘横向引导线，装饰引导、非数据关系", bow: 0.02 },
+    { id: "lane-g3", from: "card-games", to: "card-apps", kind: "guide", note: "卡片顶缘横向引导线，装饰引导、非数据关系", bow: 0.02 },
     { id: "lane-g4", from: "card-apps", to: "card-explorer", kind: "guide", note: "卡片顶缘横向引导线，装饰引导、非数据关系", bow: 0.02 },
   ],
 };
@@ -119,7 +119,7 @@ export const CONSTELLATION_LAYOUT_NARROW: ConstellationLayout = {
     { id: "edge-tr", anchor: "margin", colorKey: "cex", size: 1.0, nx: 0.975, ny: 0.14 },
     { id: "edge-mr", anchor: "margin", colorKey: "gold", size: 0.8, nx: 0.975, ny: 0.5 },
     { id: "edge-br", anchor: "margin", colorKey: "dex", size: 0.8, nx: 0.975, ny: 0.86 },
-    { id: "card-community", anchor: "community", colorKey: "dex", size: 1.1, nx: 0.25, ny: 0.64 },
+    { id: "card-games", anchor: "games", colorKey: "dex", size: 1.1, nx: 0.25, ny: 0.64 },
     { id: "card-apps", anchor: "apps", colorKey: "cex", size: 1.1, nx: 0.75, ny: 0.64 },
     { id: "card-explorer", anchor: "explorer", colorKey: "eco", size: 1.1, nx: 0.5, ny: 0.898 },
   ],
@@ -128,9 +128,9 @@ export const CONSTELLATION_LAYOUT_NARROW: ConstellationLayout = {
     { id: "lane-l2", from: "edge-ml", to: "edge-bl", kind: "guide", note: "左侧边距纵向引导线，装饰引导、非数据关系", bow: -0.01 },
     { id: "lane-r1", from: "edge-tr", to: "edge-mr", kind: "guide", note: "右侧边距纵向引导线，装饰引导、非数据关系", bow: 0.01 },
     { id: "lane-r2", from: "edge-mr", to: "edge-br", kind: "guide", note: "右侧边距纵向引导线，装饰引导、非数据关系", bow: 0.01 },
-    { id: "lane-g1", from: "edge-ml", to: "card-community", kind: "guide", note: "左侧边距引向趣社区卡片顶缘，装饰引导、非数据关系", bow: 0.02 },
+    { id: "lane-g1", from: "edge-ml", to: "card-games", kind: "guide", note: "左侧边距引向 JB8 游戏卡片顶缘，装饰引导、非数据关系", bow: 0.02 },
     { id: "lane-g2", from: "edge-mr", to: "card-apps", kind: "guide", note: "右侧边距引向 Web3 App 卡片顶缘，装饰引导、非数据关系", bow: -0.02 },
-    { id: "lane-g3", from: "card-community", to: "card-apps", kind: "guide", note: "卡片顶缘横向引导线，装饰引导、非数据关系", bow: 0.015 },
+    { id: "lane-g3", from: "card-games", to: "card-apps", kind: "guide", note: "卡片顶缘横向引导线，装饰引导、非数据关系", bow: 0.015 },
     { id: "lane-g4", from: "edge-bl", to: "card-explorer", kind: "guide", note: "左下边距引向区块链浏览器卡片顶缘，装饰引导、非数据关系", bow: 0.02 },
     { id: "lane-g5", from: "edge-br", to: "card-explorer", kind: "guide", note: "右下边距引向区块链浏览器卡片顶缘，装饰引导、非数据关系", bow: -0.02 },
   ],

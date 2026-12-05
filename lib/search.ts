@@ -202,27 +202,21 @@ export function validateSearchWeightSetting(key: string, raw: string): string | 
 
 /* ------------------------------------------------------------------ */
 /* 站内搜索后台配置（F 组 2026-11-26，E 组 G8：最小配置入口）            */
-/* system_settings 四键（后台 /admin/settings「站内搜索」区）：           */
+/* system_settings 两键（后台 /admin/settings「站内搜索」区）：           */
 /* - search_scope_platforms：站内搜索是否搜平台（"1"/"0"，默认 1）；      */
-/* - search_scope_community：是否搜趣社区帖子（"1"/"0"，默认 1）；        */
-/* - search_limit_platforms：平台结果上限（1–50，默认 20）；             */
-/* - search_limit_community：帖子结果上限（1–50，默认 20）。             */
+/* - search_limit_platforms：平台结果上限（1–50，默认 20）。             */
 /* 匹配权重见上（F3 N12，search_weight_* 与 search_bonus_*，默认见             */
 /* DEFAULT_SEARCH_WEIGHTS）。未配/非法值回默认。                          */
 /* ------------------------------------------------------------------ */
 
 export interface SearchConfig {
   platformsEnabled: boolean;
-  communityEnabled: boolean;
   limitPlatforms: number;
-  limitCommunity: number;
 }
 
 export const DEFAULT_SEARCH_CONFIG: SearchConfig = {
   platformsEnabled: true,
-  communityEnabled: true,
   limitPlatforms: 20,
-  limitCommunity: 20,
 };
 
 function parseSearchLimit(raw: string | null, fallback: number): number {
@@ -232,17 +226,13 @@ function parseSearchLimit(raw: string | null, fallback: number): number {
 
 /** 读站内搜索配置（system_settings search_*）：无 D1/无键/非法值时回默认。 */
 export async function getSearchConfig(db: D1Like | null): Promise<SearchConfig> {
-  const [scopeP, scopeC, limP, limC] = await Promise.all([
+  const [scopeP, limP] = await Promise.all([
     getSetting(db, "search_scope_platforms"),
-    getSetting(db, "search_scope_community"),
     getSetting(db, "search_limit_platforms"),
-    getSetting(db, "search_limit_community"),
   ]);
   return {
     platformsEnabled: scopeP !== "0",
-    communityEnabled: scopeC !== "0",
     limitPlatforms: parseSearchLimit(limP, DEFAULT_SEARCH_CONFIG.limitPlatforms),
-    limitCommunity: parseSearchLimit(limC, DEFAULT_SEARCH_CONFIG.limitCommunity),
   };
 }
 

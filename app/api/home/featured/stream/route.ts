@@ -187,14 +187,11 @@ export async function GET(req: Request) {
       };
 
       /**
-       * 轻量水位：已发布文章 MAX(publish_at)/COUNT + 官方帖
-       * MAX(created_at)/COUNT（静态例外与置顶帖已排除在水位外）+
-       * 已发布官方平台动态 MAX(published_at)/COUNT（全语种；动态按语种
-       * 取译文、缺译文回退原文，见 lib/featured-feed.ts；
-       * 动态水位查询自带 try/catch，缺表时当 0，不拖垮另两路）。
+       * 轻量水位：已发布文章 MAX(publish_at)/COUNT（静态例外文章已排除
+       * 在水位外）+ 已发布官方平台动态 MAX(published_at)/COUNT（全语种；
+       * 动态按语种取译文、缺译文回退原文，见 lib/featured-feed.ts；
+       * 动态水位查询自带 try/catch，缺表时当 0，不拖垮另一路）。
        * channel 给定时水位同口径过滤：文章按 category、动态按 module。
-       * 2026-12-05 趣社区下架阶段 1：官方帖水位一路已下线
-       *（community_posts 不再是实时流来源）。
        *
        * D1 读量压降（2026-12-05，D1 当日读量 90.9% 告警）：
        * COUNT(*) 每轮询扫全量已发布行（文章约 195 行 + 动态约 257 行，

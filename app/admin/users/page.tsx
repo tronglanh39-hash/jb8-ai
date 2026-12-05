@@ -8,7 +8,6 @@ import { getAdminDict, resolveAdminLocale } from "@/lib/admin-i18n";
 
 interface AdminUser { id: string; email: string; display_name: string; role: string; status: string; created_at: string; last_login_at: string | null; mfa_enabled?: number | boolean }
 interface FrontUser { id: string; provider: string; provider_id: string; email: string | null; display_name: string; status: string; created_at: string }
-interface BanRow { id: string; user_id?: string; ip_hash?: string; reason: string; expires_at: string | null; created_by: string; created_at: string; revoked_at: string | null }
 interface LoginLog { id: string; actor_email: string; action: string; ip: string; created_at: string }
 interface DeletionRequest { id: string; user_id: string; email: string; reason: string; status: string; created_at: string; processed_at: string | null; processed_by: string | null; processed_by_email: string | null; note: string | null; display_name?: string | null; user_status?: string | null }
 interface Providers { google: { configured: boolean; env: string[] }; telegram: { configured: boolean; env: string[] }; email: { configured: boolean } }
@@ -21,7 +20,7 @@ interface FrontUserStats {
 /** 角色枚举值（types.ts / D1 口径）；展示名走词典顶层 roles 区。 */
 const ROLE_VALUES = ["super_admin", "operator", "ad_operator", "editor", "analyst"];
 
-/** 用户与登录：管理员账号 CRUD（仅 super_admin）+ 前台注册用户只读/启停 + 封禁记录 + 登录历史 + 注销申请受理（F2 N16）。 */
+/** 用户与登录：管理员账号 CRUD（仅 super_admin）+ 前台注册用户只读/启停 + 登录历史 + 注销申请受理（F2 N16）。 */
 export default function AdminUsersPage() {
   const adminLocale = resolveAdminLocale();
   // 词典取自模块级常量 ADMIN_I18N，同一语言下引用恒定；useMemo 让 React Compiler
@@ -30,10 +29,9 @@ export default function AdminUsersPage() {
   const roles = useMemo(() => getAdminDict(adminLocale).roles, [adminLocale]);
   const roleLabel = (v: string) => roles[v] ?? v;
   const roleOptions = ROLE_VALUES.map((value) => ({ value, label: roleLabel(value) }));
-  const [tab, setTab] = useState<"admin" | "user" | "bans" | "deletion">("admin");
+  const [tab, setTab] = useState<"admin" | "user" | "deletion">("admin");
   const [admins, setAdmins] = useState<PageData<AdminUser> | null>(null);
   const [users, setUsers] = useState<(PageData<FrontUser> & { stats?: FrontUserStats }) | null>(null);
-  const [bans, setBans] = useState<{ userBans: BanRow[]; ipBans: BanRow[] } | null>(null);
   const [loginLogs, setLoginLogs] = useState<PageData<LoginLog> | null>(null);
   const [providers, setProviders] = useState<Providers | null>(null);
   const [page, setPage] = useState(1);
@@ -110,23 +108,6 @@ export default function AdminUsersPage() {
       setLoading(false);
     }
   }, [page, t.loadFailed]);
-  const loadBans = useCallback(async () => {
-    setLoadErr("");
-    setLoading(true);
-    try {
-      const [u, i] = await Promise.all([
-        api<PageData<BanRow>>("/api/admin/community/bans?kind=user&limit=100"),
-        api<PageData<BanRow>>("/api/admin/community/bans?kind=ip&limit=100"),
-      ]);
-      setBans({ userBans: u.items, ipBans: i.items });
-    } catch (e) {
-      // /api/admin/community/bans 已交付（GET 导出存在，GET 永不返回 404），404 分支已死，故不再区分。
-      setLoadErr(e instanceof Error ? e.message : t.loadFailed);
-      setBans(null);
-    } finally {
-      setLoading(false);
-    }
-  }, [t.loadFailed]);
   const loadLoginLogs = useCallback(async () => {
     setLoginLogsErr("");
     try {
@@ -153,8 +134,7 @@ export default function AdminUsersPage() {
       run(loadProviders);
     } else if (tab === "user") run(loadUsers);
     else if (tab === "deletion") run(loadDeletion);
-    else run(loadBans);
-  }, [tab, loadAdmins, loadUsers, loadBans, loadDeletion, loadLoginLogs, loadProviders, run]);
+  }, [tab, loadAdmins, loadUsers, loadDeletion, loadLoginLogs, loadProviders, run]);
 
   async function createAdmin(e: React.FormEvent) {
     e.preventDefault();
@@ -248,7 +228,6 @@ export default function AdminUsersPage() {
       <div className="mt-4 flex flex-wrap gap-2">
         <Btn kind={tab === "admin" ? "primary" : "subtle"} onClick={() => guard(() => { setTab("admin"); setPage(1); })}>{t.tabAdmin}</Btn>
         <Btn kind={tab === "user" ? "primary" : "subtle"} onClick={() => guard(() => { setTab("user"); setPage(1); })}>{t.tabUser}</Btn>
-        <Btn kind={tab === "bans" ? "primary" : "subtle"} onClick={() => guard(() => { setTab("bans"); setPage(1); })}>{t.tabBans}</Btn>
         <Btn kind={tab === "deletion" ? "primary" : "subtle"} onClick={() => guard(() => { setTab("deletion"); setPage(1); })}>{t.tabDeletion}</Btn>
       </div>
       <Err text={err} />
@@ -457,47 +436,6 @@ export default function AdminUsersPage() {
               </div>
             </form>
           ) : null}
-        </>
-      ) : null}
-      {tab === "bans" ? (
-        <>
-          {loading ? (
-            <>
-              <Section title={t.bansUserTitle} desc={t.bansUserDesc}>
-                <Table headers={[t.colUserId, t.colReason, t.colExpires, t.colStatus, t.colOperator]} rows={[]} loading />
-              </Section>
-              <Section title={t.bansIpTitle} desc={t.bansIpDesc}>
-                <Table headers={[t.colIpHash, t.colReason, t.colExpires, t.colStatus, t.colOperator]} rows={[]} loading />
-              </Section>
-            </>
-          ) : loadErr ? (
-            <div className="mt-6">
-              <ErrorState text={loadErr} onRetry={() => void loadBans()} />
-            </div>
-          ) : (
-            <>
-              <Section title={t.bansUserCount(bans?.userBans.length ?? 0)} desc={t.bansUserDesc}>
-                {bans && bans.userBans.length > 0 ? (
-                  <Table
-                    headers={[t.colUserId, t.colReason, t.colExpires, t.colStatus, t.colOperator]}
-                    rows={bans.userBans.map((b) => [b.user_id ?? "—", <span key="r" className="block max-w-64 truncate">{b.reason}</span>, b.expires_at ? b.expires_at.slice(0, 19).replace("T", " ") : t.permanent, <StatusPill key="s" text={b.revoked_at ? t.banRevoked : t.banActive} />, b.created_by || "—"])}
-                  />
-                ) : (
-                  <EmptyState title={t.emptyUserBansTitle} desc={t.emptyUserBansDesc} />
-                )}
-              </Section>
-              <Section title={t.bansIpCount(bans?.ipBans.length ?? 0)} desc={t.bansIpDesc}>
-                {bans && bans.ipBans.length > 0 ? (
-                  <Table
-                    headers={[t.colIpHash, t.colReason, t.colExpires, t.colStatus, t.colOperator]}
-                    rows={bans.ipBans.map((b) => [String(b.ip_hash ?? "").slice(0, 16) + "…", <span key="r" className="block max-w-64 truncate">{b.reason}</span>, b.expires_at ? b.expires_at.slice(0, 19).replace("T", " ") : t.permanent, <StatusPill key="s" text={b.revoked_at ? t.banRevoked : t.banActive} />, b.created_by || "—"])}
-                  />
-                ) : (
-                  <EmptyState title={t.emptyIpBansTitle} desc={t.emptyIpBansDesc} />
-                )}
-              </Section>
-            </>
-          )}
         </>
       ) : null}
       <p className="mt-4 text-sm text-zinc-400">{t.footerNote}</p>

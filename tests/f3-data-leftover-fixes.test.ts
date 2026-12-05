@@ -255,7 +255,6 @@ describe("F3 C3：下线站 affiliate 清理与 404 路由组", () => {
       "app/[locale]/platform/[slug]/page.tsx",
       "app/[locale]/apps/[category]/page.tsx",
       "app/[locale]/legal/[page]/page.tsx",
-      "app/[locale]/community/[id]/page.tsx",
     ]) {
       expect(fs.readFileSync(path.join(process.cwd(), p), "utf8")).toContain("notFound()");
     }

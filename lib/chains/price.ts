@@ -118,6 +118,14 @@ export interface PriceResult {
   sources: Record<string, string>;
   fetchedAt: string;
   /**
+   * 数据真实时间（2026-12-05 首页冻结修复，修复 D 口径扩展到引擎四源）：
+   * 各币种中位数出自的源响应里最旧的 Date/Age 头时间。取数动作新鲜但
+   * 响应本身是旧的时，本字段比 fetchedAt 更旧；调用方据此标 stale、
+   * updatedAt 取本字段而非取数时刻。无 Date/Age 头时缺省（按旧口径处理）。
+   * 缓存/边缘命中时随结果原样返回（时间点而非时长，缓存后仍正确）。
+   */
+  dataDate?: string | null;
+  /**
    * 本次取数逐源失败明细（2026-12-04 行情韧性观测）：源/HTTP 状态/耗时，
    * 无 URL、无敏感信息。缓存/边缘命中时无新取数，本字段缺省。
    */
@@ -202,7 +210,39 @@ export function clearPriceFetchFailures(): void {
   fetchFailures.length = 0;
 }
 
-async function fetchJson(url: string, timeoutMs = 5000): Promise<unknown> {
+/**
+ * 响应数据年龄（2026-12-05 首页冻结修复，修复 D 口径扩展到引擎四源）：
+ * 读响应 Date / Age 头算数据年龄。Date 为源站生成时间；Age 为缓存层已
+ * 持有的秒数（中间缓存供应旧响应时，Date 是原生成时间、Age 累计）。
+ * 年龄取两者最大值（RFC 9111 corrected_age 口径）；数据时间取
+ * now - 年龄，与年龄恒一致。无 Date 且无 Age 时无法判断年龄，返回
+ * null（调用方按取数时间处理，不误标）。
+ */
+function responseDataAge(res: Response): { dataAgeSeconds: number | null; dataDate: string | null } {
+  const now = Date.now();
+  let age: number | null = null;
+  const dateHeader = res.headers.get("date");
+  if (dateHeader) {
+    const t = Date.parse(dateHeader);
+    if (!Number.isNaN(t)) age = Math.max(0, (now - t) / 1000);
+  }
+  const ageHeader = res.headers.get("age");
+  if (ageHeader !== null) {
+    const a = Number(ageHeader);
+    if (Number.isFinite(a) && a >= 0) age = Math.max(age ?? 0, a);
+  }
+  if (age === null) return { dataAgeSeconds: null, dataDate: null };
+  return { dataAgeSeconds: age, dataDate: new Date(now - age * 1000).toISOString() };
+}
+
+/**
+ * 取 JSON 并附带响应数据年龄（见 responseDataAge）。失败语义与 fetchJson
+ * 相同（HTTP 非 2xx / 超时 / 网络失败均抛错并记失败日志）。
+ */
+async function fetchJsonWithAge(
+  url: string,
+  timeoutMs = 5000,
+): Promise<{ json: unknown; dataAgeSeconds: number | null; dataDate: string | null }> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   const startedAt = Date.now();
@@ -216,7 +256,8 @@ async function fetchJson(url: string, timeoutMs = 5000): Promise<unknown> {
       recordFetchFailure(source, res.status, "http", Date.now() - startedAt);
       throw new Error(`HTTP ${res.status}`);
     }
-    return (await res.json()) as unknown;
+    const { dataAgeSeconds, dataDate } = responseDataAge(res);
+    return { json: (await res.json()) as unknown, dataAgeSeconds, dataDate };
   } catch (err) {
     // 超时（AbortSignal 超时触发 AbortError/TimeoutError）与网络失败分开记；
     // 上面 !res.ok 已记过一次的 HTTP 失败不再重复记。
@@ -231,20 +272,46 @@ async function fetchJson(url: string, timeoutMs = 5000): Promise<unknown> {
   }
 }
 
+async function fetchJson(url: string, timeoutMs = 5000): Promise<unknown> {
+  return (await fetchJsonWithAge(url, timeoutMs)).json;
+}
+
 /** 有限数 → 数值，否则 null（成交量/涨跌幅等字段共用）。 */
 function finiteNum(value: unknown): number | null {
   const n = typeof value === "number" ? value : typeof value === "string" ? Number(value) : Number.NaN;
   return Number.isFinite(n) ? n : null;
 }
 
-async function fromCoinGecko(ids: string[]): Promise<Record<string, PriceQuote | null>> {
+/**
+ * 单源取数结果（2026-12-05 首页冻结修复）：报价 + 本次响应的数据年龄。
+ * dataAgeSeconds 取各次响应年龄的最大值（CoinPaprika 逐币取数时跨币取
+ * 最旧者），dataDate 为对应的最旧数据时间；无 Date/Age 头时两者均为 null。
+ */
+interface SourceQuotes {
+  quotes: Record<string, PriceQuote | null>;
+  dataAgeSeconds: number | null;
+  dataDate: string | null;
+}
+
+/** 取两个数据年龄中更旧者（年龄取大、时间取早；任一未知时取已知者）。 */
+function olderDataAge(
+  a: { dataAgeSeconds: number | null; dataDate: string | null },
+  b: { dataAgeSeconds: number | null; dataDate: string | null },
+): { dataAgeSeconds: number | null; dataDate: string | null } {
+  if (a.dataAgeSeconds === null) return b;
+  if (b.dataAgeSeconds === null) return a;
+  return b.dataAgeSeconds > a.dataAgeSeconds ? b : a;
+}
+
+async function fromCoinGecko(ids: string[]): Promise<SourceQuotes> {
   const url =
     `https://api.coingecko.com/api/v3/simple/price?ids=${encodeURIComponent(ids.join(","))}` +
     `&vs_currencies=usd&include_24hr_change=true`;
-  const json = (await fetchJson(url)) as Record<string, { usd?: number; usd_24h_change?: number }>;
+  const { json, dataAgeSeconds, dataDate } = await fetchJsonWithAge(url);
+  const data = json as Record<string, { usd?: number; usd_24h_change?: number }>;
   const out: Record<string, PriceQuote | null> = {};
   for (const id of ids) {
-    const row = json[id];
+    const row = data[id];
     // simple/price 不返回成交量 → volume24h 恒为 null（成交量由 /api/market 的
     // /coins/markets 主路映射 total_volume，或由备源补）。
     out[id] =
@@ -252,7 +319,7 @@ async function fromCoinGecko(ids: string[]): Promise<Record<string, PriceQuote |
         ? { usd: row.usd, change24h: typeof row.usd_24h_change === "number" ? row.usd_24h_change : null, volume24h: null }
         : null;
   }
-  return out;
+  return { quotes: out, dataAgeSeconds, dataDate };
 }
 
 /** CoinGecko id → CoinPaprika id（2026-11-25 逐个实测通过；TON 故意不映射，见文件头注释）。
@@ -287,24 +354,37 @@ const PAPRIKA_IDS: Record<string, string> = {
   "usd-coin": "usdc-usd-coin",
 };
 
-async function fromCoinPaprika(ids: string[]): Promise<Record<string, PriceQuote | null>> {
+async function fromCoinPaprika(ids: string[]): Promise<SourceQuotes> {
   const out: Record<string, PriceQuote | null> = {};
   for (const id of ids) out[id] = null;
   const wanted = ids.filter((id) => PAPRIKA_IDS[id]);
-  if (wanted.length === 0) return out;
+  if (wanted.length === 0) return { quotes: out, dataAgeSeconds: null, dataDate: null };
   const settled = await Promise.allSettled(
     wanted.map(async (id) => {
-      const json = (await fetchJson(`https://api.coinpaprika.com/v1/tickers/${PAPRIKA_IDS[id]}`)) as {
+      const { json, dataAgeSeconds, dataDate } = await fetchJsonWithAge(
+        `https://api.coinpaprika.com/v1/tickers/${PAPRIKA_IDS[id]}`,
+      );
+      const data = json as {
         quotes?: { USD?: { price?: number; percent_change_24h?: number; volume_24h?: number } };
       };
-      const usd = json?.quotes?.USD;
-      return { id, quote: usd && typeof usd.price === "number" ? { usd: usd.price, change24h: typeof usd.percent_change_24h === "number" ? usd.percent_change_24h : null, volume24h: finiteNum(usd.volume_24h) } : null };
+      const usd = data?.quotes?.USD;
+      return {
+        id,
+        quote: usd && typeof usd.price === "number" ? { usd: usd.price, change24h: typeof usd.percent_change_24h === "number" ? usd.percent_change_24h : null, volume24h: finiteNum(usd.volume_24h) } : null,
+        dataAgeSeconds,
+        dataDate,
+      };
     }),
   );
+  let age: { dataAgeSeconds: number | null; dataDate: string | null } = { dataAgeSeconds: null, dataDate: null };
   for (const s of settled) {
-    if (s.status === "fulfilled" && s.value.quote) out[s.value.id] = s.value.quote;
+    if (s.status !== "fulfilled") continue;
+    // 逐币取数跨币取最旧者（同一批经同一出口路径，年龄本应相近；取最旧是
+    // 诚实方向：快照只与其最旧的价格一样新鲜）。
+    age = olderDataAge(age, s.value);
+    if (s.value.quote) out[s.value.id] = s.value.quote;
   }
-  return out;
+  return { quotes: out, ...age };
 }
 
 /** CoinGecko id → Kraken 交易对（2026-11-25 实测：XBTUSD、TONUSD 等均返回真实价）。
@@ -408,22 +488,28 @@ export const KRAKEN_OHLC_COIN_IDS: ReadonlySet<string> = new Set([
 async function fromKraken(
   ids: string[],
   opts?: { skipOhlc?: boolean; ohlcIds?: ReadonlySet<string> },
-): Promise<Record<string, PriceQuote | null>> {
+): Promise<SourceQuotes> {
   const out: Record<string, PriceQuote | null> = {};
   for (const id of ids) out[id] = null;
   const wanted = ids.filter((id) => KRAKEN_PAIRS[id]);
-  if (wanted.length === 0) return out;
+  if (wanted.length === 0) return { quotes: out, dataAgeSeconds: null, dataDate: null };
   // 2026-12-04 Explorer 预算修复：Ticker 一次批量问全部交易对
   // （?pair=XBTUSD,ETHUSD,... 单次子请求出全部币价），替代逐币 1 次。
   // 旧写法 18 币 = 18 次 Ticker + 18 次 OHLC = 36 次子请求，浏览器页冷
   // 渲染高度（约 25）+ 区块（6）之后只剩残预算，价格随机缺失。
   const pairs = wanted.map((id) => KRAKEN_PAIRS[id]).join(",");
-  const tickerPromise = fetchJson(
+  // 价格出自 Ticker 响应：取其 Date/Age 头年龄（OHLC 只供 change24h，
+  // 年龄可忽略，见下）。2026-12-05 首页冻结修复。
+  const tickerPromise = fetchJsonWithAge(
     `https://api.kraken.com/0/public/Ticker?pair=${pairs}`,
-  ) as Promise<{
-    error?: string[];
-    result?: Record<string, { c?: [string, string]; v?: [string, string]; p?: [string, string] }>;
-  }>;
+  ).then((r) => ({
+    data: r.json as {
+      error?: string[];
+      result?: Record<string, { c?: [string, string]; v?: [string, string]; p?: [string, string] }>;
+    },
+    dataAgeSeconds: r.dataAgeSeconds,
+    dataDate: r.dataDate,
+  }));
   // OHLC 限流（见 KRAKEN_OHLC_COIN_IDS）：skipOhlc（仅补成交量时）不取；
   // ohlcIds 传入时只取其中币种；不传时全部币种（非 lazy 路径 A1 行为不变）。
   // 与批量 Ticker 并行发起，不串行等它。
@@ -432,7 +518,7 @@ async function fromKraken(
     ohlcWanted.map(async (id) => ({ id, ref: await kraken24hAgoPrice(KRAKEN_PAIRS[id]) })),
   );
   const [tickerSettled, refsSettled] = await Promise.allSettled([tickerPromise, refPromise]);
-  const tickerResult = tickerSettled.status === "fulfilled" ? tickerSettled.value?.result ?? null : null;
+  const tickerResult = tickerSettled.status === "fulfilled" ? tickerSettled.value?.data?.result ?? null : null;
   const refById = new Map<string, number | null>();
   if (refsSettled.status === "fulfilled") {
     for (const r of refsSettled.value) refById.set(r.id, r.ref);
@@ -463,7 +549,12 @@ async function fromKraken(
         ? { usd: last, change24h: ref !== null && ref > 0 ? ((last - ref) / ref) * 100 : null, volume24h }
         : null;
   }
-  return out;
+  // Ticker 失败时无价格、年龄未知；成功时取 Ticker 响应的数据年龄。
+  return {
+    quotes: out,
+    dataAgeSeconds: tickerSettled.status === "fulfilled" ? tickerSettled.value.dataAgeSeconds : null,
+    dataDate: tickerSettled.status === "fulfilled" ? tickerSettled.value.dataDate : null,
+  };
 }
 
 /** CoinGecko id → Binance 交易对（稳定币不在 CHAIN_METAS 里，单独映射；2026-11-25 D 组补）。 */
@@ -472,7 +563,7 @@ const BINANCE_STABLE_SYMBOLS: Record<string, string> = {
   "usd-coin": "USDCUSDT",
 };
 
-async function fromBinance(ids: string[]): Promise<Record<string, PriceQuote | null>> {
+async function fromBinance(ids: string[]): Promise<SourceQuotes> {
   // coingeckoId → Binance 交易对（先经 CHAIN_METAS 反查，稳定币走上表）。
   const symbols = ids.map((id) => {
     const meta = (Object.values(CHAIN_METAS) as { coingeckoId: string; binanceSymbol: string }[]).find(
@@ -483,24 +574,26 @@ async function fromBinance(ids: string[]): Promise<Record<string, PriceQuote | n
   const wanted = symbols.filter((s) => s.symbol);
   const out: Record<string, PriceQuote | null> = {};
   for (const id of ids) out[id] = null;
-  if (wanted.length === 0) return out;
+  if (wanted.length === 0) return { quotes: out, dataAgeSeconds: null, dataDate: null };
   const query = encodeURIComponent(JSON.stringify(wanted.map((w) => w.symbol)));
   const hosts = ["https://api.binance.com", "https://data-api.binance.vision"];
   let rows: { symbol: string; lastPrice: string; priceChangePercent: string; quoteVolume?: string }[] | null = null;
+  // 取数成功的 host 其响应的数据年龄（2026-12-05 首页冻结修复）。
+  let age: { dataAgeSeconds: number | null; dataDate: string | null } = { dataAgeSeconds: null, dataDate: null };
   for (const host of hosts) {
     try {
-      const json = (await fetchJson(
-        `${host}/api/v3/ticker/24hr?symbols=${query}`,
-      )) as { symbol: string; lastPrice: string; priceChangePercent: string; quoteVolume?: string }[];
+      const r = await fetchJsonWithAge(`${host}/api/v3/ticker/24hr?symbols=${query}`);
+      const json = r.json as { symbol: string; lastPrice: string; priceChangePercent: string; quoteVolume?: string }[];
       if (Array.isArray(json)) {
         rows = json;
+        age = { dataAgeSeconds: r.dataAgeSeconds, dataDate: r.dataDate };
         break;
       }
     } catch {
       // 换下一个 host。
     }
   }
-  if (!rows) return out;
+  if (!rows) return { quotes: out, dataAgeSeconds: null, dataDate: null };
   const bySymbol = new Map(rows.map((r) => [r.symbol, r]));
   for (const w of wanted) {
     const row = bySymbol.get(w.symbol);
@@ -512,7 +605,7 @@ async function fromBinance(ids: string[]): Promise<Record<string, PriceQuote | n
       out[w.id] = { usd, change24h: Number.isFinite(change) ? change : null, volume24h: finiteNum(row.quoteVolume) };
     }
   }
-  return out;
+  return { quotes: out, ...age };
 }
 
 /**
@@ -561,16 +654,23 @@ export async function getPrices(ids: string[], opts?: { skipCoinGecko?: boolean;
   // 的失败条目——观测用途，不影响价格正确性。
   const failureMark = fetchFailures.length;
 
-  type Settled = { label: string; quotes: Record<string, PriceQuote | null> | null };
+  type Settled = {
+    label: string;
+    quotes: Record<string, PriceQuote | null> | null;
+    /** 本次源调用响应的数据年龄/时间（Date/Age 头口径；失败时为 null）。 */
+    dataAgeSeconds: number | null;
+    dataDate: string | null;
+  };
   const runOne = async (
     label: string,
-    fn: (ids: string[]) => Promise<Record<string, PriceQuote | null>>,
+    fn: (ids: string[]) => Promise<SourceQuotes>,
     wanted: string[],
   ): Promise<Settled> => {
     try {
-      return { label, quotes: await fn(wanted) };
+      const r = await fn(wanted);
+      return { label, quotes: r.quotes, dataAgeSeconds: r.dataAgeSeconds, dataDate: r.dataDate };
     } catch {
-      return { label, quotes: null };
+      return { label, quotes: null, dataAgeSeconds: null, dataDate: null };
     }
   };
   const hasQuote = (settled: Settled[], id: string): boolean =>
@@ -580,7 +680,7 @@ export async function getPrices(ids: string[], opts?: { skipCoinGecko?: boolean;
   if (opts?.lazyPerCoin) {
     // 分层取价：批量源先行，逐币源只补缺价币种（见函数头注释）。
     settled = [];
-    const batched: { label: string; fn: (ids: string[]) => Promise<Record<string, PriceQuote | null>> }[] = [];
+    const batched: { label: string; fn: (ids: string[]) => Promise<SourceQuotes> }[] = [];
     if (!opts?.skipCoinGecko) batched.push({ label: "coingecko", fn: fromCoinGecko });
     batched.push(
       { label: "binance", fn: fromBinance },
@@ -601,7 +701,7 @@ export async function getPrices(ids: string[], opts?: { skipCoinGecko?: boolean;
   } else {
     // 各源并行问价（单源失败只影响该源，见各 from* 的 tryFill 语义）；
     // 适用源由各函数内部按映射表自行跳过（如 TON 不走 CoinPaprika）。
-    const sourceFns: { label: string; fn: (ids: string[]) => Promise<Record<string, PriceQuote | null>> }[] = [];
+    const sourceFns: { label: string; fn: (ids: string[]) => Promise<SourceQuotes> }[] = [];
     if (!opts?.skipCoinGecko) sourceFns.push({ label: "coingecko", fn: fromCoinGecko });
     sourceFns.push(
       { label: "coinpaprika", fn: fromCoinPaprika },
@@ -614,6 +714,11 @@ export async function getPrices(ids: string[], opts?: { skipCoinGecko?: boolean;
   const prices: Record<string, PriceQuote | null> = {};
   const volumeScopes: Record<string, VolumeScope | null> = {};
   const sources: Record<string, string> = {};
+  // 各源响应的数据时间（Date/Age 头口径）：中位数出自的源里最旧者即该币种
+  // 的数据时间；全币种取最旧者为本次结果的 dataDate（2026-12-05 首页
+  // 冻结修复）。无 Date/Age 头的源不参与（其数据时间未知，不误标）。
+  const dataDateByLabel = new Map(settled.map((s) => [s.label, s.dataDate]));
+  let dataDate: string | null = null;
   // 优先级仅用于 volume24h 取首个可用值（CoinGecko simple/price 无量字段，
   // 故实际顺序为 Paprika → Kraken → Binance；全市场先于单所，
   // 见文件头口径统一说明）。
@@ -699,6 +804,11 @@ export async function getPrices(ids: string[], opts?: { skipCoinGecko?: boolean;
     prices[id] = { usd: usd.value!, change24h: change.value, volume24h };
     // 中位数出自单一源时记该源；为两源均值时记 mixed（前端显示“多源”）。
     sources[id] = usd.labels.length === 1 ? usd.labels[0] : "mixed";
+    // 该币种数据时间 = 中位数出自的源（离群剔除后保留的值）里最旧者。
+    for (const label of usd.labels) {
+      const d = dataDateByLabel.get(label);
+      if (d && (!dataDate || d < dataDate)) dataDate = d;
+    }
   }
   // 2026-12-04 首页 24h 涨跌幅 Binance 补位：Kraken OHLC 取不到且无任何
   // 命中源提供有限 change24h 时，前台隐藏该字段。此时再批量问一次
@@ -715,7 +825,7 @@ export async function getPrices(ids: string[], opts?: { skipCoinGecko?: boolean;
   });
   if (changeFallbackIds.length > 0) {
     try {
-      const binanceQuotes = await fromBinance(changeFallbackIds);
+      const binanceQuotes = (await fromBinance(changeFallbackIds)).quotes;
       for (const id of changeFallbackIds) {
         const q = binanceQuotes[id];
         const p = prices[id];
@@ -730,7 +840,7 @@ export async function getPrices(ids: string[], opts?: { skipCoinGecko?: boolean;
   const hitSources = [...new Set(Object.values(sources))];
   const source = hitSources.length === 0 ? "none" : hitSources.length === 1 ? hitSources[0] : "mixed";
   // 本次调用新增的逐源失败（2026-12-04 行情韧性观测）；无失败时为空数组。
-  const result: PriceResult = { prices, volumeScopes, source, sources, fetchedAt, failures: fetchFailures.slice(failureMark) };
+  const result: PriceResult = { prices, volumeScopes, source, sources, fetchedAt, dataDate, failures: fetchFailures.slice(failureMark) };
   if (Object.values(prices).some((p) => p !== null)) {
     cache.set(key, { expiresAt: Date.now() + CACHE_TTL_MS, result });
     // 写边缘缓存（await：保证本次落盘；只缓存有价结果，与内存缓存同口径）。
@@ -760,7 +870,7 @@ export async function getVolumes(ids: string[]): Promise<Record<string, VolumeRe
   const out: Record<string, VolumeResult> = {};
   for (const id of unique) out[id] = { volume: null, scope: null };
   if (unique.length === 0) return out;
-  const sources: { label: string; fn: (ids: string[], opts?: { skipOhlc?: boolean }) => Promise<Record<string, PriceQuote | null>> }[] = [
+  const sources: { label: string; fn: (ids: string[], opts?: { skipOhlc?: boolean }) => Promise<SourceQuotes> }[] = [
     { label: "coinpaprika", fn: fromCoinPaprika },
     { label: "kraken", fn: (missing) => fromKraken(missing, { skipOhlc: true }) },
     { label: "binance", fn: fromBinance },
@@ -769,7 +879,7 @@ export async function getVolumes(ids: string[]): Promise<Record<string, VolumeRe
     const missing = unique.filter((id) => out[id].volume === null);
     if (missing.length === 0) break;
     try {
-      const quotes = await fn(missing);
+      const { quotes } = await fn(missing);
       for (const id of missing) {
         const v = quotes[id]?.volume24h;
         if (typeof v === "number" && Number.isFinite(v)) {

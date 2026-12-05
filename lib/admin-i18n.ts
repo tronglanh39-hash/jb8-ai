@@ -1443,9 +1443,7 @@ export interface AdminDict {
     searchTitle: string;
     searchDesc: string;
     searchPlatformsLabel: string;
-    searchCommunityLabel: string;
     searchLimitPlatformsLabel: string;
-    searchLimitCommunityLabel: string;
     saveSearchBtn: string;
     weightsTitle: string;
     weightsDesc: string;
@@ -1453,7 +1451,6 @@ export interface AdminDict {
     weightLabels: Record<string, string>;
     weightField: (label: string, min: number, max: number, def: number) => string;
     searchErrLimitPlatforms: string;
-    searchErrLimitCommunity: string;
     searchErrNoScope: string;
     searchErrWeight: (label: string, min: number, max: number, def: number) => string;
     okSearchSaved: string;
@@ -1708,7 +1705,6 @@ export interface AdminDict {
     autoAdaptLabel: string;
     fallbackLangLabel: string;
     enabledLangLabel: string;
-    communityLangNote: string;
     clearLangMemoryNote: string;
     saveBrand: string;
     unsavedBrand: string;
@@ -2457,322 +2453,6 @@ export interface AdminDict {
     /** 奖励状态下拉选项文案（同上五值，含前台展示说明）。 */
     rewardStatusOptionLabels: Record<string, string>;
   };
-  /** 趣社区管理页（wave ③ B 批）：app/admin/community/page.tsx（7 个 tab）。 */
-  community: {
-    title: string;
-    intro: string;
-    /** 数据来源（D1 四表名，中英文同值表名部分，仅括号内说明不同语言）。 */
-    source: string;
-    tabPosts: string;
-    tabReports: string;
-    tabBans: string;
-    tabPoints: string;
-    tabLevels: string;
-    tabUsers: string;
-    tabCategories: string;
-    /** 跨组接口失败兜底报错。 */
-    requestFailedGeneric: string;
-    allCategories: string;
-    all: string;
-    allLanguages: string;
-    allLevels: string;
-    searchPostsPlaceholder: string;
-    searchUsersPlaceholder: string;
-    searchLedgerPlaceholder: string;
-    confirm: string;
-    confirmDelete: string;
-    cancel: string;
-    close: string;
-    save: string;
-    edit: string;
-    data: string;
-    del: string;
-    unban: string;
-    banBtn: string;
-    official: string;
-    pinnedHome: string;
-    pinHome: string;
-    unpinHome: string;
-    setOfficial: string;
-    unsetOfficial: string;
-    manual: string;
-    configured: string;
-    notConfigured: string;
-    permanent: string;
-    banActive: string;
-    banRevoked: string;
-    normal: string;
-    disabled: string;
-    usersBanned: string;
-    reviewModeLabel: string;
-    reviewModePre: string;
-    reviewModePost: string;
-    reviewModeUnset: string;
-    reviewModeNote: string;
-    moderateDeleteLabel: string;
-    pointsBehaviorLabel: string;
-    pointsValueLabel: string;
-    colReasonAction: string;
-    colPerksShort: string;
-    postsListTitle: string;
-    postsDesc: string;
-    colTitle: string;
-    colCategory: string;
-    colLanguage: string;
-    colAuthor: string;
-    colStatus: string;
-    colCounts: string;
-    colActions: string;
-    colTime: string;
-    colTarget: string;
-    colReason: string;
-    colReporter: string;
-    colExpires: string;
-    colOperator: string;
-    colUser: string;
-    colChange: string;
-    colSource: string;
-    colLevel: string;
-    colPoints: string;
-    colPostsComments: string;
-    colRegistered: string;
-    colName: string;
-    colThreshold: string;
-    colBadge: string;
-    colPerks: string;
-    /** 表头 slug（中英文同值）。 */
-    colSlug: string;
-    colChineseName: string;
-    colEnglishName: string;
-    colRussianName: string;
-    colSort: string;
-    colPostCount: string;
-    officialOnlyLabel: string;
-    postsEmptyTitle: string;
-    postsEmptyDesc: string;
-    blockedWordsTitle: string;
-    blockedWordsLabel: string;
-    blockedWordsPlaceholder: string;
-    saveBlockedWords: string;
-    blockedWordsNote: string;
-    cseTitle: string;
-    cseIdLabel: string;
-    cseNote: string;
-    saveCseId: string;
-    bannerTitle: string;
-    bannerDesc: string;
-    bannerGoCampaigns: string;
-    bannerGoCreatives: string;
-    bannerShowDetailLabel: string;
-    saveBannerSettings: string;
-    bannerLegacyNote: string;
-    bannerEmptyTitle: string;
-    bannerEmptyDesc: string;
-    editPostDesc: string;
-    editTitleLabel: string;
-    editBodyLabel: string;
-    editReasonLabel: string;
-    editReasonPlaceholder: string;
-    saveEdit: string;
-    countsDesc: string;
-    countsViewsLabel: string;
-    countsLikesLabel: string;
-    countsFavoritesLabel: string;
-    countsSharesLabel: string;
-    countsCommentsLabel: string;
-    countsReasonLabel: string;
-    countsReasonPlaceholder: string;
-    saveCounts: string;
-    officialDesc: string;
-    pinDesc: string;
-    countsReasonAlert: string;
-    editTitleAlert: string;
-    editBodyAlert: string;
-    editReasonAlert: string;
-    settingsSaved: string;
-    reportsListTitle: string;
-    reportsDesc: string;
-    reportsEmptyTitle: string;
-    reportsEmptyDesc: string;
-    reportUpheldConfirm: string;
-    reportDismissConfirm: string;
-    reportHideConfirm: string;
-    reportUpheldBtn: string;
-    reportDismissBtn: string;
-    reportHandled: string;
-    banTypeLabel: string;
-    banTypeUser: string;
-    banTypeIp: string;
-    banUserIdLabel: string;
-    banIpLabel: string;
-    banUserIdPlaceholder: string;
-    banIpPlaceholder: string;
-    banReasonLabel: string;
-    banReasonPlaceholder: string;
-    banDaysLabel: string;
-    banDay1: string;
-    banDay7: string;
-    banDay30: string;
-    banScopeLabel: string;
-    banScopeWrite: string;
-    banScopeAll: string;
-    banSubmit: string;
-    banNote: string;
-    userBans: string;
-    ipBans: string;
-    banUnbannedOk: string;
-    unbanConfirm: string;
-    banUserOk: string;
-    banIpOk: string;
-    bansEmptyTitle: string;
-    userBansEmptyDesc: string;
-    ipBansEmptyDesc: string;
-    pointsRulesTitle: string;
-    pointsRulesSectionTitle: string;
-    pointsIssuedTotal: string;
-    pointsDeductedTotal: string;
-    pointsCheckinToday: string;
-    pointsStreakDist: string;
-    pointsNoData: string;
-    pointsStreakChartDesc: string;
-    pointsCompareTitle: string;
-    pointsCompareDesc: string;
-    pointsIssuedLabel: string;
-    pointsDeductedLabel: string;
-    pointsCheckinLabel: string;
-    pointsStreakBonusLabel: string;
-    pointsStreakCapLabel: string;
-    pointsPostLabel: string;
-    pointsCommentLabel: string;
-    pointsLikedLabel: string;
-    pointsFavoritedLabel: string;
-    pointsRecommendedLabel: string;
-    pointsReportPenaltyLabel: string;
-    pointsViolationPenaltyLabel: string;
-    pointsDailyCapLabel: string;
-    pointsPostIntervalLabel: string;
-    pointsCommentIntervalLabel: string;
-    pointsMakeupCostLabel: string;
-    pointsMakeupMaxLabel: string;
-    pointsAllowMakeupLabel: string;
-    pointsSaveRules: string;
-    pointsRulesSaved: string;
-    pointsAntiAbuseNote: string;
-    pointsAdjustDeltaLabel: string;
-    pointsAdjustReasonLabel: string;
-    pointsAdjustSubmit: string;
-    exportCsv: string;
-    ledgerDesc: string;
-    ledgerEmptyTitle: string;
-    ledgerEmptyDesc: string;
-    levelsTitle: string;
-    levelsSectionTitle: string;
-    levelsDesc: string;
-    levelsBadgePlaceholder: string;
-    /** 权益 JSON 示例（中英文同值）。 */
-    levelsPerksPlaceholder: string;
-    levelsEmptyTitle: string;
-    levelsEmptyDesc: string;
-    levelAdjustToLabel: string;
-    levelReasonLabel: string;
-    levelAdjustSubmit: string;
-    levelUnlockAuto: string;
-    levelUnlockedOk: string;
-    levelDemoteNote: string;
-    usersDesc: string;
-    usersDetailBtn: string;
-    userBannedOk: string;
-    usersEmptyTitle: string;
-    usersEmptyDesc: string;
-    userDetailLedgerTitle: string;
-    userDetailCheckinsTitle: string;
-    userDetailPostsTitle: string;
-    userDetailCommentsTitle: string;
-    userDetailLedgerEmptyTitle: string;
-    userDetailLedgerEmptyDesc: string;
-    userDetailCheckinsEmptyTitle: string;
-    userDetailCheckinsEmptyDesc: string;
-    userDetailBansEmptyTitle: string;
-    userDetailBansEmptyDesc: string;
-    userDetailPostsEmptyTitle: string;
-    userDetailPostsEmptyDesc: string;
-    userDetailCommentsEmptyTitle: string;
-    userDetailCommentsEmptyDesc: string;
-    categoriesListTitle: string;
-    newCategory: string;
-    categoriesNote: string;
-    newCategoryTitle: string;
-    slugLabel: string;
-    slugPlaceholder: string;
-    slugEditHint: string;
-    slugCreateHint: string;
-    sortHint: string;
-    nameZhPlaceholder: string;
-    nameEnPlaceholder: string;
-    nameRuPlaceholder: string;
-    nameRuHint: string;
-    showOnSiteLabel: string;
-    showLabel: string;
-    categoriesDesc: string;
-    categoriesEmptyTitle: string;
-    categoriesEmptyDesc: string;
-    homeCategoryNote: string;
-    categoryEnabled: string;
-    categoryHidden: string;
-    requestFailed: (status: number) => string;
-    postsTitle: (total: number) => string;
-    reportsTitle: (total: number) => string;
-    usersTitle: (total: number) => string;
-    categoriesTitle: (count: number) => string;
-    ledgerTitle: (total: number) => string;
-    banSectionTitle: (label: string, count: number) => string;
-    editPostTitle: (title: string) => string;
-    countsTitle: (title: string) => string;
-    userDetailTitle: (name: string) => string;
-    userDetailDesc: (level: number, name: string, date: string) => string;
-    checkinSummary: (days: number, streak: number) => string;
-    streakSummary: (tiers: number, people: number) => string;
-    daysLabel: (n: number) => string;
-    favoritesShares: (favorites: number, shares: number) => string;
-    pointsAvailable: (total: number, available: number) => string;
-    viewsCount: (n: number) => string;
-    banUntil: (date: string) => string;
-    ipHashLabel: (hash: string) => string;
-    moderateReasonPrompt: (actionLabel: string) => string;
-    postModerated: (title: string, label: string) => string;
-    postEdited: (title: string) => string;
-    countsUpdated: (title: string, fields: string[]) => string;
-    switchModeConfirm: (modeLabel: string) => string;
-    reviewModeSwitched: (modeLabel: string) => string;
-    levelPerksError: (level: number) => string;
-    levelSaved: (level: number) => string;
-    levelAdjusted: (level: number) => string;
-    pointsAdjusted: (amount: number) => string;
-    reportResolvedOk: (upheld: boolean) => string;
-    banConfirm: (kind: "user" | "ip", target: string, reason: string) => string;
-    categoryCreated: (slug: string, nameZh: string, nameEn: string, nameRu: string) => string;
-    categorySaved: (slug: string, nameZh: string, nameEn: string, nameRu: string) => string;
-    categoryToggled: (slug: string, active: boolean) => string;
-    categoryDeleted: (id: string) => string;
-    deleteCategoryTitle: (slug: string) => string;
-    deleteCategoryDesc: (nameZh: string, nameEn: string, postsCount: number) => string;
-    banUserPrompt: (name: string) => string;
-    banUserConfirm: (name: string, reason: string) => string;
-    editCategoryTitle: (slug: string) => string;
-    hiddenCategory: (name: string) => string;
-    /** 帖子状态值 → 显示名（pending / published / rejected / hidden）。 */
-    postStatusLabels: Record<string, string>;
-    /** 举报状态值 → 显示名（open / resolved / dismissed）。 */
-    reportStatusLabels: Record<string, string>;
-    /** 举报对象类型 → 显示名（post / comment）。 */
-    reportTargetLabels: Record<string, string>;
-    /** 审核操作值 → 显示名（approve / reject / hide / restore / delete）。 */
-    moderateActionLabels: Record<string, string>;
-    /** 展示数据字段键 → 显示名（views / likes / favorites / shares / comments）。 */
-    countsFieldLabels: Record<string, string>;
-    /** 社区用户状态值 → 显示名（active / disabled）。 */
-    userStatusLabels: Record<string, string>;
-  };
 /* ===== evaluation section (wave ④) — interface addition ===== */
   /** 六维评测页（wave ④）：app/admin/evaluation/page.tsx + _components 10 件。 */
   evaluation: {
@@ -3110,8 +2790,6 @@ export interface AdminDict {
     todoTitle: string;
     todoFunTitle: string;
     todoFunSource: string;
-    todoCommunityTitle: string;
-    todoCommunitySource: string;
     reviewBtn: string;
     handleBtn: string;
     alertNote: string;
@@ -3127,9 +2805,9 @@ export interface AdminDict {
     noData: string;
     /** 时间范围切换（today / 7d / 30d）。 */
     rangeLabels: Record<string, string>;
-    /** 趋势指标切换（clicks / posts / users / adImpressions / affiliateClicks）。 */
+    /** 趋势指标切换（clicks / users / adImpressions / affiliateClicks）。 */
     metricLabels: Record<string, string>;
-    /** KPI 卡片标题（pv / uv / platforms / funPending / adImpressions / adClicks / affiliateToday / activeUsers / communityPending / reportsOpen / popup / chainQueries7d / affiliateTotal / adImpressionsClicks / ctr / usersNew7d / postsTotal / alerts）。 */
+    /** KPI 卡片标题（pv / uv / platforms / funPending / adImpressions / adClicks / affiliateToday / activeUsers / popup / chainQueries7d / affiliateTotal / adImpressionsClicks / ctr / usersNew7d / alerts）。 */
     cardLabels: Record<string, string>;
     /** KPI 卡片数据来源（与 cardLabels 同键）。 */
     cardSources: Record<string, string>;
@@ -3239,9 +2917,9 @@ export interface AdminDict {
     reasonPlaceholder: string;
     confirmRevert: string;
     cancel: string;
-    /** 字段键 → 显示名（views / likes / favorites / shares / comments / hotness / clicks；UI 层映射，D1 口径不动）。 */
+    /** 字段键 → 显示名（views / hotness / clicks；UI 层映射，D1 口径不动）。 */
     fieldLabels: Record<string, string>;
-    /** 对象类型键 → 显示名（community_post / platform；UI 层映射）。 */
+    /** 对象类型键 → 显示名（platform；UI 层映射）。 */
     entityTypeLabels: Record<string, string>;
     /** 手动锁定列表标题（插值 总条数）。 */
     lockedTitle: (total: number) => string;
@@ -3527,10 +3205,9 @@ const MENU_ZH: Record<string, AdminMenuText> = {
   roles: { label: "角色权限", description: "角色×模块×读/写权限矩阵，后台可配、保存后立即生效" },
   settings: { label: "系统设置", description: "备份、监控、通知、环境配置" },
   content: { label: "内容编辑", description: "全站文案、导航、排布、品牌主题" },
-  community: { label: "趣社区管理", description: "帖子审核、分类、举报、封禁、积分等级" },
   notifications: { label: "站内通知", description: "用户通知记录查询（只读）" },
   reviews: { label: "评价审核", description: "平台评价审核、官方回复、举报处理" },
-  "display-overrides": { label: "数据调整", description: "帖子/平台展示数据手动改值与改回自动" },
+  "display-overrides": { label: "数据调整", description: "平台展示数据手动改值与改回自动" },
   leaderboard: { label: "点击榜单", description: "榜单显示、数量、置顶/隐藏/排除" },
   popup: { label: "弹窗广告", description: "一条弹窗广告，中央/右下角二选一" },
   "platform-rewards": { label: "奖励与平台内容", description: "奖励卡、FAQ、平台公告（按平台、按语言）" },
@@ -3558,10 +3235,9 @@ const MENU_EN: Record<string, AdminMenuText> = {
   roles: { label: "Roles & Permissions", description: "Role × module × read/write matrix, editable, effective immediately" },
   settings: { label: "Settings", description: "Backup, monitoring, notifications, environment config" },
   content: { label: "Content", description: "Site copy, navigation, layout, brand theme" },
-  community: { label: "Community", description: "Post review, categories, reports, bans, points & levels" },
   notifications: { label: "Notifications", description: "User notification records (read-only)" },
   reviews: { label: "Reviews", description: "Platform review moderation, official replies, report handling" },
-  "display-overrides": { label: "Display Overrides", description: "Manual display-value overrides for posts / platforms, revert to auto" },
+  "display-overrides": { label: "Display Overrides", description: "Manual display-value overrides for platforms, revert to auto" },
   leaderboard: { label: "Leaderboard", description: "Leaderboard display, counts, pin / hide / exclude" },
   popup: { label: "Popup Ads", description: "One popup ad, center or bottom-right" },
   "platform-rewards": { label: "Rewards & Content", description: "Reward cards, FAQ, platform notices (by platform, by language)" },
@@ -4269,7 +3945,7 @@ const SITES_ZH: AdminDict["sites"] = {
   listTitle: (total: number) => `趣站内容（共 ${total} 条）`,
   listTitleEmpty: "趣站内容",
   listDesc: "浏览 / 点赞为真实统计；接入真实统计前前台不展示 0 值。",
-  sunsetNotice: "注意：趣分享前台入口已下线（/sites 路由已删除，提交接口返回 410），本页仅作历史数据管理；新增的趣站不会在前台展示。产品去留由用户定夺。",
+  sunsetNotice: "注意：趣分享前台入口已下线（/sites 路由已删除，提交接口返回 301），本页仅作历史数据管理；新增的趣站不会在前台展示。产品去留由用户定夺。",
   colTitle: "标题",
   colCategory: "分类",
   colStatus: "审核状态",
@@ -4672,7 +4348,7 @@ const SITES_EN: AdminDict["sites"] = {
   listTitle: (total: number) => `Fun sites (${total} total)`,
   listTitleEmpty: "Fun sites",
   listDesc: "Views / likes are real stats; the frontend hides 0 values until real stats are connected.",
-  sunsetNotice: "Note: the Fun Shares frontend entry is retired (the /sites route is removed and the submission endpoint returns 410). This page is for historical data management only; new fun sites won't be shown publicly. Whether to keep the product is the user's call.",
+  sunsetNotice: "Note: the Fun Shares frontend entry is retired (the /sites route is removed and the submission endpoint returns 301). This page is for historical data management only; new fun sites won't be shown publicly. Whether to keep the product is the user's call.",
   colTitle: "Title",
   colCategory: "Category",
   colStatus: "Review status",
@@ -4975,9 +4651,7 @@ const SETTINGS_ZH: AdminDict["settings"] = {
   searchTitle: "站内搜索（搜索范围、结果上限与匹配权重）",
   searchDesc: "站内搜索页（/[locale]/search）搜哪些内容、每组最多返回多少条，以及各匹配项的排序权重（数值越大越优先；匹配规则：精确 > 前缀 > 子串 > 别名 > 子序列 > 容错，权重默认值见各字段括号）。保存后下一请求即生效；非法值拒绝保存并回默认。",
   searchPlatformsLabel: "搜平台（Web3 App）",
-  searchCommunityLabel: "搜趣社区帖子",
   searchLimitPlatformsLabel: "平台结果上限（1–50）",
-  searchLimitCommunityLabel: "帖子结果上限（1–50）",
   saveSearchBtn: "保存搜索配置",
   weightsTitle: "搜索权重（F3 N12）",
   weightsDesc: "匹配项权重 0–1000、整串加分 0–10000；数值越大该匹配越靠前。留空或非法值保存时拒绝（不静默回默认）；删除某键可恢复默认值（见括号）。",
@@ -4998,8 +4672,7 @@ const SETTINGS_ZH: AdminDict["settings"] = {
   },
   weightField: (label: string, min: number, max: number, def: number) => `${label}（${min}–${max}，默认 ${def}）`,
   searchErrLimitPlatforms: "平台结果上限须为 1–50 的整数。",
-  searchErrLimitCommunity: "帖子结果上限须为 1–50 的整数。",
-  searchErrNoScope: "至少保留一个搜索范围（平台或帖子），否则站内搜索将无任何结果。",
+  searchErrNoScope: "至少保留一个搜索范围，否则站内搜索将无任何结果。",
   searchErrWeight: (label: string, min: number, max: number, def: number) => `搜索权重「${label}」须为 ${min}–${max} 的整数（当前默认值 ${def}）。`,
   okSearchSaved: "站内搜索配置已保存：站内搜索页下一请求即按新范围、上限与权重渲染（已记审计日志）。",
   explorerTitle: "区块链浏览器（交易分页与筛选扫描）",
@@ -5011,7 +4684,7 @@ const SETTINGS_ZH: AdminDict["settings"] = {
   explorerErrScan: "筛选扫描页数须为 1–50 的整数。",
   okExplorerSaved: "区块链浏览器配置已保存：浏览器结果页与导出接口下一请求即按新上限渲染（已记审计日志）。",
   uploadTitle: "图片上传（R2 对象存储）",
-  uploadDesc: "帖子、文章封面与广告素材的本地直传配置：文件存 R2 桶 jb8-ai-uploads（绑定 UPLOADS），元数据存 D1 uploads 表（migration-042）。桶须先在 Cloudflare Dashboard 启用 R2 后创建，未建桶时上传接口报 503；单文件上限与类型以后台此处为准，服务端按文件头魔数校验、不只看扩展名。上传限流按用户计数（每小时/每日），不存原始 IP。保存后下一请求即生效。",
+  uploadDesc: "文章封面与广告素材的本地直传配置：文件存 R2 桶 jb8-ai-uploads（绑定 UPLOADS），元数据存 D1 uploads 表（migration-042）。桶须先在 Cloudflare Dashboard 启用 R2 后创建，未建桶时上传接口报 503；单文件上限与类型以后台此处为准，服务端按文件头魔数校验、不只看扩展名。上传限流按用户计数（每小时/每日），不存原始 IP。保存后下一请求即生效。",
   uploadMaxLabel: "单文件上限（MB，1–20）",
   uploadHourLabel: "每小时上限（次，1–1000）",
   uploadDayLabel: "每日上限（次，1–10000）",
@@ -5020,7 +4693,7 @@ const SETTINGS_ZH: AdminDict["settings"] = {
   uploadErrHour: "每小时上限须为 1–1000 的整数。",
   uploadErrDay: "每日上限须为 1–10000 的整数。",
   uploadErrNoMime: "至少允许一种图片类型。",
-  okUploadSaved: "图片上传配置已保存：发帖/文章/广告上传下一请求即按新上限与类型校验（已记审计日志）。",
+  okUploadSaved: "图片上传配置已保存：文章/广告上传下一请求即按新上限与类型校验（已记审计日志）。",
   storageUsagePrefix: "存储用量：",
   storageUsage: (count: number, kb: string) => `共 ${count} 个文件、${kb} KB`,
   storageUsagePurposes: (items: string[]) => `（${items.join("、")}）`,
@@ -5129,9 +4802,7 @@ const SETTINGS_EN: AdminDict["settings"] = {
   searchTitle: "Site search (scope, result limits & match weights)",
   searchDesc: "Which content the site search page (/[locale]/search) covers, how many results each group returns at most, and the ranking weight of each match type (higher ranks first; match order: exact > prefix > substring > alias > subsequence > fuzzy, with each field's default in parentheses). Changes take effect on the next request after saving; invalid values are rejected on save (no silent fallback to defaults).",
   searchPlatformsLabel: "Search platforms (Web3 App)",
-  searchCommunityLabel: "Search community posts",
   searchLimitPlatformsLabel: "Platform result limit (1–50)",
-  searchLimitCommunityLabel: "Post result limit (1–50)",
   saveSearchBtn: "Save search settings",
   weightsTitle: "Search weights (F3 N12)",
   weightsDesc: "Match weights 0–1000, whole-query bonus 0–10000; a higher value ranks that match higher. Empty or invalid values are rejected on save (no silent fallback to defaults); deleting a key restores its default (in parentheses).",
@@ -5152,8 +4823,7 @@ const SETTINGS_EN: AdminDict["settings"] = {
   },
   weightField: (label: string, min: number, max: number, def: number) => `${label} (${min}–${max}, default ${def})`,
   searchErrLimitPlatforms: "Platform result limit must be an integer from 1–50.",
-  searchErrLimitCommunity: "Post result limit must be an integer from 1–50.",
-  searchErrNoScope: "Keep at least one search scope (platforms or posts), otherwise site search will return nothing.",
+  searchErrNoScope: "Keep at least one search scope, otherwise site search will return nothing.",
   searchErrWeight: (label: string, min: number, max: number, def: number) => `Search weight “${label}” must be an integer from ${min}–${max} (current default ${def}).`,
   okSearchSaved: "Search settings saved: the search page will use the new scope, limits and weights from the next request (audit-logged).",
   explorerTitle: "Blockchain explorer (transaction paging & filtered scan)",
@@ -5165,7 +4835,7 @@ const SETTINGS_EN: AdminDict["settings"] = {
   explorerErrScan: "Filter scan pages must be an integer from 1–50.",
   okExplorerSaved: "Explorer settings saved: result pages and the export API will use the new limits from the next request (audit-logged).",
   uploadTitle: "Image uploads (R2 object storage)",
-  uploadDesc: "Direct-upload settings for posts, article covers and ad creatives: files go to the R2 bucket jb8-ai-uploads (binding UPLOADS), metadata to the D1 uploads table (migration-042). The bucket must first be created in the Cloudflare Dashboard after enabling R2; the upload API returns 503 until the bucket exists. Max file size and allowed types follow this page; the server validates by file-header magic bytes, not just the extension. Rate limits count per user (per hour / per day) and never store raw IPs. Changes take effect on the next request after saving.",
+  uploadDesc: "Direct-upload settings for article covers and ad creatives: files go to the R2 bucket jb8-ai-uploads (binding UPLOADS), metadata to the D1 uploads table (migration-042). The bucket must first be created in the Cloudflare Dashboard after enabling R2; the upload API returns 503 until the bucket exists. Max file size and allowed types follow this page; the server validates by file-header magic bytes, not just the extension. Rate limits count per user (per hour / per day) and never store raw IPs. Changes take effect on the next request after saving.",
   uploadMaxLabel: "Max file size (MB, 1–20)",
   uploadHourLabel: "Hourly limit (uploads, 1–1000)",
   uploadDayLabel: "Daily limit (uploads, 1–10000)",
@@ -5174,7 +4844,7 @@ const SETTINGS_EN: AdminDict["settings"] = {
   uploadErrHour: "Hourly limit must be an integer from 1–1000.",
   uploadErrDay: "Daily limit must be an integer from 1–10000.",
   uploadErrNoMime: "Allow at least one image type.",
-  okUploadSaved: "Upload settings saved: post / article / ad uploads will be validated against the new limits and types from the next request (audit-logged).",
+  okUploadSaved: "Upload settings saved: article / ad uploads will be validated against the new limits and types from the next request (audit-logged).",
   storageUsagePrefix: "Storage usage: ",
   storageUsage: (count: number, kb: string) => `${count} files, ${kb} KB total`,
   storageUsagePurposes: (items: string[]) => ` (${items.join(", ")})`,
@@ -5218,7 +4888,6 @@ const CONTENT_ZH: AdminDict["content"] = {
   pageLabels: {
     home: "首页",
     apps: "Web3 App",
-    community: "趣社区",
     explorer: "浏览器",
     auth: "登录/注册",
     account: "用户中心",
@@ -5295,7 +4964,7 @@ const CONTENT_ZH: AdminDict["content"] = {
   okImported: (count: number) => `已导入 ${count} 条文案。`,
   navListTitle: "导航项",
   addNav: "+ 新增导航项",
-  coreNavHint: "首页 / 趣社区 / Web3 App 为核心导航项，可改名、改链接、隐藏、排序，不可删除。",
+  coreNavHint: "首页 / JB8 游戏 / Web3 App 为核心导航项，可改名、改链接、隐藏、排序，不可删除。",
   navNameLabel: "名称（九种语言，至少填简体中文或英文）",
   linkLabel: "链接",
   linkPlaceholder: "/apps 或 https://…",
@@ -5422,7 +5091,6 @@ const CONTENT_ZH: AdminDict["content"] = {
   autoAdaptLabel: "自动适配开关",
   fallbackLangLabel: "回退语言",
   enabledLangLabel: "启用的语言（九种）",
-  communityLangNote: "趣社区只做 zh-CN 与 en，其他语言进入自动回退到 en 并提示一次。",
   clearLangMemoryNote: "清除用户语言记忆（恢复自动判断）：用户手动切换记录在 Cookie（jb8-locale）与账号偏好里；全局清除会改动用户数据，需总协调人确认后由服务端执行，本页不提供一键清除，避免误删用户偏好。",
   saveBrand: "保存品牌与语言设置",
   unsavedBrand: "有未保存的改动（离开页面前会提醒）。",
@@ -5449,7 +5117,6 @@ const CONTENT_EN: AdminDict["content"] = {
   pageLabels: {
     home: "Home",
     apps: "Web3 App",
-    community: "Fun Community",
     explorer: "Explorer",
     auth: "Sign-in / Sign-up",
     account: "Account",
@@ -5526,7 +5193,7 @@ const CONTENT_EN: AdminDict["content"] = {
   okImported: (count: number) => `Imported ${count} copy entries.`,
   navListTitle: "Nav items",
   addNav: "+ Add nav item",
-  coreNavHint: "Home / Fun Community / Web3 App are core nav items: they can be renamed, relinked, hidden, or reordered, but not deleted.",
+  coreNavHint: "Home / JB8 Games / Web3 App are core nav items: they can be renamed, relinked, hidden, or reordered, but not deleted.",
   navNameLabel: "Name (9 languages — fill in at least Simplified Chinese or English)",
   linkLabel: "Link",
   linkPlaceholder: "/apps or https://…",
@@ -5653,7 +5320,6 @@ const CONTENT_EN: AdminDict["content"] = {
   autoAdaptLabel: "Auto-adapt switch",
   fallbackLangLabel: "Fallback language",
   enabledLangLabel: "Enabled languages (9)",
-  communityLangNote: "Fun Community only ships zh-CN and en; other languages fall back to en automatically, with a one-time notice.",
   clearLangMemoryNote: "Clearing saved language choices (restore auto-detect): a user's manual switch is stored in the jb8-locale cookie and account preferences. A global clear changes user data, so it needs coordinator approval and must run server-side; this page offers no one-click clear, to avoid deleting user preferences by mistake.",
   saveBrand: "Save brand & language settings",
   unsavedBrand: "Unsaved changes (you'll be warned before leaving).",
@@ -7939,7 +7605,7 @@ const USERS_ZH: AdminDict["users"] = {
   banActive: "封禁中",
   banRevoked: "已解封",
   emptyUserBansTitle: "暂无用户封禁",
-  emptyUserBansDesc: "还没有用户封禁记录；去趣社区管理页执行封禁。",
+  emptyUserBansDesc: "还没有用户封禁记录。",
   emptyIpBansTitle: "暂无 IP 封禁",
   emptyIpBansDesc: "还没有 IP 封禁记录。",
   footerNote: "密钥只放服务端环境变量，绝不写入前端代码或提交到仓库。",
@@ -8072,7 +7738,7 @@ const USERS_EN: AdminDict["users"] = {
   banActive: "Banned",
   banRevoked: "Lifted",
   emptyUserBansTitle: "No user bans",
-  emptyUserBansDesc: "No user ban records yet; apply bans from the Fun Community admin page.",
+  emptyUserBansDesc: "No user ban records yet.",
   emptyIpBansTitle: "No IP bans",
   emptyIpBansDesc: "No IP ban records yet.",
   footerNote: "Secrets live only in server environment variables — never in front-end code or the repo.",
@@ -8271,617 +7937,7 @@ const REWARDS_EN: AdminDict["rewards"] = {
   rewardStatusOptionLabels: { draft: "Draft (not shown on the site)", published: "Verified", pending_verification: "Pending verification (shown on the site, no strong promo button)", ended: "Ended (shown on the site, no strong promo button)", no_activity: "No public activity (shown on the site, no strong promo button)" },
 };
 
-const COMMUNITY_ZH: AdminDict["community"] = {
-  title: "趣社区管理",
-  intro: "帖子审核、举报处理、封禁、积分与等级、分类管理。审核模式默认先发后审，可切换先审后发（V5 及以上用户发帖免审，屏蔽词硬拦截与举报仍生效）。分类改名、排序、显隐保存后前台立即生效。",
-  source: "D1 · community_posts / community_reports / user_bans / ip_bans（接口由 C 组提供）",
-  tabPosts: "帖子审核",
-  tabReports: "举报处理",
-  tabBans: "封禁记录",
-  tabPoints: "积分管理",
-  tabLevels: "等级管理",
-  tabUsers: "社区用户",
-  tabCategories: "分类管理",
-  requestFailedGeneric: "请求失败",
-  allCategories: "全部分类",
-  all: "全部",
-  allLanguages: "全部语言",
-  allLevels: "全部等级",
-  searchPostsPlaceholder: "搜索帖子标题…",
-  searchUsersPlaceholder: "搜索用户昵称/邮箱…",
-  searchLedgerPlaceholder: "按用户 ID 筛选积分明细…",
-  confirm: "确认",
-  confirmDelete: "确认删除",
-  cancel: "取消",
-  close: "关闭",
-  save: "保存",
-  edit: "编辑",
-  data: "数据",
-  del: "删除",
-  unban: "解封",
-  banBtn: "封禁",
-  official: "官方",
-  pinnedHome: "首页置顶",
-  pinHome: "首页置顶",
-  unpinHome: "取消首页置顶",
-  setOfficial: "设为官方",
-  unsetOfficial: "取消官方",
-  manual: "手动",
-  configured: "已配置",
-  notConfigured: "未配置",
-  permanent: "永久",
-  banActive: "封禁中",
-  banRevoked: "已解封",
-  normal: "正常",
-  disabled: "禁用",
-  usersBanned: "已封禁",
-  reviewModeLabel: "审核模式：",
-  reviewModePre: "先审后发",
-  reviewModePost: "先发后审",
-  reviewModeUnset: "未配置",
-  reviewModeNote: "默认先发后审；V5 及以上用户发帖免审，屏蔽词硬拦截与举报仍生效。",
-  moderateDeleteLabel: "删除（软删除，已通知作者）",
-  pointsBehaviorLabel: "行为",
-  pointsValueLabel: "分值",
-  colReasonAction: "原因/行为",
-  colPerksShort: "权益",
-  postsListTitle: "帖子列表",
-  postsDesc: "官方帖（official=1）在趣社区首页最上方展示；点“设为官方/取消官方”即可切换，无需直连数据库。编辑改标题/正文/语言（记审计并通知作者）；删除为软删除（须填原因，记审计并通知作者）。",
-  colTitle: "标题",
-  colCategory: "分类",
-  colLanguage: "语言",
-  colAuthor: "作者",
-  colStatus: "状态",
-  colCounts: "浏览/点赞/评论",
-  colActions: "操作",
-  colTime: "时间",
-  colTarget: "对象",
-  colReason: "原因",
-  colReporter: "举报人",
-  colExpires: "到期",
-  colOperator: "操作人",
-  colUser: "用户",
-  colChange: "变动",
-  colSource: "来源",
-  colLevel: "等级",
-  colPoints: "积分",
-  colPostsComments: "发帖 / 评论",
-  colRegistered: "注册时间",
-  colName: "名称",
-  colThreshold: "积分阈值",
-  colBadge: "徽章",
-  colPerks: "权益（JSON）",
-  colSlug: "slug",
-  colChineseName: "中文名",
-  colEnglishName: "英文名",
-  colRussianName: "俄语名",
-  colSort: "排序",
-  colPostCount: "帖子数",
-  officialOnlyLabel: "仅看官方帖",
-  postsEmptyTitle: "暂无帖子",
-  postsEmptyDesc: "当前筛选下没有帖子；待审帖子会在切换到先审后发后出现在这里。",
-  blockedWordsTitle: "屏蔽词（命中自动进入待审不公开）",
-  blockedWordsLabel: "屏蔽词（逗号、顿号或换行分隔，最多 100 个）",
-  blockedWordsPlaceholder: "诈骗，传销，色情…",
-  saveBlockedWords: "保存屏蔽词",
-  blockedWordsNote: "命中屏蔽词的帖子自动进入待审不公开；V5 及以上用户同样受屏蔽词硬拦截。",
-  cseTitle: "站内搜索（Google CSE）",
-  cseIdLabel: "Google CSE ID：",
-  cseNote: "未提供 Google CSE ID 与 Key 前只用站内搜索并标注待配置；Key 由用户自行配置。",
-  saveCseId: "保存 CSE ID",
-  bannerTitle: "置顶横幅（趣社区列表页顶部）",
-  bannerDesc: "横幅内容由广告系统统一管理：在「广告管理 → 广告位 COMMUNITY_BANNER」新建或编辑素材（标题、文案、图片、落地链接）与活动（时间窗、语言、优先级）；无有效投放时横幅直接隐藏，不占位。曝光与点击统计复用广告事件口径（ad_events），可在广告报表里按广告位查看。",
-  bannerGoCampaigns: "去广告管理建活动",
-  bannerGoCreatives: "去广告管理建素材",
-  bannerShowDetailLabel: "帖子详情页也显示横幅",
-  saveBannerSettings: "保存展示设置",
-  bannerLegacyNote: "旧版社区设置里的横幅标题/文案/图片字段已停用（内容改走广告系统），历史数据保留在库中，不再读取。",
-  bannerEmptyTitle: "暂无横幅配置",
-  bannerEmptyDesc: "横幅内容由广告系统统一管理，无有效投放时不展示。",
-  editPostDesc: "标题/正文/语言均可改；保存后记审计日志并通知作者，原因必填（至少 2 个字符）。",
-  editTitleLabel: "标题（2–120 字）",
-  editBodyLabel: "正文（1–10000 字）",
-  editReasonLabel: "编辑原因（必填，至少 2 个字符）",
-  editReasonPlaceholder: "如：修正错别字 / 去除违规内容",
-  saveEdit: "保存编辑",
-  countsDesc: "只提交改动过的字段；手动值锁定后不再被自动统计覆盖，改回自动请到“数据调整”页。每次修改须填原因并记审计。",
-  countsViewsLabel: "浏览量",
-  countsLikesLabel: "点赞数",
-  countsFavoritesLabel: "收藏数",
-  countsSharesLabel: "分享数",
-  countsCommentsLabel: "评论数",
-  countsReasonLabel: "修改原因（必填，至少 2 个字符）",
-  countsReasonPlaceholder: "如：运营活动置顶展示需要",
-  saveCounts: "保存展示数据",
-  officialDesc: "官方帖在趣社区首页最上方展示；该操作记审计日志。",
-  pinDesc: "置顶操作记审计日志。",
-  countsReasonAlert: "手动修改展示数据必须填写原因（至少 2 个字符），原因会记入审计日志。",
-  editTitleAlert: "标题须为 2–120 字。",
-  editBodyAlert: "正文不能为空且不超过 10000 字。",
-  editReasonAlert: "编辑帖子必须填写原因（至少 2 个字符），原因会记入审计日志并通知作者。",
-  settingsSaved: "趣社区设置已保存。",
-  reportsListTitle: "举报列表",
-  reportsDesc: "举报成立可扣分/下架（见积分管理）；V5 及以上用户的举报处理同样生效，等级不是免罚牌。",
-  reportsEmptyTitle: "暂无举报",
-  reportsEmptyDesc: "当前筛选下没有举报记录。",
-  reportUpheldConfirm: "确定处理该举报（成立）吗？成立后作者按规则扣分，该操作记审计日志。",
-  reportDismissConfirm: "确定驳回该举报吗？驳回后举报状态改为已驳回，该操作记审计日志。",
-  reportHideConfirm: "举报成立：是否同时隐藏被举报内容？",
-  reportUpheldBtn: "处理（成立）",
-  reportDismissBtn: "驳回举报",
-  reportHandled: "已处理",
-  banTypeLabel: "封禁类型",
-  banTypeUser: "封禁用户（主）",
-  banTypeIp: "封禁 IP（辅）",
-  banUserIdLabel: "用户 ID",
-  banIpLabel: "IP 地址（只存哈希，不展示完整 IP）",
-  banUserIdPlaceholder: "用户 ID",
-  banIpPlaceholder: "如 203.0.113.10",
-  banReasonLabel: "封禁原因（必填）",
-  banReasonPlaceholder: "如：多次发布垃圾广告",
-  banDaysLabel: "期限",
-  banDay1: "1 天",
-  banDay7: "7 天",
-  banDay30: "30 天",
-  banScopeLabel: "IP 封禁范围",
-  banScopeWrite: "只封写操作（默认，避免误伤）",
-  banScopeAll: "全部封禁",
-  banSubmit: "执行封禁",
-  banNote: "封禁用户时立即吊销其全部登录会话；IP 会变、共用 IP、VPN 可换，故封禁用户为主、IP 为辅；误封有申诉与快速解封通道。",
-  userBans: "用户封禁",
-  ipBans: "IP 封禁",
-  banUnbannedOk: "已解封。",
-  unbanConfirm: "确定解封吗？该操作记审计日志。",
-  banUserOk: "用户已封禁（登录会话已吊销），已记审计并通知用户。",
-  banIpOk: "IP 已封禁（默认只封写操作，不封只读访问）。",
-  bansEmptyTitle: "暂无封禁记录",
-  userBansEmptyDesc: "还没有用户封禁记录。",
-  ipBansEmptyDesc: "还没有 IP 封禁记录。",
-  pointsRulesTitle: "积分规则",
-  pointsRulesSectionTitle: "积分规则配置（各行为分值、每日上限、防刷）",
-  pointsIssuedTotal: "累计发放积分",
-  pointsDeductedTotal: "累计扣除积分",
-  pointsCheckinToday: "今日签到人数",
-  pointsStreakDist: "连续签到分布",
-  pointsNoData: "暂无数据",
-  pointsStreakChartDesc: "来源：checkins · 今日签到用户的连续天数分布",
-  pointsCompareTitle: "积分发放 vs 扣除",
-  pointsCompareDesc: "来源：points_ledger · 累计发放与累计扣除对比（扣除为绝对值）",
-  pointsIssuedLabel: "累计发放",
-  pointsDeductedLabel: "累计扣除",
-  pointsCheckinLabel: "每日签到",
-  pointsStreakBonusLabel: "连续签到每日奖励",
-  pointsStreakCapLabel: "连续签到奖励上限",
-  pointsPostLabel: "发帖",
-  pointsCommentLabel: "评论",
-  pointsLikedLabel: "被点赞",
-  pointsFavoritedLabel: "帖子被收藏",
-  pointsRecommendedLabel: "被推荐到首页",
-  pointsReportPenaltyLabel: "举报成立扣分",
-  pointsViolationPenaltyLabel: "违规下架扣分",
-  pointsDailyCapLabel: "每日上限",
-  pointsPostIntervalLabel: "发帖间隔（秒）",
-  pointsCommentIntervalLabel: "评论间隔（秒）",
-  pointsMakeupCostLabel: "补签消耗积分",
-  pointsMakeupMaxLabel: "补签次数上限",
-  pointsAllowMakeupLabel: "允许补签（默认不允许）",
-  pointsSaveRules: "保存规则",
-  pointsRulesSaved: "积分规则已保存。",
-  pointsAntiAbuseNote: "防刷：同一用户短时间内重复操作只计一次；发帖/评论频率限制；刷分查实后扣回积分并可降级。",
-  pointsAdjustDeltaLabel: "调整积分（正数加分，负数扣分）",
-  pointsAdjustReasonLabel: "原因（必填，记审计并通知用户）",
-  pointsAdjustSubmit: "手动调整积分",
-  exportCsv: "导出 CSV",
-  ledgerDesc: "按用户、行为、时间查询；扣分须填原因。",
-  ledgerEmptyTitle: "暂无积分明细",
-  ledgerEmptyDesc: "还没有积分发放或扣减记录。",
-  levelsTitle: "等级 V1–V10",
-  levelsSectionTitle: "等级 V1–V10（阈值、名称、徽章、权益均可改）",
-  levelsDesc: "升级唯一依据是累计积分；V5 及以上发帖不用审核（即使先审后发），违规照样下架、扣分、降级。权益以 JSON 对象保存。",
-  levelsBadgePlaceholder: "徽章名/图标",
-  levelsPerksPlaceholder: '{"dailyPostLimit": 10}',
-  levelsEmptyTitle: "暂无等级配置",
-  levelsEmptyDesc: "等级配置尚未建立（V1–V10）；接口返回空时不展示假阈值。",
-  levelAdjustToLabel: "调整到等级",
-  levelReasonLabel: "原因（必填，记审计）",
-  levelAdjustSubmit: "手动升降级",
-  levelUnlockAuto: "解除锁定恢复自动",
-  levelUnlockedOk: "已解除手动锁定，恢复按累计积分自动升级。",
-  levelDemoteNote: "降级后失去对应特权（含免审）；降级记录进审计日志并通知用户。",
-  usersDesc: "昵称、等级、积分、发帖数、评论数、注册时间、状态；点“详情”看积分明细、发帖/评论记录、封禁记录与签到。",
-  usersDetailBtn: "详情",
-  userBannedOk: "用户已封禁（登录会话已吊销）。",
-  usersEmptyTitle: "暂无注册用户",
-  usersEmptyDesc: "还没有前台注册用户。",
-  userDetailLedgerTitle: "积分明细（最近 20 条）",
-  userDetailCheckinsTitle: "签到（最近 31 天）",
-  userDetailPostsTitle: "发帖记录（最近 20 条）",
-  userDetailCommentsTitle: "评论记录（最近 20 条）",
-  userDetailLedgerEmptyTitle: "暂无积分明细",
-  userDetailLedgerEmptyDesc: "该用户还没有积分变动记录。",
-  userDetailCheckinsEmptyTitle: "暂无签到记录",
-  userDetailCheckinsEmptyDesc: "该用户最近 31 天没有签到。",
-  userDetailBansEmptyTitle: "暂无封禁记录",
-  userDetailBansEmptyDesc: "该用户没有封禁记录。",
-  userDetailPostsEmptyTitle: "暂无发帖记录",
-  userDetailPostsEmptyDesc: "该用户还没有发帖。",
-  userDetailCommentsEmptyTitle: "暂无评论记录",
-  userDetailCommentsEmptyDesc: "该用户还没有评论。",
-  categoriesListTitle: "分类列表",
-  newCategory: "+ 新建分类",
-  categoriesNote: "slug 创建后不可改（帖子存的就是 slug）；home 为聚合分类，不可删除；仍有帖子的分类不可删除，可先隐藏——已有帖子不受影响。",
-  newCategoryTitle: "新建分类",
-  slugLabel: "slug（标识）",
-  slugPlaceholder: "例如 events",
-  slugEditHint: "slug 创建后不可改",
-  slugCreateHint: "1–30 位小写字母、数字或连字符",
-  sortHint: "数字越小越靠前",
-  nameZhPlaceholder: "例如 活动专区",
-  nameEnPlaceholder: "例如 Events",
-  nameRuPlaceholder: "例如 Скидки и акции",
-  nameRuHint: "俄语名需母语者复核；留空时 /ru 页回退显示英文名",
-  showOnSiteLabel: "前台显示",
-  showLabel: "显示",
-  categoriesDesc: "前台社区分类导航与发帖表单均按此表渲染；改名、排序、显隐保存后立即生效，无需重新部署。",
-  categoriesEmptyTitle: "暂无分类",
-  categoriesEmptyDesc: "分类表为空时前台回退到内置默认分类；新建分类后即按后台配置渲染。",
-  homeCategoryNote: "聚合分类，不可删除",
-  categoryEnabled: "启用",
-  categoryHidden: "隐藏",
-  requestFailed: (status) => `请求失败（HTTP ${status}）`,
-  postsTitle: (total) => `帖子（共 ${total} 条）`,
-  reportsTitle: (total) => `举报（共 ${total} 条）`,
-  usersTitle: (total) => `社区用户（共 ${total} 人）`,
-  categoriesTitle: (count) => `分类（共 ${count} 个）`,
-  ledgerTitle: (total) => `积分明细（共 ${total} 条）`,
-  banSectionTitle: (label, count) => `${label}（${count} 条）`,
-  editPostTitle: (title) => `编辑帖子：「${title}」`,
-  countsTitle: (title) => `展示数据调整：「${title}」`,
-  userDetailTitle: (name) => `用户详情：${name}`,
-  userDetailDesc: (level, name, date) => `等级 V${level}（${name}）· 注册于 ${date}`,
-  checkinSummary: (days, streak) => `共签到 ${days} 天，当前连续 ${streak} 天。`,
-  streakSummary: (tiers, people) => `${tiers} 档 · 共 ${people} 人`,
-  daysLabel: (n) => `${n} 天`,
-  favoritesShares: (favorites, shares) => `收藏 ${favorites} · 分享 ${shares}`,
-  pointsAvailable: (total, available) => `${total}（可用 ${available}）`,
-  viewsCount: (n) => `${n} 浏览`,
-  banUntil: (date) => `至 ${date}`,
-  ipHashLabel: (hash) => `IP（哈希 ${hash}…）`,
-  moderateReasonPrompt: (actionLabel) => `${actionLabel}原因（将通知作者，必填）：`,
-  postModerated: (title, label) => `帖子「${title}」已处理（${label}）。`,
-  postEdited: (title) => `帖子「${title}」已编辑（已记审计并通知作者）。`,
-  countsUpdated: (title, fields) => `帖子「${title}」展示数据已更新（${fields.join("、")}），手动锁定，前台即刻显示，已记审计。`,
-  switchModeConfirm: (modeLabel) => `确定把审核模式切换为「${modeLabel}」吗？切换即时生效并记审计；切换不影响已发帖子。V5 及以上用户发帖仍免审。`,
-  reviewModeSwitched: (modeLabel) => `审核模式已切换为${modeLabel}。`,
-  levelPerksError: (level) => `等级 V${level} 的权益 JSON 格式不正确（须为 JSON 对象，如 {"dailyPostLimit": 10}），未保存。`,
-  levelSaved: (level) => `等级 V${level} 已保存。`,
-  levelAdjusted: (level) => `用户等级已手动调整为 V${level}（手动锁定，已记审计并通知用户）。`,
-  pointsAdjusted: (amount) => `已${amount > 0 ? "加" : "扣"} ${Math.abs(amount)} 积分（已记审计并通知用户）。`,
-  reportResolvedOk: (upheld) => `举报已${upheld ? "处理（成立，作者按规则扣分）" : "驳回"}。`,
-  banConfirm: (kind, target, reason) => `确定封禁${kind === "user" ? "用户" : "IP"} ${target} 吗？${kind === "user" ? "封禁后该用户登录会话将被吊销。" : "IP 封禁默认只封写操作，不封只读访问。"}原因：${reason}。该操作记审计并通知用户。`,
-  categoryCreated: (slug, nameZh, nameEn, nameRu) => `已新建分类 ${slug}（${nameZh} / ${nameEn} / ${nameRu}），前台导航与发帖表单即时生效。`,
-  categorySaved: (slug, nameZh, nameEn, nameRu) => `分类 ${slug} 已保存（${nameZh} / ${nameEn} / ${nameRu}），前台即时生效。`,
-  categoryToggled: (slug, active) => `分类 ${slug} 已${active ? "启用" : "隐藏"}${active ? "，前台导航恢复显示。" : "，前台导航不再显示，已有帖子不受影响。"}`,
-  categoryDeleted: (id) => `已删除分类 ${id}。`,
-  deleteCategoryTitle: (slug) => `删除分类 ${slug}？`,
-  deleteCategoryDesc: (nameZh, nameEn, postsCount) => `将删除分类“${nameZh} / ${nameEn}”。${postsCount > 0 ? `该分类下还有 ${postsCount} 条帖子，服务端会拒绝删除（请先隐藏分类）；` : ""}帖子本身不会被删除，删除后不可恢复。`,
-  banUserPrompt: (name) => `封禁用户 ${name} 的原因（必填，记审计并通知用户）：`,
-  banUserConfirm: (name, reason) => `确定封禁用户 ${name} 吗？封禁后该用户登录会话将被吊销。原因：${reason}。该操作记审计并通知用户。`,
-  editCategoryTitle: (slug) => `编辑分类 ${slug}`,
-  hiddenCategory: (name) => `${name}（已隐藏）`,
-  postStatusLabels: { pending: "待审核", published: "已发布", rejected: "已驳回", hidden: "已隐藏" },
-  reportStatusLabels: { open: "未处理", resolved: "已处理", dismissed: "已驳回" },
-  reportTargetLabels: { post: "帖子", comment: "评论" },
-  moderateActionLabels: { approve: "通过", reject: "驳回", hide: "隐藏", restore: "恢复发布", delete: "删除" },
-  countsFieldLabels: { views: "浏览量", likes: "点赞数", favorites: "收藏数", shares: "分享数", comments: "评论数" },
-  userStatusLabels: { active: "正常", disabled: "禁用" },
-};
 
-const COMMUNITY_EN: AdminDict["community"] = {
-  title: "Community",
-  intro: "Post review, report handling, bans, points & levels, category management. Review defaults to post-first, switchable to review-first (V5+ users post without review; the blocked-word hard block and reports still apply). Renaming, reordering, or hiding a category takes effect on the site immediately.",
-  source: "D1 · community_posts / community_reports / user_bans / ip_bans (APIs provided by Group C)",
-  tabPosts: "Post review",
-  tabReports: "Reports",
-  tabBans: "Bans",
-  tabPoints: "Points",
-  tabLevels: "Levels",
-  tabUsers: "Community users",
-  tabCategories: "Categories",
-  requestFailedGeneric: "Request failed",
-  allCategories: "All categories",
-  all: "All",
-  allLanguages: "All languages",
-  allLevels: "All levels",
-  searchPostsPlaceholder: "Search post titles…",
-  searchUsersPlaceholder: "Search nickname / email…",
-  searchLedgerPlaceholder: "Filter ledger by user ID…",
-  confirm: "Confirm",
-  confirmDelete: "Delete",
-  cancel: "Cancel",
-  close: "Close",
-  save: "Save",
-  edit: "Edit",
-  data: "Data",
-  del: "Delete",
-  unban: "Unban",
-  banBtn: "Ban",
-  official: "Official",
-  pinnedHome: "Pinned on home",
-  pinHome: "Pin to home",
-  unpinHome: "Unpin from home",
-  setOfficial: "Set official",
-  unsetOfficial: "Unset official",
-  manual: "Manual",
-  configured: "Configured",
-  notConfigured: "Not configured",
-  permanent: "Permanent",
-  banActive: "Banned",
-  banRevoked: "Unbanned",
-  normal: "Active",
-  disabled: "Disabled",
-  usersBanned: "Banned",
-  reviewModeLabel: "Review mode:",
-  reviewModePre: "Review first",
-  reviewModePost: "Post first",
-  reviewModeUnset: "Not configured",
-  reviewModeNote: "Default is post-first; V5+ users post without review, while the blocked-word hard block and reports still apply.",
-  moderateDeleteLabel: "Delete (soft delete, author notified)",
-  pointsBehaviorLabel: "Action",
-  pointsValueLabel: "Points",
-  colReasonAction: "Reason / Action",
-  colPerksShort: "Perks",
-  postsListTitle: "Post list",
-  postsDesc: "Official posts (official=1) show at the top of the Fun Community home; toggle with “Set official / Unset official”, no direct DB access needed. Editing changes the title / body / language (audit-logged, author notified); deletion is a soft delete (reason required, audit-logged, author notified).",
-  colTitle: "Title",
-  colCategory: "Category",
-  colLanguage: "Language",
-  colAuthor: "Author",
-  colStatus: "Status",
-  colCounts: "Views / Likes / Comments",
-  colActions: "Actions",
-  colTime: "Time",
-  colTarget: "Target",
-  colReason: "Reason",
-  colReporter: "Reporter",
-  colExpires: "Expires",
-  colOperator: "Operator",
-  colUser: "User",
-  colChange: "Change",
-  colSource: "Source",
-  colLevel: "Level",
-  colPoints: "Points",
-  colPostsComments: "Posts / Comments",
-  colRegistered: "Registered",
-  colName: "Name",
-  colThreshold: "Points threshold",
-  colBadge: "Badge",
-  colPerks: "Perks (JSON)",
-  colSlug: "slug",
-  colChineseName: "Chinese name",
-  colEnglishName: "English name",
-  colRussianName: "Russian name",
-  colSort: "Sort order",
-  colPostCount: "Posts",
-  officialOnlyLabel: "Official posts only",
-  postsEmptyTitle: "No posts yet",
-  postsEmptyDesc: "No posts match the current filters; pending posts will appear here after switching to review-first.",
-  blockedWordsTitle: "Blocked words (hits go to pending, unpublished)",
-  blockedWordsLabel: "Blocked words (comma, enumeration comma, or newline separated; max 100)",
-  blockedWordsPlaceholder: "Scams, pyramid schemes, pornography…",
-  saveBlockedWords: "Save blocked words",
-  blockedWordsNote: "Posts hitting a blocked word go to pending unpublished automatically; V5+ users are also hard-blocked by blocked words.",
-  cseTitle: "Site search (Google CSE)",
-  cseIdLabel: "Google CSE ID:",
-  cseNote: "Before a Google CSE ID and key are provided, only site search is used and marked as not configured; the key is configured by the user.",
-  saveCseId: "Save CSE ID",
-  bannerTitle: "Pinned banner (top of the Fun Community list)",
-  bannerDesc: "Banner content is managed by the ad system: create or edit creatives (title, copy, image, landing link) and campaigns (time window, language, priority) under Ads → slot COMMUNITY_BANNER; with no active placement the banner hides entirely and takes no space. Impressions and clicks reuse the ad-event metrics (ad_events) and can be viewed per slot in the ads report.",
-  bannerGoCampaigns: "Create a campaign in Ads",
-  bannerGoCreatives: "Create a creative in Ads",
-  bannerShowDetailLabel: "Also show the banner on post detail pages",
-  saveBannerSettings: "Save display settings",
-  bannerLegacyNote: "The legacy banner title / copy / image fields in community settings are retired (content now comes from the ad system); historical data stays in the database and is no longer read.",
-  bannerEmptyTitle: "No banner configured",
-  bannerEmptyDesc: "Banner content is managed by the ad system and is not shown without an active placement.",
-  editPostDesc: "Title, body, and language can all be changed; saving writes an audit log and notifies the author, and a reason is required (at least 2 characters).",
-  editTitleLabel: "Title (2–120 characters)",
-  editBodyLabel: "Body (1–10000 characters)",
-  editReasonLabel: "Edit reason (required, at least 2 characters)",
-  editReasonPlaceholder: "e.g. fix a typo / remove violating content",
-  saveEdit: "Save edit",
-  countsDesc: "Only changed fields are submitted; manually set values stay locked and are no longer overwritten by automatic counts — to return to automatic, use the “Display overrides” page. Every change requires a reason and is audit-logged.",
-  countsViewsLabel: "Views",
-  countsLikesLabel: "Likes",
-  countsFavoritesLabel: "Favorites",
-  countsSharesLabel: "Shares",
-  countsCommentsLabel: "Comments",
-  countsReasonLabel: "Change reason (required, at least 2 characters)",
-  countsReasonPlaceholder: "e.g. needed for a featured campaign display",
-  saveCounts: "Save display data",
-  officialDesc: "Official posts show at the top of the Fun Community home; this action is audit-logged.",
-  pinDesc: "Pinning is audit-logged.",
-  countsReasonAlert: "Manually changing display data requires a reason (at least 2 characters); the reason is written to the audit log.",
-  editTitleAlert: "The title must be 2–120 characters.",
-  editBodyAlert: "The body must not be empty and must be at most 10000 characters.",
-  editReasonAlert: "Editing a post requires a reason (at least 2 characters); the reason is audit-logged and the author is notified.",
-  settingsSaved: "Community settings saved.",
-  reportsListTitle: "Report list",
-  reportsDesc: "An upheld report can deduct points or take content down (see Points); report handling applies to V5+ users too — level is not immunity.",
-  reportsEmptyTitle: "No reports yet",
-  reportsEmptyDesc: "No report records match the current filters.",
-  reportUpheldConfirm: "Confirm handling this report as upheld? The author loses points per the rules, and this action is audit-logged.",
-  reportDismissConfirm: "Confirm dismissing this report? Its status will become dismissed, and this action is audit-logged.",
-  reportHideConfirm: "Report upheld: also hide the reported content?",
-  reportUpheldBtn: "Uphold",
-  reportDismissBtn: "Dismiss report",
-  reportHandled: "Handled",
-  banTypeLabel: "Ban type",
-  banTypeUser: "Ban user (primary)",
-  banTypeIp: "Ban IP (secondary)",
-  banUserIdLabel: "User ID",
-  banIpLabel: "IP address (only the hash is stored; the full IP is never shown)",
-  banUserIdPlaceholder: "User ID",
-  banIpPlaceholder: "e.g. 203.0.113.10",
-  banReasonLabel: "Ban reason (required)",
-  banReasonPlaceholder: "e.g. repeatedly posting spam ads",
-  banDaysLabel: "Duration",
-  banDay1: "1 day",
-  banDay7: "7 days",
-  banDay30: "30 days",
-  banScopeLabel: "IP ban scope",
-  banScopeWrite: "Writes only (default, avoids collateral damage)",
-  banScopeAll: "Ban all",
-  banSubmit: "Ban now",
-  banNote: "Banning a user immediately revokes all their login sessions; IPs change, are shared, and VPNs can switch them, so user bans are primary and IP bans secondary; mistaken bans have an appeal and fast-unban path.",
-  userBans: "User bans",
-  ipBans: "IP bans",
-  banUnbannedOk: "Unbanned.",
-  unbanConfirm: "Confirm unban? This action is audit-logged.",
-  banUserOk: "User banned (login sessions revoked), audit-logged and user notified.",
-  banIpOk: "IP banned (writes only by default; read access is not blocked).",
-  bansEmptyTitle: "No ban records yet",
-  userBansEmptyDesc: "No user ban records yet.",
-  ipBansEmptyDesc: "No IP ban records yet.",
-  pointsRulesTitle: "Points rules",
-  pointsRulesSectionTitle: "Points rules (per-action points, daily cap, anti-abuse)",
-  pointsIssuedTotal: "Total points issued",
-  pointsDeductedTotal: "Total points deducted",
-  pointsCheckinToday: "Check-ins today",
-  pointsStreakDist: "Check-in streak distribution",
-  pointsNoData: "No data yet",
-  pointsStreakChartDesc: "Source: checkins · streak distribution of today's check-in users",
-  pointsCompareTitle: "Points issued vs deducted",
-  pointsCompareDesc: "Source: points_ledger · total issued vs total deducted (deductions as absolute values)",
-  pointsIssuedLabel: "Total issued",
-  pointsDeductedLabel: "Total deducted",
-  pointsCheckinLabel: "Daily check-in",
-  pointsStreakBonusLabel: "Daily streak bonus",
-  pointsStreakCapLabel: "Streak bonus cap",
-  pointsPostLabel: "Post",
-  pointsCommentLabel: "Comment",
-  pointsLikedLabel: "Being liked",
-  pointsFavoritedLabel: "Post favorited",
-  pointsRecommendedLabel: "Recommended to home",
-  pointsReportPenaltyLabel: "Points deducted for upheld report",
-  pointsViolationPenaltyLabel: "Points deducted for violation takedown",
-  pointsDailyCapLabel: "Daily cap",
-  pointsPostIntervalLabel: "Post interval (seconds)",
-  pointsCommentIntervalLabel: "Comment interval (seconds)",
-  pointsMakeupCostLabel: "Make-up check-in cost",
-  pointsMakeupMaxLabel: "Make-up check-in limit",
-  pointsAllowMakeupLabel: "Allow make-up check-ins (off by default)",
-  pointsSaveRules: "Save rules",
-  pointsRulesSaved: "Points rules saved.",
-  pointsAntiAbuseNote: "Anti-abuse: repeat actions by the same user within a short window count once; post / comment rate limits apply; confirmed point farming is clawed back and can demote the level.",
-  pointsAdjustDeltaLabel: "Points adjustment (positive adds, negative deducts)",
-  pointsAdjustReasonLabel: "Reason (required, audit-logged, user notified)",
-  pointsAdjustSubmit: "Adjust points manually",
-  exportCsv: "Export CSV",
-  ledgerDesc: "Search by user, action, and time; deductions require a reason.",
-  ledgerEmptyTitle: "No ledger entries yet",
-  ledgerEmptyDesc: "No points have been issued or deducted yet.",
-  levelsTitle: "Levels V1–V10",
-  levelsSectionTitle: "Levels V1–V10 (threshold, name, badge, and perks are all editable)",
-  levelsDesc: "Leveling is based solely on cumulative points; V5+ users post without review (even in review-first mode), while violations still mean takedown, deduction, and demotion. Perks are stored as a JSON object.",
-  levelsBadgePlaceholder: "Badge name / icon",
-  levelsPerksPlaceholder: '{"dailyPostLimit": 10}',
-  levelsEmptyTitle: "No level config yet",
-  levelsEmptyDesc: "Level config (V1–V10) has not been set up; no placeholder thresholds are shown when the API returns empty.",
-  levelAdjustToLabel: "Adjust to level",
-  levelReasonLabel: "Reason (required, audit-logged)",
-  levelAdjustSubmit: "Adjust level manually",
-  levelUnlockAuto: "Unlock and restore automatic leveling",
-  levelUnlockedOk: "Manual lock removed; automatic leveling by cumulative points restored.",
-  levelDemoteNote: "Demotion removes the corresponding perks (including review exemption); demotions are audit-logged and the user is notified.",
-  usersDesc: "Nickname, level, points, post / comment counts, registration time, and status; click “Details” for the points ledger, post / comment history, ban records, and check-ins.",
-  usersDetailBtn: "Details",
-  userBannedOk: "User banned (login sessions revoked).",
-  usersEmptyTitle: "No registered users yet",
-  usersEmptyDesc: "No users have registered on the site yet.",
-  userDetailLedgerTitle: "Points ledger (latest 20)",
-  userDetailCheckinsTitle: "Check-ins (latest 31 days)",
-  userDetailPostsTitle: "Posts (latest 20)",
-  userDetailCommentsTitle: "Comments (latest 20)",
-  userDetailLedgerEmptyTitle: "No ledger entries yet",
-  userDetailLedgerEmptyDesc: "This user has no points changes yet.",
-  userDetailCheckinsEmptyTitle: "No check-in records yet",
-  userDetailCheckinsEmptyDesc: "This user has not checked in during the last 31 days.",
-  userDetailBansEmptyTitle: "No ban records yet",
-  userDetailBansEmptyDesc: "This user has no ban records.",
-  userDetailPostsEmptyTitle: "No posts yet",
-  userDetailPostsEmptyDesc: "This user has not posted yet.",
-  userDetailCommentsEmptyTitle: "No comments yet",
-  userDetailCommentsEmptyDesc: "This user has not commented yet.",
-  categoriesListTitle: "Category list",
-  newCategory: "+ New category",
-  categoriesNote: "A slug cannot be changed after creation (posts store the slug); home is an aggregate category and cannot be deleted; a category with posts cannot be deleted — hide it instead, existing posts are unaffected.",
-  newCategoryTitle: "New category",
-  slugLabel: "slug (identifier)",
-  slugPlaceholder: "e.g. events",
-  slugEditHint: "The slug cannot be changed after creation",
-  slugCreateHint: "1–30 lowercase letters, digits, or hyphens",
-  sortHint: "Smaller numbers come first",
-  nameZhPlaceholder: "e.g. 活动专区",
-  nameEnPlaceholder: "e.g. Events",
-  nameRuPlaceholder: "e.g. Скидки и акции",
-  nameRuHint: "Russian names need a native-speaker check; when empty, /ru pages fall back to the English name",
-  showOnSiteLabel: "Show on site",
-  showLabel: "Show",
-  categoriesDesc: "The site's community category nav and post form render from this table; renames, reordering, and visibility changes take effect immediately, no redeploy needed.",
-  categoriesEmptyTitle: "No categories yet",
-  categoriesEmptyDesc: "When the category table is empty the site falls back to its built-in defaults; new categories render from this config.",
-  homeCategoryNote: "Aggregate category, cannot be deleted",
-  categoryEnabled: "Enabled",
-  categoryHidden: "Hidden",
-  requestFailed: (status) => `Request failed (HTTP ${status})`,
-  postsTitle: (total) => `Posts (${total} total)`,
-  reportsTitle: (total) => `Reports (${total} total)`,
-  usersTitle: (total) => `Community users (${total} total)`,
-  categoriesTitle: (count) => `Categories (${count} total)`,
-  ledgerTitle: (total) => `Points ledger (${total} total)`,
-  banSectionTitle: (label, count) => `${label} (${count})`,
-  editPostTitle: (title) => `Edit post: “${title}”`,
-  countsTitle: (title) => `Adjust display data: “${title}”`,
-  userDetailTitle: (name) => `User details: ${name}`,
-  userDetailDesc: (level, name, date) => `Level V${level} (${name}) · Registered ${date}`,
-  checkinSummary: (days, streak) => `Checked in ${days} days in total, current streak ${streak} days.`,
-  streakSummary: (tiers, people) => `${tiers} tiers · ${people} people total`,
-  daysLabel: (n) => `${n} day${n === 1 ? "" : "s"}`,
-  favoritesShares: (favorites, shares) => `${favorites} favorites · ${shares} shares`,
-  pointsAvailable: (total, available) => `${total} (${available} available)`,
-  viewsCount: (n) => `${n} views`,
-  banUntil: (date) => `Until ${date}`,
-  ipHashLabel: (hash) => `IP (hash ${hash}…)`,
-  moderateReasonPrompt: (actionLabel) => `${actionLabel} reason (the author will be notified, required):`,
-  postModerated: (title, label) => `Post “${title}” handled (${label}).`,
-  postEdited: (title) => `Post “${title}” edited (audit-logged, author notified).`,
-  countsUpdated: (title, fields) => `Display data for post “${title}” updated (${fields.join(", ")}), manually locked, live on the site now, audit-logged.`,
-  switchModeConfirm: (modeLabel) => `Switch the review mode to “${modeLabel}”? It takes effect immediately and is audit-logged; existing posts are unaffected. V5+ users still post without review.`,
-  reviewModeSwitched: (modeLabel) => `Review mode switched to ${modeLabel}.`,
-  levelPerksError: (level) => `Level V${level} perks JSON is invalid (must be a JSON object, e.g. {"dailyPostLimit": 10}); not saved.`,
-  levelSaved: (level) => `Level V${level} saved.`,
-  levelAdjusted: (level) => `User level manually set to V${level} (manually locked, audit-logged, user notified).`,
-  pointsAdjusted: (amount) => `${amount > 0 ? "Added" : "Deducted"} ${Math.abs(amount)} points (audit-logged, user notified).`,
-  reportResolvedOk: (upheld) => `Report ${upheld ? "upheld (author loses points per the rules)" : "dismissed"}.`,
-  banConfirm: (kind, target, reason) => `Ban ${kind === "user" ? "user" : "IP"} ${target}? ${kind === "user" ? "The user's login sessions will be revoked." : "IP bans block writes only by default, not read access."} Reason: ${reason}. This is audit-logged and the user is notified.`,
-  categoryCreated: (slug, nameZh, nameEn, nameRu) => `Category ${slug} created (${nameZh} / ${nameEn} / ${nameRu}); site nav and the post form take effect immediately.`,
-  categorySaved: (slug, nameZh, nameEn, nameRu) => `Category ${slug} saved (${nameZh} / ${nameEn} / ${nameRu}); live on the site immediately.`,
-  categoryToggled: (slug, active) => `Category ${slug} ${active ? "enabled" : "hidden"}${active ? "; it shows in the site nav again." : "; it no longer shows in the site nav, existing posts are unaffected."}`,
-  categoryDeleted: (id) => `Category ${id} deleted.`,
-  deleteCategoryTitle: (slug) => `Delete category ${slug}?`,
-  deleteCategoryDesc: (nameZh, nameEn, postsCount) => `Category “${nameZh} / ${nameEn}” will be deleted.${postsCount > 0 ? ` It still has ${postsCount} posts, so the server will refuse deletion (hide the category first);` : ""} The posts themselves will not be deleted; deletion cannot be undone.`,
-  banUserPrompt: (name) => `Reason for banning user ${name} (required, audit-logged, user notified):`,
-  banUserConfirm: (name, reason) => `Ban user ${name}? Their login sessions will be revoked. Reason: ${reason}. This is audit-logged and the user is notified.`,
-  editCategoryTitle: (slug) => `Edit category ${slug}`,
-  hiddenCategory: (name) => `${name} (hidden)`,
-  postStatusLabels: { pending: "Pending review", published: "Published", rejected: "Rejected", hidden: "Hidden" },
-  reportStatusLabels: { open: "Open", resolved: "Resolved", dismissed: "Dismissed" },
-  reportTargetLabels: { post: "Post", comment: "Comment" },
-  moderateActionLabels: { approve: "Approve", reject: "Reject", hide: "Hide", restore: "Restore", delete: "Delete" },
-  countsFieldLabels: { views: "Views", likes: "Likes", favorites: "Favorites", shares: "Shares", comments: "Comments" },
-  userStatusLabels: { active: "Active", disabled: "Disabled" },
-};
 
 /* wave ④：六维评测分区（evaluation：page + 10 个 _components）。 */
 
@@ -9559,7 +8615,7 @@ const OVERVIEW_ZH: AdminDict["overview"] = {
   chartTypeAria: "图表类型",
   pendingPill: "待处理",
   enterLink: "进入 →",
-  trendSource: "来源：platform_clicks / community_posts / users / ad_events / affiliate_events · D1 按天聚合",
+  trendSource: "来源：platform_clicks / users / ad_events / affiliate_events · D1 按天聚合",
   chartBars: "柱状图",
   chartLine: "折线图",
   chainTitle: "近 7 天链查询（按链）",
@@ -9569,8 +8625,6 @@ const OVERVIEW_ZH: AdminDict["overview"] = {
   todoTitle: "待办审核与快捷操作",
   todoFunTitle: "待审趣站投稿",
   todoFunSource: "来源：D1 fun_sites（status=pending）",
-  todoCommunityTitle: "待审社区帖 / 未处理举报",
-  todoCommunitySource: "来源：community_posts（pending）/ community_reports（open）",
   reviewBtn: "去审核 →",
   handleBtn: "去处理 →",
   alertNote: "异常告警：当前无独立告警数据源；链查询失败与广告异常请查看",
@@ -9585,7 +8639,7 @@ const OVERVIEW_ZH: AdminDict["overview"] = {
   auditEmptyDesc: "还没有写操作被记录。",
   noData: "暂无数据",
   rangeLabels: { today: "今日", "7d": "近 7 天", "30d": "近 30 天" },
-  metricLabels: { clicks: "平台点击", posts: "社区发帖", users: "新增用户", adImpressions: "广告曝光", affiliateClicks: "Affiliate 点击" },
+  metricLabels: { clicks: "平台点击", users: "新增用户", adImpressions: "广告曝光", affiliateClicks: "Affiliate 点击" },
   cardLabels: {
     pv: "今日 PV",
     uv: "今日 UV",
@@ -9595,15 +8649,12 @@ const OVERVIEW_ZH: AdminDict["overview"] = {
     adClicks: "今日广告点击",
     affiliateToday: "Affiliate 今日点击",
     activeUsers: "活跃注册用户",
-    communityPending: "待审社区帖",
-    reportsOpen: "未处理举报",
     popup: "弹窗今日曝光 / 点击",
     chainQueries7d: "近 7 天链查询",
     affiliateTotal: "Affiliate 累计点击",
     adImpressionsClicks: "今日广告曝光 / 点击",
     ctr: "今日广告 CTR",
     usersNew7d: "近 7 天新增用户",
-    postsTotal: "社区帖子总数",
     alerts: "异常告警（降级链 / 有效封禁）",
   },
   cardSources: {
@@ -9615,15 +8666,12 @@ const OVERVIEW_ZH: AdminDict["overview"] = {
     adClicks: "ad_events · 今日（UTC 日期）",
     affiliateToday: "affiliate_events · 今日",
     activeUsers: "D1 users · status=active",
-    communityPending: "community_posts · status=pending",
-    reportsOpen: "community_reports · status=open",
     popup: "popup_events · 今日（实际展示才算）",
     chainQueries7d: "browser_query_logs · 近 7 天",
     affiliateTotal: "affiliate_events · 累计",
     adImpressionsClicks: "ad_events · 今日",
     ctr: "有效点击 ÷ 有效曝光 · 曝光为 0 时暂无数据",
     usersNew7d: "users · created_at 近 7 天",
-    postsTotal: "community_posts · 未删除",
     alerts: "browser_chains 非 active 数 / user_bans 有效数",
   },
   trendTitle: (rangeLabel: string) => `趋势图（${rangeLabel}，按天）`,
@@ -9632,8 +8680,8 @@ const OVERVIEW_ZH: AdminDict["overview"] = {
   chainSource: (n: number) => `来源：browser_query_logs · 近 7 天 · 共 ${n} 次`,
   chainPerCount: (n: number) => `${n} 次`,
   auditHeaders: ["时间", "操作人", "动作", "对象"],
-  quickActionLabels: ["新增平台", "内容编辑", "趣社区审核", "弹窗广告", "点击榜单", "新增广告位", "新增趣站", "新增文章", "社区链接配置", "查看审计日志"],
-  quickActionDescs: ["CEX / DEX / Casino", "文案 / 导航 / 排布", "待审帖与举报", "一条广告两个位置", "榜单配置", "广告位管理", "投稿后待审核", "文章 CMS", "八大社区入口", "全部写操作记录"],
+  quickActionLabels: ["新增平台", "内容编辑", "弹窗广告", "点击榜单", "新增广告位", "新增趣站", "新增文章", "社区链接配置", "查看审计日志"],
+  quickActionDescs: ["CEX / DEX / Casino", "文案 / 导航 / 排布", "一条广告两个位置", "榜单配置", "广告位管理", "投稿后待审核", "文章 CMS", "八大社区入口", "全部写操作记录"],
 };
 
 /* ===== overview section (wave ⑤-A) — EN constant ===== */
@@ -9646,7 +8694,7 @@ const OVERVIEW_EN: AdminDict["overview"] = {
   chartTypeAria: "Chart type",
   pendingPill: "Pending",
   enterLink: "Open →",
-  trendSource: "Source: platform_clicks / community_posts / users / ad_events / affiliate_events · daily aggregation in D1",
+  trendSource: "Source: platform_clicks / users / ad_events / affiliate_events · daily aggregation in D1",
   chartBars: "Bar chart",
   chartLine: "Line chart",
   chainTitle: "Chain queries in the last 7 days (by chain)",
@@ -9656,8 +8704,6 @@ const OVERVIEW_EN: AdminDict["overview"] = {
   todoTitle: "Pending review & quick actions",
   todoFunTitle: "Pending fun-site submissions",
   todoFunSource: "Source: D1 fun_sites (status=pending)",
-  todoCommunityTitle: "Pending community posts / open reports",
-  todoCommunitySource: "Source: community_posts (pending) / community_reports (open)",
   reviewBtn: "Review →",
   handleBtn: "Handle →",
   alertNote: "Alerts: there is no standalone alert data source; for failed chain queries and ad anomalies, check the",
@@ -9672,7 +8718,7 @@ const OVERVIEW_EN: AdminDict["overview"] = {
   auditEmptyDesc: "No write operations have been recorded yet.",
   noData: "No data",
   rangeLabels: { today: "Today", "7d": "Last 7 days", "30d": "Last 30 days" },
-  metricLabels: { clicks: "Platform clicks", posts: "Community posts", users: "New users", adImpressions: "Ad impressions", affiliateClicks: "Affiliate clicks" },
+  metricLabels: { clicks: "Platform clicks", users: "New users", adImpressions: "Ad impressions", affiliateClicks: "Affiliate clicks" },
   cardLabels: {
     pv: "Today's PV",
     uv: "Today's UV",
@@ -9682,15 +8728,12 @@ const OVERVIEW_EN: AdminDict["overview"] = {
     adClicks: "Today's ad clicks",
     affiliateToday: "Affiliate clicks today",
     activeUsers: "Active registered users",
-    communityPending: "Pending community posts",
-    reportsOpen: "Open reports",
     popup: "Popup impressions / clicks today",
     chainQueries7d: "Chain queries in the last 7 days",
     affiliateTotal: "Total affiliate clicks",
     adImpressionsClicks: "Today's ad impressions / clicks",
     ctr: "Today's ad CTR",
     usersNew7d: "New users in the last 7 days",
-    postsTotal: "Total community posts",
     alerts: "Alerts (degraded chains / active bans)",
   },
   cardSources: {
@@ -9702,15 +8745,12 @@ const OVERVIEW_EN: AdminDict["overview"] = {
     adClicks: "ad_events · today (UTC date)",
     affiliateToday: "affiliate_events · today",
     activeUsers: "D1 users · status=active",
-    communityPending: "community_posts · status=pending",
-    reportsOpen: "community_reports · status=open",
     popup: "popup_events · today (only actual displays count)",
     chainQueries7d: "browser_query_logs · last 7 days",
     affiliateTotal: "affiliate_events · all time",
     adImpressionsClicks: "ad_events · today",
     ctr: "Valid clicks ÷ valid impressions · no data when impressions are 0",
     usersNew7d: "users · created_at, last 7 days",
-    postsTotal: "community_posts · not deleted",
     alerts: "Non-active browser_chains / active user_bans",
   },
   trendTitle: (rangeLabel: string) => `Trend (${rangeLabel}, daily)`,
@@ -9719,14 +8759,14 @@ const OVERVIEW_EN: AdminDict["overview"] = {
   chainSource: (n: number) => `Source: browser_query_logs · last 7 days · ${n} queries in total`,
   chainPerCount: (n: number) => `${n} queries`,
   auditHeaders: ["Time", "Operator", "Action", "Object"],
-  quickActionLabels: ["Add platform", "Edit content", "Community review", "Popup ad", "Leaderboard", "Add ad placement", "Add fun site", "Add article", "Community links", "View audit log"],
-  quickActionDescs: ["CEX / DEX / Casino", "Copy / navigation / layout", "Pending posts & reports", "One ad, two placements", "Leaderboard settings", "Placement management", "Pending review after submission", "Article CMS", "Eight community entries", "All write-operation records"],
+  quickActionLabels: ["Add platform", "Edit content", "Popup ad", "Leaderboard", "Add ad placement", "Add fun site", "Add article", "Community links", "View audit log"],
+  quickActionDescs: ["CEX / DEX / Casino", "Copy / navigation / layout", "One ad, two placements", "Leaderboard settings", "Placement management", "Pending review after submission", "Article CMS", "Eight community entries", "All write-operation records"],
 };
 
 /* ===== notifications section (wave ⑤ 第 2 批 G 组) — ZH constant ===== */
 const NOTIFICATIONS_ZH: AdminDict["notifications"] = {
   title: "站内通知",
-  intro: "用户收到的站内通知记录。封禁、积分/等级调整、帖子审核、举报处理等管理动作都会写一条通知，用户在前台铃铛里查看；这里可按用户、类型核查送达情况，也可手动发送通知。",
+  intro: "用户收到的站内通知记录。封禁、积分/等级调整等管理动作都会写一条通知，用户在前台铃铛里查看；这里可按用户、类型核查送达情况，也可手动发送通知。",
   broadcastTitle: "发送全站广播",
   broadcastDesc: "这条通知将发给全部活跃用户，发送后不可撤回。确定发送吗？",
   broadcastConfirm: "确认发送广播",
@@ -9750,7 +8790,7 @@ const NOTIFICATIONS_ZH: AdminDict["notifications"] = {
   bodyEnPlaceholder: "Notification body (English)",
   otherLangsTitle: "其他 7 种语言标题/正文（可选：zh-TW / ja / ko / th / es / fr / ar）",
   linkLabel: "跳转链接（可选）",
-  linkPlaceholder: "如 /zh-CN/community",
+  linkPlaceholder: "如 /zh-CN/account",
   reasonLabel: "发送原因（必填，记审计）",
   reasonPlaceholder: "如：全站维护公告",
   sending: "发送中…",
@@ -9800,7 +8840,7 @@ const NOTIFICATIONS_ZH: AdminDict["notifications"] = {
 /* ===== notifications section (wave ⑤ 第 2 批 G 组) — EN constant ===== */
 const NOTIFICATIONS_EN: AdminDict["notifications"] = {
   title: "In-Site Notifications",
-  intro: "Records of in-site notifications sent to users. Admin actions such as bans, points/level changes, post moderation and report handling each write a notification, which users read from the bell icon; here you can check delivery by user or type, or send a notification manually.",
+  intro: "Records of in-site notifications sent to users. Admin actions such as bans and points/level changes each write a notification, which users read from the bell icon; here you can check delivery by user or type, or send a notification manually.",
   broadcastTitle: "Send Site-wide Broadcast",
   broadcastDesc: "This notification will go to all active users and cannot be recalled after sending. Send it?",
   broadcastConfirm: "Confirm Broadcast",
@@ -9824,7 +8864,7 @@ const NOTIFICATIONS_EN: AdminDict["notifications"] = {
   bodyEnPlaceholder: "Notification body (English)",
   otherLangsTitle: "Titles / bodies in the other 7 languages (optional: zh-TW / ja / ko / th / es / fr / ar)",
   linkLabel: "Link (optional)",
-  linkPlaceholder: "e.g. /en/community",
+  linkPlaceholder: "e.g. /en/account",
   reasonLabel: "Reason (required, audit-logged)",
   reasonPlaceholder: "e.g. Site-wide maintenance announcement",
   sending: "Sending…",
@@ -9874,7 +8914,7 @@ const NOTIFICATIONS_EN: AdminDict["notifications"] = {
 /* ===== displayOverrides section (wave ⑤ 第 2 批 F 组) — ZH constant ===== */
 const DISPLAY_OVERRIDES_ZH: AdminDict["displayOverrides"] = {
   title: "数据调整",
-  intro: "展示数据手动编辑：帖子浏览/点赞/收藏/分享/评论、平台展示浏览/热度/点击数。手动值锁定后不再被自动统计覆盖，改回自动即恢复。每次修改须填原因并记审计；平台点击数是卡片展示用数字（手动值或种子默认值），真实点击与点击榜单、广告与 Affiliate 的点击/转化/结算数据不在此列，不可手动改。",
+  intro: "展示数据手动编辑：平台展示浏览/热度/点击数。手动值锁定后不再被自动统计覆盖，改回自动即恢复。每次修改须填原因并记审计；平台点击数是卡片展示用数字（手动值或种子默认值），真实点击与点击榜单、广告与 Affiliate 的点击/转化/结算数据不在此列，不可手动改。",
   source: "D1 · display_overrides（migration-005，clicks 字段见 migration-041）",
   loadingTitle: "手动展示数据",
   loadFailed: "加载失败",
@@ -9893,7 +8933,7 @@ const DISPLAY_OVERRIDES_ZH: AdminDict["displayOverrides"] = {
   colActions: "操作",
   revertBtn: "改回自动",
   emptyTitle: "暂无手动锁定",
-  emptyDesc: "当前没有任何字段被手动锁定，全部展示数据均为自动统计。在趣社区帖子列表或平台管理列表点“数据”即可新增手动值。",
+  emptyDesc: "当前没有任何字段被手动锁定，全部展示数据均为自动统计。在平台管理列表点“数据”即可新增手动值。",
   revertDescBefore: "当前手动值 ",
   revertDescMid: "，改回自动后显示自动值 ",
   revertDescAfter: "。改动记入审计日志。",
@@ -9903,15 +8943,10 @@ const DISPLAY_OVERRIDES_ZH: AdminDict["displayOverrides"] = {
   cancel: "取消",
   fieldLabels: {
     views: "浏览量",
-    likes: "点赞数",
-    favorites: "收藏数",
-    shares: "分享数",
-    comments: "评论数",
     hotness: "热度",
     clicks: "点击数",
   },
   entityTypeLabels: {
-    community_post: "趣社区帖子",
     platform: "平台",
   },
   lockedTitle: (total: number) => `手动锁定中（共 ${total} 条）`,
@@ -9923,7 +8958,7 @@ const DISPLAY_OVERRIDES_ZH: AdminDict["displayOverrides"] = {
 /* ===== displayOverrides section (wave ⑤ 第 2 批 F 组) — EN constant ===== */
 const DISPLAY_OVERRIDES_EN: AdminDict["displayOverrides"] = {
   title: "Display Overrides",
-  intro: "Manually edit display data: post views / likes / favorites / shares / comments, and platform display views / hotness / clicks. A manual value stays locked and is no longer overwritten by automatic stats; reverting to auto restores automatic stats. Every change needs a reason and is written to the audit log. Platform clicks are the card display number (manual value or seed default); real clicks, click leaderboards, ads and Affiliate click / conversion / settlement data are not in scope and cannot be edited here.",
+  intro: "Manually edit display data: platform display views / hotness / clicks. A manual value stays locked and is no longer overwritten by automatic stats; reverting to auto restores automatic stats. Every change needs a reason and is written to the audit log. Platform clicks are the card display number (manual value or seed default); real clicks, click leaderboards, ads and Affiliate click / conversion / settlement data are not in scope and cannot be edited here.",
   source: "D1 · display_overrides (migration-005; clicks field: see migration-041)",
   loadingTitle: "Manual display data",
   loadFailed: "Failed to load",
@@ -9942,7 +8977,7 @@ const DISPLAY_OVERRIDES_EN: AdminDict["displayOverrides"] = {
   colActions: "Actions",
   revertBtn: "Revert to auto",
   emptyTitle: "No manual locks",
-  emptyDesc: "No field is manually locked right now — all display data comes from automatic stats. To add a manual value, click “Data” in the community post list or the platform list.",
+  emptyDesc: "No field is manually locked right now — all display data comes from automatic stats. To add a manual value, click “Data” in the platform list.",
   revertDescBefore: "Current manual value ",
   revertDescMid: ", reverting to auto will show the auto value ",
   revertDescAfter: ". This change is written to the audit log.",
@@ -9952,15 +8987,10 @@ const DISPLAY_OVERRIDES_EN: AdminDict["displayOverrides"] = {
   cancel: "Cancel",
   fieldLabels: {
     views: "Views",
-    likes: "Likes",
-    favorites: "Favorites",
-    shares: "Shares",
-    comments: "Comments",
     hotness: "Hotness",
     clicks: "Clicks",
   },
   entityTypeLabels: {
-    community_post: "Community post",
     platform: "Platform",
   },
   lockedTitle: (total: number) => `Manually locked (${total})`,
@@ -10892,7 +9922,7 @@ export const ADMIN_I18N: Record<AdminLocale, AdminDict> = {
     shell: {
       adminTitle: "JB8.ai 后台",
       adminSubtitle: "全球 Web3 综合门户 · 管理端",
-      searchPlaceholder: "全局搜索：输入模块名，如 平台 / 广告 / 社区…",
+      searchPlaceholder: "全局搜索：输入模块名，如 平台 / 广告…",
       noMatch: (q: string) => `没有匹配「${q}」的模块。`,
       navLabel: "后台主导航",
       navLabelMobile: "后台主导航（移动端）",
@@ -10945,7 +9975,6 @@ export const ADMIN_I18N: Record<AdminLocale, AdminDict> = {
     communities: COMMUNITIES_ZH,
     users: USERS_ZH,
     rewards: REWARDS_ZH,
-    community: COMMUNITY_ZH,
     seo: SEO_ZH,
     evaluation: EVALUATION_ZH,
     platformEvents: PLATFORM_EVENTS_ZH,
@@ -10966,7 +9995,7 @@ export const ADMIN_I18N: Record<AdminLocale, AdminDict> = {
     shell: {
       adminTitle: "JB8.ai Admin",
       adminSubtitle: "Global Web3 portal · Admin",
-      searchPlaceholder: "Search modules, e.g. Platforms / Ads / Community…",
+      searchPlaceholder: "Search modules, e.g. Platforms / Ads…",
       noMatch: (q: string) => `No module matches “${q}”.`,
       navLabel: "Admin navigation",
       navLabelMobile: "Admin navigation (mobile)",
@@ -11019,7 +10048,6 @@ export const ADMIN_I18N: Record<AdminLocale, AdminDict> = {
     communities: COMMUNITIES_EN,
     users: USERS_EN,
     rewards: REWARDS_EN,
-    community: COMMUNITY_EN,
     seo: SEO_EN,
     evaluation: EVALUATION_EN,
     platformEvents: PLATFORM_EVENTS_EN,

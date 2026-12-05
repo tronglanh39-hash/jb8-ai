@@ -8,7 +8,6 @@
  * 本文件只留“读数”：等级、签到状态、用户中心摘要。
  */
 import { nowIso, type D1Like } from "./d1";
-import { notifyUserTemplated } from "./notify";
 
 export interface PointsConfig {
   checkinPoints: number;
@@ -213,8 +212,7 @@ export async function getUserLevel(db: D1Like, userId: string): Promise<UserLeve
       .prepare("UPDATE user_levels SET level = ?, updated_at = ? WHERE user_id = ?")
       .bind(effectiveLevel, nowIso(), userId)
       .run();
-    // F2 G7：升级通知按用户语言生成（zh/en 模板，其余语言回退英文并标注）。
-    await notifyUserTemplated(db, userId, "level_up", "level_up", { level: effectiveLevel, points: computed.minPoints, name: computed.name }, "/zh-CN/account");
+    // 趣社区下架阶段 2：level_up 通知模板已删，升级不再发通知。
   }
   const cfg = levels.find((l) => l.level === effectiveLevel) ?? computed;
   const next = levels.find((l) => l.level === effectiveLevel + 1) ?? null;

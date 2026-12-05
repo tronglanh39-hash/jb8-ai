@@ -10,7 +10,7 @@
  * 行为：
  * - 动态卡片整卡可点：kind === "update" 时整卡为外链 <a>，点开官方原文
  *   （item.sourceUrl，新标签页）；sourceUrl 为空时回退平台详情页。
- *   文章仍链 /articles/<slug>、帖子仍链 /community（站内 Link，仅标题可点）。
+ *   文章仍链 /articles/<slug>（站内 Link，仅标题可点）。
  * - EventSource 连 GET /api/home/featured/stream?locale=…&since=…
  *   （since 为客户端已有的最新条目游标 `date|key`，服务端先回放
  *   since 之后的新行再进入轮询，重连不丢不重；客户端另按 key 去重兜底）。
@@ -29,7 +29,7 @@
  *   断开/降级轮询中：amber 点 + “已暂停”，文案由调用页传入词典键）。
  *   状态行直接贴在直播网格上方，不另起节式间距（与静态网格同一节）。
  * - 卡片样式与首页资讯精选一致（标题 / 摘要 / 配图 / 时间），配图
- *   为文章 featured_image 或官方帖首张图，无图时不占位。
+ *   为文章 featured_image 或动态 media_url，无图时不占位。
  *
  * 诚实口径：“10 秒内显示”指内容进入 D1 已发布态之后 10 秒内
  * 出现在已打开的页面上；发布本身（管理端发布、定时发布 cron）

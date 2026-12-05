@@ -55,12 +55,12 @@ export async function PUT(req: Request) {
       }
     }
     // 站内搜索配置（G8）服务端再校验一次：范围开关须为 0/1，上限须为 1–50 整数。
-    if (k === "search_scope_platforms" || k === "search_scope_community") {
+    if (k === "search_scope_platforms") {
       if (v.trim() !== "0" && v.trim() !== "1") {
         return fail("VALIDATION", `${k} 须为 0 或 1`, 400);
       }
     }
-    if (k === "search_limit_platforms" || k === "search_limit_community") {
+    if (k === "search_limit_platforms") {
       const n = Number(v.trim());
       if (!Number.isInteger(n) || n < 1 || n > 50) {
         return fail("VALIDATION", `${k} 须为 1–50 的整数`, 400);

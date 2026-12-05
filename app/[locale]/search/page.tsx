@@ -1,8 +1,6 @@
 /**
  * 全站搜索页 /[locale]/search（B 组，V3.7 §4.1；A 组本地化与模糊搜索重做）。
- * 搜平台名 / 分类 / 标签 + 趣社区帖子（调 C 组的 /api/community/search）；
- * 结果按类型分组，空结果有引导。C 组接口未就绪（404/超时/异常）时社区组
- * 显示“社区搜索暂不可用”，不编造帖子、不阻塞平台结果。
+ * 搜平台名 / 分类 / 标签；结果按类型分组，空结果有引导。
  *
  * 本地化（A 组）：全部文案走 locales/*.json 的 `siteSearch` 组（`t` 取词，
  * 缺 key 用英文兜底），不再用 `zh ? 中文 : English` 二元硬编码——旧实现
@@ -14,7 +12,6 @@
  */
 import Link from "next/link";
 import type { Metadata } from "next";
-import { headers } from "next/headers";
 import { getPlatforms } from "@/lib/content";
 import { getDb } from "@/lib/d1";
 import { getDictionary, type Dictionary } from "@/lib/i18n";
@@ -52,7 +49,7 @@ export async function generateMetadata({
     texts,
     "search",
     "description",
-    seoDict(d, "siteSearch", "hint", "Search platforms and community posts."),
+    seoDict(d, "siteSearch", "hint", "Search platforms."),
   );
   return pageSeo({ locale, path: "/search", title, description, indexable: false });
 }
@@ -71,50 +68,6 @@ function fmt(template: string, vars: Record<string, string | number>): string {
   return out;
 }
 
-interface CommunityHit {
-  id: string;
-  title: string;
-  body?: string;
-  category?: string;
-}
-
-async function searchCommunity(q: string, limit: number): Promise<{ posts: CommunityHit[]; available: boolean }> {
-  try {
-    const h = await headers();
-    const host = h.get("x-forwarded-host") ?? h.get("host") ?? "";
-    if (!host) return { posts: [], available: false };
-    const proto = h.get("x-forwarded-proto") ?? "https";
-    const res = await fetch(`${proto}://${host}/api/community/search?q=${encodeURIComponent(q)}&limit=${limit}`, {
-      signal: AbortSignal.timeout(3000),
-    });
-    if (!res.ok) return { posts: [], available: false };
-    const json = (await res.json()) as unknown;
-    const data =
-      json && typeof json === "object" && "data" in json
-        ? (json as { data: unknown }).data
-        : json;
-    const arr = Array.isArray(data)
-      ? data
-      : data && typeof data === "object" && Array.isArray((data as { items?: unknown[] }).items)
-        ? (data as { items: unknown[] }).items
-        : data && typeof data === "object" && Array.isArray((data as { posts?: unknown[] }).posts)
-          ? (data as { posts: unknown[] }).posts
-          : [];
-    const posts: CommunityHit[] = arr
-      .filter((p): p is Record<string, unknown> => !!p && typeof p === "object")
-      .map((p) => ({
-        id: String(p.id ?? ""),
-        title: String(p.title ?? ""),
-        body: typeof p.body === "string" ? p.body : typeof p.summary === "string" ? p.summary : "",
-        category: typeof p.category === "string" ? p.category : "",
-      }))
-      .filter((p) => p.id && p.title);
-    return { posts, available: true };
-  } catch {
-    return { posts: [], available: false };
-  }
-}
-
 export default async function SearchPage({
   params,
   searchParams,
@@ -131,7 +84,7 @@ export default async function SearchPage({
   // 优先于字典（后台「内容编辑 → 全站文案 → 站内搜索」），无行时走字典。
   const texts = await getSiteTexts(getDb(), locale);
   const searchPlaceholder =
-    texts.get("search:placeholder") ?? t(dict, "placeholder", "Search platforms, categories, tags, community posts…");
+    texts.get("search:placeholder") ?? t(dict, "placeholder", "Search platforms, categories, tags…");
 
   const allPlatforms = await getPlatforms(locale);
   // F1（N03）：搜索用的分类名以 D1 platform_categories 为准
@@ -141,7 +94,7 @@ export default async function SearchPage({
   const displayLabel = (slug: string) =>
     displayMap.get(slug)?.label ?? categoryDisplayFallback(slug, locale, dict).label;
   // 搜索范围与结果上限（G8）：后台 /admin/settings「站内搜索」区可配
-  //（search_scope_*/search_limit_*）；未配时平台与帖子都搜、各 20 条。
+  //（search_scope_*/search_limit_*）；未配时平台搜、各 20 条。
   const searchConfig = await getSearchConfig(getDb());
   // F3（N12）：匹配权重以后台 system_settings 为准，未配/非法回默认。
   const searchWeights = await getSearchWeights(getDb());
@@ -151,10 +104,7 @@ export default async function SearchPage({
         weights: searchWeights,
       }).map((r) => r.platform).slice(0, searchConfig.limitPlatforms)
     : [];
-  const community = query && searchConfig.communityEnabled
-    ? await searchCommunity(query, searchConfig.limitCommunity)
-    : { posts: [], available: true };
-  const total = platforms.length + community.posts.length;
+  const total = platforms.length;
 
   return (
     <div className="mx-auto w-full max-w-7xl min-w-0 px-4 py-8 sm:px-6">
@@ -177,7 +127,7 @@ export default async function SearchPage({
 
       {!query ? (
         <p className="mt-4 text-slate-400">
-          {t(dict, "hint", "Enter a keyword to search platforms and community posts, e.g. Binance, Uniswap.")}
+          {t(dict, "hint", "Enter a keyword to search platforms, e.g. Binance, Uniswap.")}
         </p>
       ) : (
         <>
@@ -196,9 +146,6 @@ export default async function SearchPage({
               <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
                 <Link href={`/${locale}/apps`} className="btn-ghost px-4 py-2 text-xs">
                   {t(dict, "browseApps", "Browse all Web3 App platforms")}
-                </Link>
-                <Link href={`/${locale}/community`} className="btn-ghost px-4 py-2 text-xs">
-                  {t(dict, "browseCommunity", "Check trending posts in Fun Community")}
                 </Link>
                 <Link
                   href={`/${locale}/explorer/result?q=${encodeURIComponent(query)}`}
@@ -241,39 +188,6 @@ export default async function SearchPage({
                     ))}
                   </div>
                 </section>
-              ) : null}
-
-              {searchConfig.communityEnabled ? (
-              <section>
-                <h2 className="mb-4 text-lg font-semibold text-slate-100">
-                  {fmt(t(dict, "postsHeading", "Fun Community posts ({count})"), { count: community.posts.length })}
-                </h2>
-                {!community.available ? (
-                  <p className="text-sm text-slate-400">
-                    {t(dict, "communityUnavailable", "Community search is temporarily unavailable.")}
-                  </p>
-                ) : community.posts.length === 0 ? (
-                  <p className="text-sm text-slate-400">
-                    {t(dict, "noPosts", "No matching posts in Fun Community.")}
-                  </p>
-                ) : (
-                  <ul className="flex flex-col gap-3">
-                    {community.posts.map((post) => (
-                      <li key={post.id} className="card">
-                        <Link
-                          href={`/${locale}/community/posts/${post.id}`}
-                          className="font-semibold text-slate-100 hover:text-brand"
-                        >
-                          {post.title}
-                        </Link>
-                        {post.body ? (
-                          <p className="mt-1 line-clamp-2 text-sm text-slate-400">{post.body}</p>
-                        ) : null}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </section>
               ) : null}
             </div>
           )}

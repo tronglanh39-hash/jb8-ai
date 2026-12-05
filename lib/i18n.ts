@@ -32,8 +32,9 @@ export const DEFAULT_LOCALE: Locale = 'zh-CN';
  * 按原规则应跳到 /zh-CN 首页，但用户/爬虫要的是浏览器页，故对已知顶级
  * 路由名保留路径跳到 /<默认语言>/<路由>；其余非法语言仍跳默认语言首页。
  * 覆盖全部有首页的顶级 slug（account、apps、articles、brand、evaluation、
- * explorer、globe、login、search）；community 不在其中——正在按架构调整
- * 令下架，裸 /community 仍跳首页；无首页的 category/sites/legal/platform/
+ * explorer、games、globe、login、search）；community 亦在其中——趣社区已下架，
+ * /community 由 next.config 301 至 /articles，故裸 /community 经
+ * /<默认语言>/community 再跳 /articles；无首页的 category/sites/legal/platform/
  * news 同样跳首页（跳到对应路径会 404）。
  */
 const TOP_LEVEL_ROUTES = new Set([
@@ -41,8 +42,10 @@ const TOP_LEVEL_ROUTES = new Set([
   "apps",
   "articles",
   "brand",
+  "community",
   "evaluation",
   "explorer",
+  "games",
   "globe",
   "login",
   "search",
@@ -105,7 +108,7 @@ export function replaceLocaleInPath(pathname: string, nextLocale: string): strin
 
 /**
  * 登录回跳地址校验（P1 C-1）：只接受本站同语言路径
- * （/<locale>/…，如 /zh-CN/community/new），拒绝 //、反斜杠、
+ * （/<locale>/…，如 /zh-CN/account），拒绝 //、反斜杠、
  * 协议、站外地址与非本站 locale 前缀；非法时返回 null，
  * 调用方回退首页。next 值须为未解码的原始查询值，内部先解码一次。
  */

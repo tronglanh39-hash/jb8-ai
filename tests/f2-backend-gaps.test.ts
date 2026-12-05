@@ -299,27 +299,6 @@ describe("F2 后台功能补齐（内存 D1 实测）", () => {
     expect(auditRow?.action).toBe("notification.send");
   });
 
-  it("G7：封禁通知按收件人语言生成（中文用户中文、英文用户英文）", async () => {
-    const bans = await import("@/app/api/admin/community/bans/route");
-    const banEn = await call(
-      bans.POST(json({ kind: "user", user_id: "f2user-en", reason: "F2 test ban", expires_at: null })),
-    );
-    expect(banEn.status).toBe(201);
-    const enNotif = q("SELECT title, body FROM notifications WHERE user_id = 'f2user-en' AND type = 'ban' ORDER BY created_at DESC");
-    expect(enNotif?.title).toBe("Your account has been banned");
-    expect(String(enNotif?.body ?? "")).toContain("F2 test ban");
-    expect(String(enNotif?.body ?? "")).not.toContain("封禁原因");
-    const banZh = await call(
-      bans.POST(json({ kind: "user", user_id: "f2user-zh", reason: "F2 测试封禁", expires_at: null })),
-    );
-    expect(banZh.status).toBe(201);
-    const zhNotif = q("SELECT title, body FROM notifications WHERE user_id = 'f2user-zh' AND type = 'ban' ORDER BY created_at DESC");
-    expect(zhNotif?.title).toBe("你的账号已被封禁");
-    expect(String(zhNotif?.body ?? "")).toContain("封禁原因：F2 测试封禁。永久封禁。");
-    // 清理封禁（恢复账号可登录状态；通知与用户由 afterAll 清理）。
-    db.exec("DELETE FROM user_bans WHERE user_id LIKE 'f2user-%'");
-  });
-
   it("N13：分类 legal 的新文章 slug 可渲染并收录进标题表与 slug 表", async () => {
     const legal = await import("@/lib/legal-content");
     db.prepare("INSERT INTO cms_articles (id, slug, category, status, author) VALUES (?, ?, 'legal', 'published', 'f2-test')").run(

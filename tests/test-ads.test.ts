@@ -99,23 +99,6 @@ describe("测试广告投放（内存 D1 实测）", () => {
     }
   });
 
-  it("趣社区置顶横幅（COMMUNITY_BANNER）取到测试广告；活动暂停后取不到（P0-2 方案 A）", async () => {
-    const { getCommunityBanner } = await import("@/lib/community");
-    const d1 = (await import("./fake-d1")).makeD1(db);
-    const banner = await getCommunityBanner(d1 as never, "zh-CN");
-    expect(banner).not.toBeNull();
-    expect(banner!.title).toContain("测试广告");
-    expect(banner!.imageUrl).toBe(BANNER_IMG);
-    expect(banner!.targetUrl).toBe(HOME_URL);
-    expect(banner!.campaignId).toBe("camp-test-community-banner");
-    // P0-2(a)：暂停活动后横幅不再投放（与线上 D1 同款 UPDATE）；素材与广告位行不动。
-    db.exec("UPDATE ad_campaigns SET status = 'paused' WHERE id = 'camp-test-community-banner'");
-    expect(await getCommunityBanner(d1 as never, "zh-CN")).toBeNull();
-    // 恢复 active，避免影响后续测试。
-    db.exec("UPDATE ad_campaigns SET status = 'active' WHERE id = 'camp-test-community-banner'");
-    expect(await getCommunityBanner(d1 as never, "zh-CN")).not.toBeNull();
-  });
-
   it("种子 SQL 幂等：重放一次不产生重复素材 / 活动", () => {
     apply("migration-026-test-ads.sql");
     const creatives = db.prepare("SELECT COUNT(*) AS n FROM ad_creatives WHERE id LIKE 'cr-test-%'").get() as { n: number };

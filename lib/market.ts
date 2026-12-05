@@ -650,6 +650,14 @@ async function getMarketSnapshotLiveForCoins(
   // 的 PriceResult.fetchedAt（缓存命中时即原取数时间）；多次调用取最早者——
   // 快照只与其最旧的价格一样新鲜。组装 updatedAt 时引擎路径取它而非 new Date()。
   let engineFetchedAt: string | null = null;
+  // 引擎出价的数据真实时间（2026-12-05 首页冻结修复，修复 D 口径扩展到
+  // 引擎四源）：getPrices 返回的 PriceResult.dataDate（各源响应的最旧
+  // Date/Age 头时间）。取数动作新鲜但响应本身是旧的时，本字段比
+  // engineFetchedAt 更旧；组装时据此标 stale、updatedAt 取本字段。
+  // 只在引擎确实补了价时记录（见 fillFromEngine 的计数守卫），未出价的
+  // 调用其数据时间与快照无关。
+  let engineDataDate: string | null = null;
+  let engineContributed = false;
   // 本次取数逐源失败明细（2026-12-04 行情韧性观测）：主路失败 + 引擎
   // failures，按源去重（先记先得），挂到快照上供诊断。
   const failures: PriceFetchFailure[] = [];
@@ -690,6 +698,11 @@ async function getMarketSnapshotLiveForCoins(
       if (items.filter((c) => c.price !== null).length > before) {
         const src = res.source as MarketSource;
         if (src !== "none") used.add(src);
+        // 引擎确实补了价：记下本次数据时间（取最旧者）与出价事实。
+        engineContributed = true;
+        if (typeof res.dataDate === "string" && res.dataDate) {
+          if (!engineDataDate || res.dataDate < engineDataDate) engineDataDate = res.dataDate;
+        }
       }
     } catch {
       // 引擎失败：缺价币种保持 null，前台显示“暂无报价”。
@@ -774,24 +787,36 @@ async function getMarketSnapshotLiveForCoins(
     }
   }
   // D：CoinGecko 响应数据年龄超刷新间隔时，快照标 stale 且 updatedAt 取
-  // 数据真实时间（Date 头）——旧响应不再拿新鲜组装时间冒充现价。引擎补
-  // 位的币种是现取的，但快照整体含旧价成分，保守标延迟是诚实的。
+  // 数据真实时间（Date 头）——旧响应不再拿新鲜组装时间冒充现价。
+  // 2026-12-05 首页冻结修复：修复 D 口径扩展到引擎四源——引擎取数时间
+  // （fetchedAt）只是取数时刻，响应本身可能是旧的（Worker 出口复用旧
+  // 响应）；引擎数据年龄超刷新间隔时同样标 stale、updatedAt 取数据真实
+  // 时间（getPrices 的 dataDate）。
+  const engineDataAgeSeconds =
+    engineDataDate !== null ? Math.max(0, (Date.now() - Date.parse(engineDataDate)) / 1000) : null;
   const dataStale =
-    used.has("coingecko") &&
-    geckoDataAgeSeconds !== null &&
-    geckoDataAgeSeconds > refreshSeconds;
+    (used.has("coingecko") &&
+      geckoDataAgeSeconds !== null &&
+      geckoDataAgeSeconds > refreshSeconds) ||
+    (engineContributed && engineDataAgeSeconds !== null && engineDataAgeSeconds > refreshSeconds);
+  // 快照数据时间 = 各出价路径数据时间的最旧者（快照只与其最旧的价格一样
+  // 新鲜）：CoinGecko 主路取 Date 头（修复 D），引擎取 getPrices 的
+  // dataDate（修复 D 扩展）；两者都没有时取引擎取数时间（修复 ②），
+  // 再没有时取组装时刻。
+  const snapshotDataDates: string[] = [];
+  if (used.has("coingecko") && geckoDataDate) snapshotDataDates.push(geckoDataDate);
+  if (engineContributed && engineDataDate) snapshotDataDates.push(engineDataDate);
+  const snapshotDataDate = snapshotDataDates.length > 0 ? snapshotDataDates.sort()[0] : null;
   const payload: MarketSnapshot = {
     items,
     source,
-    // 2026-12-05 修复 ②：引擎出价路径的 updatedAt 取引擎取数时间（缓存命中
-    // 时即原取数时间），不再恒取组装时刻——冻结报价不再配新鲜时间戳。
-    // 口径顺序不变：R2 补价取 R2 时间、CoinGecko 取 Date 头，其余（引擎）
-    // 取 engineFetchedAt；引擎未出价时仍取组装时刻。
+    // 2026-12-05 修复 ② + 首页冻结修复：引擎出价路径的 updatedAt 取数据
+    // 真实时间（缓存命中时即原取数/原数据时间），不再恒取组装时刻——冻结
+    // 报价不再配新鲜时间戳。口径顺序不变：R2 补价取 R2 时间、CoinGecko 取
+    // Date 头、引擎取 dataDate（无则取 fetchedAt）；引擎未出价时仍取组装时刻。
     updatedAt: backfilledFrom
       ? backfilledFrom.updatedAt
-      : used.has("coingecko") && geckoDataDate
-        ? geckoDataDate
-        : engineFetchedAt ?? new Date().toISOString(),
+      : snapshotDataDate ?? engineFetchedAt ?? new Date().toISOString(),
     refreshSeconds,
     sources: coinSources,
     ...(dataStale || backfilledFrom ? { stale: true } : {}),

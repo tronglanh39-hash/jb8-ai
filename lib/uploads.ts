@@ -172,8 +172,7 @@ export function uploadUrlForKey(key: string): string {
 }
 
 /**
- * 帖子/文章/广告图片 URL 安全校验：只接受 http(s) 外链、本站上传路径
- * 或同站静态资源窄前缀（/community-posts/，社区帖子配图）。
+ * 文章/广告图片 URL 安全校验：只接受 http(s) 外链、本站上传路径。
  * 拒绝 javascript:/data:/vbscript:/协议相对 // 与其他相对路径。
  */
 export function isSafeImageUrl(url: string): boolean {
@@ -184,9 +183,6 @@ export function isSafeImageUrl(url: string): boolean {
   if (v.startsWith("/api/uploads/file/")) {
     return isValidUploadKey(v.slice("/api/uploads/file/".length));
   }
-  // 同站静态资源窄前缀白名单（2026-12-01 走查修复③）：社区帖子配图
-  // public/community-posts/ 下的 SVG；只放行该前缀，拒绝 .. 越界。
-  if (v.startsWith("/community-posts/") && !v.includes("..")) return true;
   try {
     const u = new URL(v);
     return u.protocol === "http:" || u.protocol === "https:";

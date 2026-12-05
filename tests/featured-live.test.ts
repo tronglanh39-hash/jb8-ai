@@ -506,14 +506,6 @@ describe("FeaturedLive 渲染（首屏 HTML）", () => {
     expect(html).not.toContain('target="_blank"');
   });
 
-  it("帖子卡片站内链 /community，不新开标签", () => {
-    const html = renderLive([
-      item({ key: "post:p1", kind: "post", path: "community", title: "帖子标题" }),
-    ]);
-    expect(html).toContain('href="/zh-CN/community"');
-    expect(html).not.toContain('target="_blank"');
-  });
-
   it("无 mt-4 子块 framing：状态行直接贴在直播网格上方，与静态区同一节", () => {
     const html = renderLive([updateItem()]);
     expect(html).toContain("实时更新中");

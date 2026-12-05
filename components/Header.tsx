@@ -12,7 +12,7 @@ import { LANGUAGES, LOCALE_COOKIE, replaceLocaleInPath, type Locale } from "@/li
 import type { NavItem } from "@/lib/site-config";
 
 // 顶部导航（V3.8 P0-1 + P0-5，见 docs/ULTIMATE_RECTIFICATION_PLAN_V3.8.md §5 / V3.7 §2）。
-//  - 最终 3 项（首页 Home / 趣社区 Fun Community / Web3 App），由 D1 nav_items
+//  - 最终 3 项（首页 Home / JB8 游戏 JB8 Games / Web3 App），由 D1 nav_items
 //    驱动（layout 服务端取数后经 navItems 传入）；D1 不可用时回退内置 3 项。
 //  - 单语导航（AD-6，2026-11-30）：除“Web3 App”外只显示当前语言，不再叠加英文小字；
 //    当前项底线高亮，不用胶囊描边。
@@ -127,8 +127,9 @@ export default function Header({
     };
   }, [langOpen]);
 
-  // 导航 4 项全部走 D1 nav_items（首页 / 趣社区 / Web3 App / Blockchain Explorer；
-  // 用户 2026-11-30 决定接受 4 项导航，早先"保持 3 项"作废；P1 E-7 的硬编码追加已拆除）。
+  // 导航 3 项全部走 D1 nav_items（首页 / JB8 游戏 / Web3 App；
+  // 2026-12-05 趣社区下架：community 行改 JB8 游戏、explorer 行删；
+  // P1 E-7 的硬编码追加已拆除）。
   // 后台导航编辑可见可改；桌面与移动端共用本数组。
   const nav = (navItems ?? []).map((item) => ({
     ...item,

@@ -76,7 +76,6 @@ export interface EvaluationLabels {
   shareX: string;
   copyLink: string;
   copied: string;
-  discuss: string;
   writeReview: string;
   methodTitle: string;
   methodology: string;
@@ -299,7 +298,6 @@ export function buildEvaluationLabels(
     shareX: p("shareX", "X"),
     copyLink: p("copyLink", "Copy link"),
     copied: p("copied", "Copied"),
-    discuss: p("discuss", "Discuss in community"),
     writeReview: p("writeReview", "Write a review"),
     methodTitle: p("methodTitle", "Methodology"),
     methodology: p("methodology", METHODOLOGY_VERBATIM),

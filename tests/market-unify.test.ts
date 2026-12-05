@@ -294,8 +294,9 @@ describe("E：裸 /explorer 跳转目标（2026-12-05；全局兜底跟进推广
     expect(invalidLocaleRedirectTarget("login")).toBe("/zh-CN/login");
     expect(invalidLocaleRedirectTarget("search")).toBe("/zh-CN/search");
     expect(invalidLocaleRedirectTarget("account")).toBe("/zh-CN/account");
-    // community 正在下架：裸 /community 仍跳首页；无首页的 slug 同样跳首页。
-    expect(invalidLocaleRedirectTarget("community")).toBe("/zh-CN");
+    // 趣社区已下架（阶段 2，2026-12-05）：/community 由 next.config 301 至 /articles，
+    // 故裸 /community 经 /zh-CN/community 再跳 /articles；无首页的 slug 同样跳首页。
+    expect(invalidLocaleRedirectTarget("community")).toBe("/zh-CN/community");
     expect(invalidLocaleRedirectTarget("category")).toBe("/zh-CN");
     expect(invalidLocaleRedirectTarget("platform")).toBe("/zh-CN");
     expect(invalidLocaleRedirectTarget("news")).toBe("/zh-CN");

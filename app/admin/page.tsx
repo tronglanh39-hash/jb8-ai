@@ -17,17 +17,16 @@ interface DashboardData {
   usersActive: number;
   auditRecent: Array<{ id: string; actor_email: string; action: string; entity: string; entity_id: string; created_at: string }>;
   range?: string;
-  trend?: { days: string[]; clicks: number[]; posts: number[]; users: number[]; adImpressions: number[]; affiliateClicks: number[] };
-  pending?: { communityPosts: number; reportsOpen: number; funSites: number };
+  trend?: { days: string[]; clicks: number[]; users: number[]; adImpressions: number[]; affiliateClicks: number[] };
+  pending?: { funSites: number };
   popup?: { enabled: number; impressionsToday: number; clicksToday: number };
   usersNew7d?: number;
-  postsTotal?: number;
   trafficToday?: { pv: number; uv: number };
   alerts?: { chainsDegraded: number; bansActive: number };
 }
 
 type Range = "today" | "7d" | "30d";
-type TrendMetric = "clicks" | "posts" | "users" | "adImpressions" | "affiliateClicks";
+type TrendMetric = "clicks" | "users" | "adImpressions" | "affiliateClicks";
 
 /** 后台总览：全部数字来自 /api/admin/dashboard 的真实 D1 计数，无数据即为 0，绝不编造。 */
 export default function AdminOverviewPage() {
@@ -96,8 +95,6 @@ export default function AdminOverviewPage() {
     { id: "adClicks", value: String(data.adsToday.clicks), href: "/admin/ads?tab=report" },
     { id: "affiliateToday", value: String(data.affiliate.clicksToday), href: "/admin/affiliate" },
     { id: "activeUsers", value: String(data.usersActive), href: "/admin/users" },
-    { id: "communityPending", value: String(data.pending?.communityPosts ?? 0), href: "/admin/community", alert: (data.pending?.communityPosts ?? 0) > 0 },
-    { id: "reportsOpen", value: String(data.pending?.reportsOpen ?? 0), href: "/admin/community", alert: (data.pending?.reportsOpen ?? 0) > 0 },
     { id: "popup", value: `${data.popup?.impressionsToday ?? 0} / ${data.popup?.clicksToday ?? 0}`, href: "/admin/popup" },
   ];
   const weekCards = [
@@ -110,7 +107,6 @@ export default function AdminOverviewPage() {
     { id: "platforms", value: `${data.platforms.total} / ${data.platforms.active}`, href: "/admin/platforms" },
     { id: "funPending", value: String(data.funSitesPending), href: "/admin/sites?tab=fun", alert: data.funSitesPending > 0 },
     { id: "usersNew7d", value: String(data.usersNew7d ?? 0), href: "/admin/users" },
-    { id: "postsTotal", value: String(data.postsTotal ?? 0), href: "/admin/community" },
     { id: "alerts", value: `${data.alerts?.chainsDegraded ?? 0} / ${data.alerts?.bansActive ?? 0}`, href: "/admin/chains", alert: (data.alerts?.chainsDegraded ?? 0) > 0 },
   ];
   const cards = range === "today" ? todayCards : weekCards;
@@ -119,7 +115,6 @@ export default function AdminOverviewPage() {
   const quickActions = [
     { href: "/admin/platforms" },
     { href: "/admin/content" },
-    { href: "/admin/community" },
     { href: "/admin/popup" },
     { href: "/admin/leaderboard" },
     { href: "/admin/ads?tab=slots" },
@@ -184,7 +179,7 @@ export default function AdminOverviewPage() {
               <p className="mt-0.5 text-xs text-zinc-500">{t.trendSource}</p>
             </div>
             <div className="flex flex-wrap gap-1 rounded-xl border border-white/10 p-1">
-              {(["clicks", "posts", "users", "adImpressions", "affiliateClicks"] as const).map((m) => (
+              {(["clicks", "users", "adImpressions", "affiliateClicks"] as const).map((m) => (
                 <button
                   key={m}
                   onClick={() => setMetric(m)}
@@ -284,18 +279,6 @@ export default function AdminOverviewPage() {
                 {data.funSitesPending}
               </span>
               <span className="rounded-xl bg-[#7C5CFF] px-3 py-1.5 text-sm font-medium text-white">{t.reviewBtn}</span>
-            </Link>
-          </div>
-          <div className="mt-3 flex items-center justify-between rounded-xl border border-white/10 bg-[#050914] px-4 py-3">
-            <div>
-              <p className="text-sm text-zinc-200">{t.todoCommunityTitle}</p>
-              <p className="text-xs text-zinc-500">{t.todoCommunitySource}</p>
-            </div>
-            <Link href="/admin/community" className="flex items-center gap-2">
-              <span className={`text-2xl font-bold ${(data.pending?.communityPosts ?? 0) + (data.pending?.reportsOpen ?? 0) > 0 ? "text-[#e8b64c]" : "text-white"}`}>
-                {(data.pending?.communityPosts ?? 0) + (data.pending?.reportsOpen ?? 0)}
-              </span>
-              <span className="rounded-xl bg-[#7C5CFF] px-3 py-1.5 text-sm font-medium text-white">{t.handleBtn}</span>
             </Link>
           </div>
           <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">

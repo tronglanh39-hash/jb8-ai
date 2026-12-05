@@ -49,13 +49,13 @@ import { asLocale, LOCALES } from "../layout";
 // 保存后下一请求即见新内容，不等 60 秒（F 组 2026-11-26 接入）。
 // 自上而下（顺序由后台 page_layouts.home 控制，默认）：
 //   链上搜索区 → JB8 Web3 Partners 轮播 → 实时价格 →
-//   奖励精选 → 资讯精选（趣社区官方置顶帖）→ 社区生态（只显示已配置链接的社区）→ 页脚。
+//   奖励精选 → 资讯精选（CMS 站内公告）→ 社区生态（只显示已配置链接的社区）→ 页脚。
 //   （A 组 2026-11-27：实时价格移到奖励精选之上，见 migration-020；
 //    用户 2026-11-28 02:00 决定：首页「分类」四卡片区块（categories，
 //    Crypto CEX / Chain DEX / Crypto Casino / Fun Web）从首页移除，
 //    见 migration-024；分类页 /[locale]/apps 与 /[locale]/apps/[category]
 //    及 Web3 App 总览不受影响。）
-// 趣站前台入口已全部移除（V3.8：Fun Sites 分享取消）；旧资讯路由 /news/** 由 C 组 301 到 /community。
+// 趣站前台入口已全部移除（V3.8：Fun Sites 分享取消）；旧资讯路由 /news/** 由阶段 2 301 到 /articles。
 // 奖励精选（E 组，2026-11-27 大扩容）：奖励精选只取 platform_rewards 已发布行，
 // 无有效奖励时整区隐藏；该区为 page_layouts.home 的模块，后台可调顺序/显隐。
 //
@@ -342,7 +342,7 @@ export default async function HomePage({
           t(
             dict,
             "hero.subtitle",
-            "Global Web3 portal: CEX, DEX and Crypto Casino directory, multi-chain explorer and fun community.",
+            "Global Web3 portal: CEX, DEX and Crypto Casino directory, multi-chain explorer and JB8 games.",
           ),
         )}
       </p>
@@ -394,13 +394,13 @@ export default async function HomePage({
         </Link>
       </p>
       {/* H5 / 桌面通用入口（B 组 2026-11-25）：此前首页除顶部导航外，页面内
-          没有通往趣社区与 Web3 App 的入口；此处放两张醒目的入口卡片，
-          移动端并排展示，桌面端居中融入 hero。文案走词典（新 key
-          home.entryFun / home.entryFunDesc / home.entryApps /
+          没有通往 JB8 游戏与 Web3 App 的入口；此处放两张醒目的入口卡片，
+          移动端并排展示，桌面端居中融入 hero。文案走词典（游戏卡
+          game.title / game.subtitle、应用卡 home.entryApps /
           home.entryAppsDesc，未配翻译时用英文兜底）。 */}
       <div className="mx-auto mt-5 grid w-full max-w-3xl grid-cols-2 gap-3 text-start lg:grid-cols-3">
         <Link
-          href={`/${locale}/community`}
+          href={`/${locale}/games`}
           className="group flex min-w-0 flex-col items-start gap-2.5 rounded-2xl border border-violet-400/25 bg-violet-500/[0.08] p-4 transition hover:border-violet-300/50 hover:bg-violet-500/[0.14] active:scale-[0.98] sm:flex-row sm:items-center sm:gap-3"
         >
           <span
@@ -414,10 +414,10 @@ export default async function HomePage({
           </span>
           <span className="min-w-0">
             <span className="block break-words text-sm font-semibold text-slate-100 sm:text-base">
-              {ov("home", "entry_fun", t(dict, "home.entryFun", "Fun Community"))}
+              {t(dict, "game.title", "JB8 Games")}
             </span>
             <span className="mt-0.5 block text-xs leading-snug text-slate-400">
-              {ov("home", "entry_fun_desc", t(dict, "home.entryFunDesc", "Posts, deals & bazaar"))}
+              {t(dict, "game.subtitle", "Play games on JB8.ai.")}
             </span>
           </span>
           <span
@@ -457,7 +457,7 @@ export default async function HomePage({
             →
           </span>
         </Link>
-        {/* P1 E-7：首页区块链浏览器入口卡片（与趣社区 / Web3 App 并列）。 */}
+        {/* P1 E-7：首页区块链浏览器入口卡片（与 JB8 游戏 / Web3 App 并列）。 */}
         <Link
           href={`/${locale}/explorer`}
           className="group col-span-2 flex min-w-0 flex-col items-start gap-2.5 rounded-2xl border border-emerald-400/25 bg-emerald-500/[0.08] p-4 transition hover:border-emerald-300/50 hover:bg-emerald-500/[0.14] active:scale-[0.98] sm:flex-row sm:items-center sm:gap-3 lg:col-span-1"
@@ -540,12 +540,15 @@ export default async function HomePage({
 
   // 最新文章（文章系统决策包第 3 项，推荐 B，2026-12-05 用户定）：
   // 取数在 LatestArticlesSection 内复用 getArticles（最新 6 篇已发布），
-  // 无文章时整区隐藏；位置在 official 之后、community 之前（D-A5）。
+  // 无文章时整区隐藏；位置在 official 之后、games 之前（D-A5）。
   const articles = (
     <LatestArticlesSection locale={locale} dict={dict} channelLabels={channelLabels} />
   );
 
-  const community = <CommunitySection locale={locale} dict={sectionDict} communities={communities} />;
+  // 2026-12-05 趣社区下架：home 布局的末位模块由 community 改名 games；
+  // 本槽位仍渲染 CommunitySection（外部社群链接栏，D-01 未定去留），
+  // 待专属游戏首页模块建成后再接线，位置不变。
+  const games = <CommunitySection locale={locale} dict={sectionDict} communities={communities} />;
 
   // 奖励精选（E 组，2026-11-27 大扩容）：顺序与显隐仍走后台
   // page_layouts.home；只取已发布奖励行，且只含后台配置的分类
@@ -576,7 +579,7 @@ export default async function HomePage({
     chains,
     official,
     articles,
-    community,
+    games,
   };
 
   // P2（2026-12-01，SEO 走查）：首页 WebSite JSON-LD（描述与 metadata 同源）。
@@ -591,7 +594,7 @@ export default async function HomePage({
       t(
         dict,
         "hero.subtitle",
-        "Global Web3 portal: CEX, DEX and Crypto Casino directory, multi-chain explorer and fun community.",
+        "Global Web3 portal: CEX, DEX and Crypto Casino directory, multi-chain explorer and JB8 games.",
       ),
     ),
   });
@@ -602,7 +605,7 @@ export default async function HomePage({
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(homeJsonLd) }}
       />
-      {/* 各模块按后台 page_layouts.home 的顺序渲染（默认：搜索 → Partners → 价格 → 奖励 → 官方帖 → 社区；
+      {/* 各模块按后台 page_layouts.home 的顺序渲染（默认：搜索 → Partners → 价格 → 奖励 → 官方帖 → JB8 游戏；
           首页「分类」模块已移除，见 migration-025）。
           P0-4：prices 模块的 Suspense fallback 改为不含骨架的定高占位
           （防 CLS；骨架屏只由 PriceBoard 内部在真正加载时渲染一次，
@@ -749,7 +752,7 @@ function OfficialSection({
           {t(dict, "home.official", "Featured Updates")}
         </h2>
         <Link
-          href={`/${locale}/community`}
+          href={`/${locale}/articles`}
           className="shrink-0 text-sm text-[#7cc4ff] hover:underline"
         >
           {t(dict, "common.viewAll", "View all")}
@@ -793,7 +796,7 @@ function OfficialSection({
             >
               <h3 className="text-lg font-semibold text-slate-100">
                 <Link
-                  href={`/${locale}/community`}
+                  href={`/${locale}/articles`}
                   className="hover:text-[#7cc4ff]"
                 >
                   {p.title}

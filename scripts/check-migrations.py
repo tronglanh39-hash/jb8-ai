@@ -46,6 +46,12 @@ RENAME_RE = re.compile(
     r"ALTER\s+TABLE\s+[\"`\[]?([A-Za-z_][A-Za-z0-9_]*)[\"`\]]?\s+RENAME\s+TO\s+[\"`\[]?([A-Za-z_][A-Za-z0-9_]*)[\"`\]]?",
     re.IGNORECASE,
 )
+# 删表（migration-059 删 popup_ad、migration-088 删 9 张社区表；其余文件的
+# DROP TABLE 都是换表重建的一步，随后必有 RENAME TO 把原名带回来）。
+DROP_TABLE_RE = re.compile(
+    r"DROP\s+TABLE\s+(?:IF\s+EXISTS\s+)?[\"`\[]?([A-Za-z_][A-Za-z0-9_]*)[\"`\]]?",
+    re.IGNORECASE,
+)
 # 含分号的字符串字面量（如法语正文）不影响本脚本：只匹配 DDL 关键字。
 SCHEMA_QUERY = (
     "SELECT m.name AS t, p.name AS c FROM sqlite_master m "
@@ -91,27 +97,72 @@ def strip_sql_comments(text: str) -> str:
 def migration_files() -> list[Path]:
     files = [DB_DIR / "d1-schema.sql"]
     files += sorted(DB_DIR.glob("migration-*.sql"))
-    return [f for f in files if f.is_file()]
+    # database/cms/migration-001-articles.sql 也建表（cms_articles 等 6 张，
+    # 030 的前置）；不扫它会导致 cms_article_translations 等表永不在期望
+    # 里（2026-12-05 补扫，生产库 6 张表均已核实存在）。
+    files += sorted((DB_DIR / "cms").glob("migration-*.sql"))
+    # *-ROLLBACK.sql 不参与：回滚脚本不在部署时应用，其 CREATE TABLE
+    # （如 088-ROLLBACK 重建 9 张社区表）不得计入部署后期望，否则会抵消
+    # 正向迁移的 DROP TABLE（2026-12-05，迁移 088 部署前修）。
+    return [f for f in files if f.is_file() and "ROLLBACK" not in f.name.upper()]
+
+
+# 故意不存在的表：文件声明了、但生产库已按决策改名/下线，不算缺失。
+# articles / article_translations：2026-12-05 文章决策包 §5（删表 B），
+# 生产旧表已改名 articles_legacy_20261128 / article_translations_legacy_20261128
+# （各 0 行，观察期至 2026-12-12，DROP 须用户二次书面确认）。d1-schema.sql
+# 仍声明旧名，故在此豁免；若将来恢复原名或改 schema，须同步删此例外。
+INTENTIONALLY_ABSENT: dict[str, str] = {
+    "articles": "已改名 articles_legacy_20261128（决策包 2026-12-05）",
+    "article_translations": "已改名 article_translations_legacy_20261128（决策包 2026-12-05）",
+}
 
 
 def collect_expectations() -> dict:
-    """返回 {"tables": {表: [来源文件...]}, "columns": {(表, 列): [来源文件...]}}。"""
+    """返回 {"tables": {表: [来源文件...]}, "columns": {(表, 列): [来源文件...]}}。
+
+    按文件顺序 + 文件内语句顺序处理四类事件：CREATE TABLE（新增期望）、
+    ADD COLUMN（新增列期望）、DROP TABLE（删表期望及其列期望——如 059 删
+    popup_ad、088 删 9 张社区表）、RENAME TO（换表重建：*_new 移出期望，
+    目标表重新进入期望）。换表重建的 DROP 与 RENAME 在同一文件内按顺序
+    出现，先 DROP 后 RENAME，故最终期望仍含该表，不会误报。
+    """
     tables: dict[str, list[str]] = {}
     columns: dict[tuple[str, str], list[str]] = {}
-    renames: list[tuple[str, str]] = []
     for f in migration_files():
         text = strip_sql_comments(f.read_text(encoding="utf-8", errors="replace"))
+        events: list[tuple[int, str, str, str | None]] = []
         for m in CREATE_TABLE_RE.finditer(text):
-            tables.setdefault(m.group(1), []).append(f.name)
+            events.append((m.start(), "create", m.group(1), None))
         for m in ADD_COLUMN_RE.finditer(text):
-            columns.setdefault((m.group(1), m.group(2)), []).append(f.name)
+            events.append((m.start(), "addcol", m.group(1), m.group(2)))
+        for m in DROP_TABLE_RE.finditer(text):
+            events.append((m.start(), "drop", m.group(1), None))
         for m in RENAME_RE.finditer(text):
-            renames.append((m.group(1), m.group(2)))
-    # 重命名换表：源表名（*_new）最终不存在，从期望中去掉；列声明随之改名。
-    for src, dst in renames:
-        tables.pop(src, None)
-        for key in [k for k in columns if k[0] == src]:
-            columns[(dst, key[1])] = columns.pop(key)
+            events.append((m.start(), "rename", m.group(1), m.group(2)))
+        for _, kind, a, b in sorted(events, key=lambda e: e[0]):
+            if kind == "create":
+                tables.setdefault(a, []).append(f.name)
+            elif kind == "addcol":
+                columns.setdefault((a, b), []).append(f.name)  # type: ignore[arg-type]
+            elif kind == "drop":
+                # 只删表期望；列期望先保留——换表重建（DROP 后同文件内 RENAME
+                # TO 原名）的新表 CREATE 里含原有列，列真实存在；若 DROP 后
+                # 表未再出现，列期望在循环结束后按“表不存在”统一清理。
+                tables.pop(a, None)
+            elif kind == "rename":
+                tables.pop(a, None)
+                for key in [k for k in columns if k[0] == a]:
+                    columns[(b, key[1])] = columns.pop(key)  # type: ignore[index]
+                tables.setdefault(b, []).append(f.name)
+    # 故意不存在的表（见 INTENTIONALLY_ABSENT）：从期望中去掉。
+    for t in INTENTIONALLY_ABSENT:
+        tables.pop(t, None)
+    # DROP 后未重建的表（如 088 的 9 张社区表、059 前的旧 popup_ad 已由
+    # 059 重建故不在此列）：其 ADD COLUMN 期望随表一起去掉，否则 check()
+    # 会报“列缺失（表本身不存在）”误报。
+    for key in [k for k in columns if k[0] not in tables]:
+        columns.pop(key)
     return {"tables": tables, "columns": columns}
 
 

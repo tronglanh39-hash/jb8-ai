@@ -3,6 +3,10 @@
  *
  * 背景：此前管理动作通知（封禁/积分/等级/审核/举报/评论）全部在调用处
  * 写死中文标题/正文，非中文用户也收到中文；后台无手动发送入口。
+ * 趣社区下架阶段 2（2026-12-05）：社区通知模板（level_up、ban、unban、
+ * level、points、moderation_*、recommended、report_upheld、comment_new）
+ * 已全部删除；本文件仅保留删号申请处理结果通知模板，其余管理动作
+ * 不再发通知。
  *
  * 口径（与 lib/user-auth.ts localizedNotifText 的四种系统通知一致）：
  * - 收件人语言取 `users.locale`（注册/登录时记录的最近一次语言；
@@ -93,23 +97,7 @@ export async function rememberUserLocale(db: D1Like, userId: string, locale: str
 
 /* ---------------- 管理动作通知模板（zh/en；其余语言回退英文并标注） ---------------- */
 
-export type NotifTemplateKey =
-  | "ban"
-  | "unban"
-  | "points_add"
-  | "points_deduct"
-  | "level_manual"
-  | "level_auto"
-  | "level_up"
-  | "moderation_approved"
-  | "moderation_hidden"
-  | "moderation_deleted"
-  | "moderation_edited"
-  | "recommended"
-  | "report_upheld"
-  | "comment_new"
-  | "deletion_approved"
-  | "deletion_rejected";
+export type NotifTemplateKey = "deletion_approved" | "deletion_rejected";
 
 type Template = { title: string; body: string };
 type TemplateParams = Record<string, string | number>;
@@ -119,69 +107,10 @@ function render(t: string, p: TemplateParams): string {
 }
 
 /**
- * 模板中文文案与此前调用处手写中文一字不差（现有测试锁定中文标题，
- * 见 tests/community.test.ts），英文为新增翻译。
- * 占位符：reason 原因、expires 到期说明、amount 分值、level 等级、
- * name 等级名、points 累计积分、postTitle 帖子标题、penalty 扣分、
- * commenter 评论者。
+ * 模板中文文案与此前调用处手写中文一字不差，英文为新增翻译。
+ * 占位符：note 备注。
  */
 export const NOTIF_TEMPLATES: Record<NotifTemplateKey, { zh: Template; en: Template }> = {
-  ban: {
-    zh: { title: "你的账号已被封禁", body: "封禁原因：{reason}。{expires}如有异议请联系管理员申诉。" },
-    en: { title: "Your account has been banned", body: "Ban reason: {reason}. {expires}If you disagree, please contact an administrator to appeal." },
-  },
-  unban: {
-    zh: { title: "你的账号封禁已解除", body: "封禁已解除，你可以重新登录与发帖。" },
-    en: { title: "Your account ban has been lifted", body: "The ban has been lifted. You can sign in and post again." },
-  },
-  points_add: {
-    zh: { title: "管理员为你加了 {amount} 积分", body: "原因：{reason}。" },
-    en: { title: "An administrator added {amount} points to you", body: "Reason: {reason}." },
-  },
-  points_deduct: {
-    zh: { title: "管理员扣除了 {amount} 积分", body: "原因：{reason}。" },
-    en: { title: "An administrator deducted {amount} points from you", body: "Reason: {reason}." },
-  },
-  level_manual: {
-    zh: { title: "你的等级已调整为 V{level}", body: "原因：{reason}。{demotedNote}" },
-    en: { title: "Your level has been set to V{level}", body: "Reason: {reason}. {demotedNote}" },
-  },
-  level_auto: {
-    zh: { title: "你的等级已恢复自动", body: "原因：{reason}。当前等级 V{level}（{name}）。" },
-    en: { title: "Your level is automatic again", body: "Reason: {reason}. Your current level is V{level} ({name})." },
-  },
-  level_up: {
-    zh: { title: "恭喜升级到 V{level}", body: "你的累计积分已达到 {points}，等级提升为 V{level}（{name}）。" },
-    en: { title: "Congratulations — you reached V{level}", body: "Your total points reached {points}, and your level is now V{level} ({name})." },
-  },
-  moderation_approved: {
-    zh: { title: "你的帖子已通过审核", body: "「{postTitle}」已发布。" },
-    en: { title: "Your post passed review", body: "“{postTitle}” has been published." },
-  },
-  moderation_hidden: {
-    zh: { title: "你的帖子已被下架", body: "「{postTitle}」因违规被下架，原因：{reason}，已扣 {penalty} 积分。" },
-    en: { title: "Your post has been taken down", body: "“{postTitle}” was taken down for a violation. Reason: {reason}. {penalty} points deducted." },
-  },
-  moderation_deleted: {
-    zh: { title: "你的帖子已被删除", body: "「{postTitle}」已被管理员删除，原因：{reason}。" },
-    en: { title: "Your post has been deleted", body: "“{postTitle}” was deleted by an administrator. Reason: {reason}." },
-  },
-  moderation_edited: {
-    zh: { title: "你的帖子已被管理员编辑", body: "「{postTitle}」已被管理员编辑，原因：{reason}。" },
-    en: { title: "Your post was edited by an administrator", body: "“{postTitle}” was edited by an administrator. Reason: {reason}." },
-  },
-  recommended: {
-    zh: { title: "你的帖子被推荐到首页", body: "「{postTitle}」被推荐到首页，获得 {points} 积分。" },
-    en: { title: "Your post was featured on the homepage", body: "“{postTitle}” was featured on the homepage and earned you {points} points." },
-  },
-  report_upheld: {
-    zh: { title: "你的内容被举报成立", body: "「{postTitle}」被举报成立，已扣 {penalty} 积分。" },
-    en: { title: "A report against your content was upheld", body: "“{postTitle}” was reported and the report was upheld. {penalty} points deducted." },
-  },
-  comment_new: {
-    zh: { title: "你的帖子有新评论", body: "{commenter} 评论了「{postTitle}」" },
-    en: { title: "Your post has a new comment", body: "{commenter} commented on “{postTitle}”" },
-  },
   // F2 N16：注销申请处理结果通知。
   deletion_approved: {
     zh: { title: "你的注销申请已通过", body: "你的账号注销申请已通过审核，账号已停用。如有疑问请联系管理员。{note}" },
@@ -191,12 +120,6 @@ export const NOTIF_TEMPLATES: Record<NotifTemplateKey, { zh: Template; en: Templ
     zh: { title: "你的注销申请未通过", body: "你的账号注销申请未通过审核，账号可继续正常使用。{note}" },
     en: { title: "Your account deletion request was not approved", body: "Your account deletion request was not approved. Your account remains active. {note}" },
   },
-};
-
-/** 降级时的附加说明（level_manual 模板的 {demotedNote}，分语言）。 */
-const DEMOTED_NOTE: Record<"zh" | "en", string> = {
-  zh: "降级后对应特权（含 V5+ 发帖免审）已失去。",
-  en: "Privileges for the previous level (including V5+ posting without review) have been removed.",
 };
 
 /**
@@ -215,19 +138,12 @@ export async function notifyUserTemplated(
   if (!userId) return null;
   const locale = (await resolveRecipientLocale(db, userId)) || "zh-CN";
   const tpl = NOTIF_TEMPLATES[key];
-  // 降级附加说明与到期说明等语言相关参数须按模板语言分别渲染（不能先按
-  // 收件人语言渲染中文再回退英文，否则英文正文里会混入中文）。
   // 调用方可传 `{key}_zh` / `{key}_en` 分别指定两种语言的文案。
   const pZh: TemplateParams = { ...params };
   const pEn: TemplateParams = { ...params };
   for (const [k, v] of Object.entries(params)) {
     if (k.endsWith("_zh")) pZh[k.slice(0, -3)] = v;
     if (k.endsWith("_en")) pEn[k.slice(0, -3)] = v;
-  }
-  if (key === "level_manual") {
-    const demoted = params.demoted === "1" || params.demoted === 1;
-    pZh.demotedNote = demoted ? DEMOTED_NOTE.zh : "";
-    pEn.demotedNote = demoted ? DEMOTED_NOTE.en : "";
   }
   const titles = { "zh-CN": render(tpl.zh.title, pZh), en: render(tpl.en.title, pEn) };
   const bodies = { "zh-CN": render(tpl.zh.body, pZh), en: render(tpl.en.body, pEn) };

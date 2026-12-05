@@ -15,15 +15,16 @@ import Logo from "@/components/Logo";
 import { LUMINOUS_LOGO_ICON_URL } from "@/lib/brand-assets";
 
 /**
- * V3.8 新增后台模块（F 组）：内容编辑、趣社区管理、点击榜单、弹窗广告。
+ * V3.8 新增后台模块（F 组）：内容编辑、点击榜单、弹窗广告。
  * lib/admin.ts 不在 F 组所有权内，故在此合并，不改共享菜单定义。
+ * 趣社区下架阶段 2（2026-12-05）：趣社区管理（/admin/community）与站内通知
+ * （/admin/notifications）两页已随 A lane 删除，菜单项同步移除。
  */
 const V38_MENU: AdminMenuItem[] = [
   { slug: "content", label: "内容编辑", href: "/admin/content", icon: "文", description: "全站文案、导航、排布、品牌主题", perm: "translations" },
-  { slug: "community", label: "趣社区管理", href: "/admin/community", icon: "趣", description: "帖子审核、分类、举报、封禁、积分等级", perm: "communities" },
-  { slug: "notifications", label: "站内通知", href: "/admin/notifications", icon: "信", description: "用户通知记录查询（只读）", perm: "communities" },
+  { slug: "games", label: "JB8 游戏", href: "/admin/games", icon: "游", description: "游戏管理、分类、供应商、上下架与展示配置", perm: "games" },
   { slug: "reviews", label: "评价审核", href: "/admin/reviews", icon: "评", description: "平台评价审核、官方回复、举报处理", perm: "platforms" },
-  { slug: "display-overrides", label: "数据调整", href: "/admin/display-overrides", icon: "数", description: "帖子/平台展示数据手动改值与改回自动", perm: ["platforms", "communities"] },
+  { slug: "display-overrides", label: "数据调整", href: "/admin/display-overrides", icon: "数", description: "平台展示数据手动改值与改回自动", perm: ["platforms", "communities"] },
   { slug: "leaderboard", label: "点击榜单", href: "/admin/leaderboard", icon: "榜", description: "榜单显示、数量、置顶/隐藏/排除" },
   { slug: "popup", label: "弹窗广告", href: "/admin/popup", icon: "弹", description: "一条弹窗广告，中央/右下角二选一", perm: "ads" },
   { slug: "platform-rewards", label: "奖励与平台内容", href: "/admin/platforms/rewards", icon: "奖", description: "奖励卡、FAQ、平台公告（按平台、按语言）", perm: "platforms" },

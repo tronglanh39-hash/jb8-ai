@@ -87,7 +87,7 @@ describe("角色权限矩阵（迁移 068）", () => {
     };
     expect(d.source).toBe("db");
     expect(d.roles).toEqual(["super_admin", "operator", "ad_operator", "editor", "analyst"]);
-    expect(d.modules).toHaveLength(12);
+    expect(d.modules).toHaveLength(13);
     expect(d.matrix.operator.platforms).toEqual({ read: true, write: true });
     expect(d.matrix.operator.audit).toEqual({ read: true, write: false });
     expect(d.matrix.operator.affiliate).toEqual({ read: false, write: false });

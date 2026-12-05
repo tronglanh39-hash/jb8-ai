@@ -36,20 +36,16 @@ describe("G8 getSearchConfig", () => {
   it("范围开关 0 关闭对应范围；1 保持开启", async () => {
     const { database, db } = freshDb();
     setSetting(database, "search_scope_platforms", "0");
-    setSetting(database, "search_scope_community", "1");
     const c = await getSearchConfig(db);
     expect(c.platformsEnabled).toBe(false);
-    expect(c.communityEnabled).toBe(true);
   });
 
   it("上限 1–50 生效；越界/非数字回默认 20", async () => {
     const { database, db } = freshDb();
     setSetting(database, "search_limit_platforms", "5");
-    setSetting(database, "search_limit_community", "99");
-    expect(await getSearchConfig(db)).toMatchObject({ limitPlatforms: 5, limitCommunity: 20 });
+    expect(await getSearchConfig(db)).toMatchObject({ limitPlatforms: 5 });
     setSetting(database, "search_limit_platforms", "0");
-    setSetting(database, "search_limit_community", "abc");
-    expect(await getSearchConfig(db)).toMatchObject({ limitPlatforms: 20, limitCommunity: 20 });
+    expect(await getSearchConfig(db)).toMatchObject({ limitPlatforms: 20 });
   });
 });
 

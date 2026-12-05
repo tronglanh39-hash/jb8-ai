@@ -4,7 +4,7 @@
  * 算好后经 props 下发，本组件不读 D1、不算分。D1 未接通或无分数时标注 DEMO，
  * 不编分数。描述用 D1 platform_translations 真实文案（R4），经 props 下发。
  * 分数与星级展示复用 RatingStars 与 components/evaluation/EvaluationBadge。
- * 评测子页按钮 + 趣社区按钮均为真实路由跳转；胶囊分两路在调用方处理。
+ * 评测子页按钮为真实路由跳转；胶囊分两路在调用方处理。
  */
 "use client";
 
@@ -92,12 +92,6 @@ export default function PlatformPanel({ locale, platform, onClose, t }: Platform
           className="rounded-lg bg-violet-500/80 px-3 py-2 text-center text-[13px] font-medium text-white transition-colors hover:bg-violet-500"
         >
           {t("viewReview", "查看评测")}
-        </a>
-        <a
-          href={`/${locale}/community?tag=${encodeURIComponent(platform.slug)}`}
-          className="rounded-lg border border-white/15 bg-white/[0.04] px-3 py-2 text-center text-[13px] font-medium text-white/85 transition-colors hover:border-white/30 hover:text-white"
-        >
-          {t("viewCommunity", "趣社区讨论")}
         </a>
         {platform.officialUrl ? (
           <a

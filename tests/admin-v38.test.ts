@@ -208,17 +208,14 @@ describe("V3.8 后台重构（F 组）", () => {
     expect(r.status).toBe(200);
     const d = r.body?.data as {
       platforms: { total: number; active: number };
-      trend: { days: string[]; clicks: number[]; posts: number[] };
-      pending: { communityPosts: number; reportsOpen: number };
+      trend: { days: string[]; clicks: number[] };
+      pending: { funSites: number };
       popup: { enabled: number; impressionsToday: number };
       alerts: { chainsDegraded: number; bansActive: number };
     };
     expect(d.platforms.total).toBe(43);
     expect(d.trend.days).toHaveLength(30);
     expect(d.trend.clicks).toHaveLength(30);
-    expect(d.trend.posts).toHaveLength(30);
-    expect(d.pending.communityPosts).toBe(0);
-    expect(d.pending.reportsOpen).toBe(0);
     expect(d.popup.enabled).toBe(0);
     expect(d.alerts.chainsDegraded).toBe(0);
   });

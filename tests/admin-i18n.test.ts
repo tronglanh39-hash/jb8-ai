@@ -9,8 +9,6 @@ import { toneFor } from "@/app/admin/ui";
 
 const V38_SLUGS = [
   "content",
-  "community",
-  "notifications",
   "reviews",
   "display-overrides",
   "leaderboard",
@@ -491,7 +489,7 @@ describe("后台双语词典 wave ③ A 批（content：app/admin/content/page.t
       "buttonStyleLabel", "buttonRounded", "buttonPill", "buttonSquare",
       "radiusLabel", "fontLabel", "fontSystem", "fontSans", "fontSerif", "langTitle",
       "langDesc", "defaultLangLabel", "autoAdaptLabel", "fallbackLangLabel",
-      "enabledLangLabel", "communityLangNote", "clearLangMemoryNote", "saveBrand",
+      "enabledLangLabel", "clearLangMemoryNote", "saveBrand",
       "unsavedBrand", "errAnimSpeed", "errPrimaryColor", "okBrandSaved",
     ],
     functions: [
@@ -547,7 +545,6 @@ describe("后台双语词典 wave ③ A 批（content：app/admin/content/page.t
     expect(ADMIN_I18N.zh.content.pageLabels).toEqual({
       home: "首页",
       apps: "Web3 App",
-      community: "趣社区",
       explorer: "浏览器",
       auth: "登录/注册",
       account: "用户中心",
@@ -559,7 +556,6 @@ describe("后台双语词典 wave ③ A 批（content：app/admin/content/page.t
       search: "站内搜索",
     });
     expect(ADMIN_I18N.en.content.pageLabels.apps).toBe("Web3 App");
-    expect(ADMIN_I18N.en.content.pageLabels.community).toBe("Fun Community");
   });
 
   it("函数型条目插值正确", () => {
@@ -1351,239 +1347,6 @@ describe("后台双语词典 wave ③ B 批（communities：app/admin/communitie
     expect(en.savedLog("X", "", false, "2")).toBe("Saved X: link Not configured, Disabled, sort 2");
   });
 });
-describe("后台双语词典 wave ③ B 批（community：app/admin/community/page.tsx）", () => {
-  const SEC = {
-    key: "community",
-    strings: [
-      "title", "intro", "source", "tabPosts", "tabReports", "tabBans", "tabPoints", "tabLevels",
-      "tabUsers", "tabCategories", "requestFailedGeneric", "allCategories", "all", "allLanguages",
-      "allLevels", "searchPostsPlaceholder", "searchUsersPlaceholder", "searchLedgerPlaceholder",
-      "confirm", "confirmDelete", "cancel", "close", "save", "edit", "data", "del", "unban",
-      "banBtn", "official", "pinnedHome", "pinHome", "unpinHome", "setOfficial", "unsetOfficial",
-      "manual", "configured", "notConfigured", "permanent", "banActive", "banRevoked", "normal",
-      "disabled", "usersBanned", "reviewModeLabel", "reviewModePre", "reviewModePost",
-      "reviewModeUnset", "reviewModeNote", "moderateDeleteLabel", "pointsBehaviorLabel",
-      "pointsValueLabel", "colReasonAction", "colPerksShort", "postsListTitle", "postsDesc",
-      "colTitle", "colCategory", "colLanguage", "colAuthor", "colStatus", "colCounts", "colActions",
-      "colTime", "colTarget", "colReason", "colReporter", "colExpires", "colOperator", "colUser",
-      "colChange", "colSource", "colLevel", "colPoints", "colPostsComments", "colRegistered",
-      "colName", "colThreshold", "colBadge", "colPerks", "colChineseName", "colEnglishName",
-      "colRussianName", "colSort", "colPostCount", "officialOnlyLabel", "postsEmptyTitle",
-      "postsEmptyDesc", "blockedWordsTitle", "blockedWordsLabel", "blockedWordsPlaceholder",
-      "saveBlockedWords", "blockedWordsNote", "cseTitle", "cseIdLabel", "cseNote", "saveCseId",
-      "bannerTitle", "bannerDesc", "bannerGoCampaigns", "bannerGoCreatives",
-      "bannerShowDetailLabel", "saveBannerSettings", "bannerLegacyNote", "bannerEmptyTitle",
-      "bannerEmptyDesc", "editPostDesc", "editTitleLabel", "editBodyLabel", "editReasonLabel",
-      "editReasonPlaceholder", "saveEdit", "countsDesc", "countsViewsLabel", "countsLikesLabel",
-      "countsFavoritesLabel", "countsSharesLabel", "countsCommentsLabel", "countsReasonLabel",
-      "countsReasonPlaceholder", "saveCounts", "officialDesc", "pinDesc", "countsReasonAlert",
-      "editTitleAlert", "editBodyAlert", "editReasonAlert", "settingsSaved", "reportsListTitle",
-      "reportsDesc", "reportsEmptyTitle", "reportsEmptyDesc", "reportUpheldConfirm",
-      "reportDismissConfirm", "reportHideConfirm", "reportUpheldBtn", "reportDismissBtn",
-      "reportHandled", "banTypeLabel", "banTypeUser", "banTypeIp", "banUserIdLabel", "banIpLabel",
-      "banUserIdPlaceholder", "banIpPlaceholder", "banReasonLabel", "banReasonPlaceholder",
-      "banDaysLabel", "banDay1", "banDay7", "banDay30", "banScopeLabel", "banScopeWrite",
-      "banScopeAll", "banSubmit", "banNote", "userBans", "ipBans", "banUnbannedOk", "unbanConfirm",
-      "banUserOk", "banIpOk", "bansEmptyTitle", "userBansEmptyDesc", "ipBansEmptyDesc",
-      "pointsRulesTitle", "pointsRulesSectionTitle", "pointsIssuedTotal", "pointsDeductedTotal",
-      "pointsCheckinToday", "pointsStreakDist", "pointsNoData", "pointsStreakChartDesc",
-      "pointsCompareTitle", "pointsCompareDesc", "pointsIssuedLabel", "pointsDeductedLabel",
-      "pointsCheckinLabel", "pointsStreakBonusLabel", "pointsStreakCapLabel", "pointsPostLabel",
-      "pointsCommentLabel", "pointsLikedLabel", "pointsFavoritedLabel", "pointsRecommendedLabel",
-      "pointsReportPenaltyLabel", "pointsViolationPenaltyLabel", "pointsDailyCapLabel",
-      "pointsPostIntervalLabel", "pointsCommentIntervalLabel", "pointsMakeupCostLabel",
-      "pointsMakeupMaxLabel", "pointsAllowMakeupLabel", "pointsSaveRules", "pointsRulesSaved",
-      "pointsAntiAbuseNote", "pointsAdjustDeltaLabel", "pointsAdjustReasonLabel",
-      "pointsAdjustSubmit", "exportCsv", "ledgerDesc", "ledgerEmptyTitle", "ledgerEmptyDesc",
-      "levelsTitle", "levelsSectionTitle", "levelsDesc", "levelsBadgePlaceholder",
-      "levelsEmptyTitle", "levelsEmptyDesc", "levelAdjustToLabel", "levelReasonLabel",
-      "levelAdjustSubmit", "levelUnlockAuto", "levelUnlockedOk", "levelDemoteNote", "usersDesc",
-      "usersDetailBtn", "userBannedOk", "usersEmptyTitle", "usersEmptyDesc",
-      "userDetailLedgerTitle", "userDetailCheckinsTitle", "userDetailPostsTitle",
-      "userDetailCommentsTitle", "userDetailLedgerEmptyTitle", "userDetailLedgerEmptyDesc",
-      "userDetailCheckinsEmptyTitle", "userDetailCheckinsEmptyDesc", "userDetailBansEmptyTitle",
-      "userDetailBansEmptyDesc", "userDetailPostsEmptyTitle", "userDetailPostsEmptyDesc",
-      "userDetailCommentsEmptyTitle", "userDetailCommentsEmptyDesc", "categoriesListTitle",
-      "newCategory", "categoriesNote", "newCategoryTitle", "slugLabel", "slugPlaceholder",
-      "slugEditHint", "slugCreateHint", "sortHint", "nameZhPlaceholder", "nameEnPlaceholder",
-      "nameRuPlaceholder", "nameRuHint", "showOnSiteLabel", "showLabel", "categoriesDesc",
-      "categoriesEmptyTitle", "categoriesEmptyDesc", "homeCategoryNote", "categoryEnabled",
-      "categoryHidden",
-    ],
-    /** 中英文同值条目：表头 slug 与权益 JSON 示例，不参与“英文不同”校验。 */
-    sameStrings: ["colSlug", "levelsPerksPlaceholder"],
-    functions: [
-      "requestFailed", "postsTitle", "reportsTitle", "usersTitle", "categoriesTitle", "ledgerTitle",
-      "banSectionTitle", "editPostTitle", "countsTitle", "userDetailTitle", "userDetailDesc",
-      "checkinSummary", "streakSummary", "daysLabel", "favoritesShares", "pointsAvailable",
-      "viewsCount", "banUntil", "ipHashLabel", "moderateReasonPrompt", "postModerated",
-      "postEdited", "countsUpdated", "switchModeConfirm", "reviewModeSwitched", "levelPerksError",
-      "levelSaved", "levelAdjusted", "pointsAdjusted", "reportResolvedOk", "banConfirm",
-      "categoryCreated", "categorySaved", "categoryToggled", "categoryDeleted",
-      "deleteCategoryTitle", "deleteCategoryDesc", "banUserPrompt", "banUserConfirm",
-      "editCategoryTitle", "hiddenCategory",
-    ],
-    records: ["postStatusLabels", "reportStatusLabels", "reportTargetLabels", "moderateActionLabels", "countsFieldLabels", "userStatusLabels"],
-  } as const;
-
-  it("community 分区中英文键齐全、字符串条目非空、函数型条目为函数", () => {
-    for (const locale of ["zh", "en"] as const) {
-      // 经 unknown 中转：分区含函数值，直接 as Record 会触发 TS2352（wave ② 块同款报错）。
-      const s = ADMIN_I18N[locale][SEC.key] as unknown as Record<string, unknown>;
-      expect(s, `${locale}.${SEC.key}`).toBeTruthy();
-      for (const k of [...SEC.strings, ...SEC.sameStrings]) {
-        expect(typeof s[k], `${locale}.${SEC.key}.${k}`).toBe("string");
-        expect((s[k] as string).length, `${locale}.${SEC.key}.${k}`).toBeGreaterThan(0);
-      }
-      for (const k of SEC.functions) {
-        expect(typeof s[k], `${locale}.${SEC.key}.${k}`).toBe("function");
-      }
-      for (const k of SEC.records) {
-        expect(typeof s[k], `${locale}.${SEC.key}.${k}`).toBe("object");
-        expect(Object.keys(s[k] as Record<string, string>).length, `${locale}.${SEC.key}.${k}`).toBeGreaterThan(0);
-        for (const [rk, rv] of Object.entries(s[k] as Record<string, string>)) {
-          expect(rv.length, `${locale}.${SEC.key}.${k}.${rk}`).toBeGreaterThan(0);
-        }
-      }
-    }
-  });
-
-  it("英文字符串与中文不同（不是中文复制）", () => {
-    for (const k of SEC.strings) {
-      const zh = (ADMIN_I18N.zh[SEC.key] as unknown as Record<string, string>)[k];
-      const en = (ADMIN_I18N.en[SEC.key] as unknown as Record<string, string>)[k];
-      expect(en, `${SEC.key}.${k}`).not.toBe(zh);
-    }
-  });
-
-  it("映射记录中英文键一一对应", () => {
-    // 直接取分区属性，不经 Record 断言（同上，避 TS2352）。
-    for (const k of SEC.records) {
-      const zh = Object.keys(ADMIN_I18N.zh.community[k]).sort();
-      const en = Object.keys(ADMIN_I18N.en.community[k]).sort();
-      expect(en, `${SEC.key}.${k}`).toEqual(zh);
-    }
-  });
-
-  it("中英文同值条目（表头 slug 与权益 JSON 示例）", () => {
-    expect(ADMIN_I18N.zh.community.colSlug).toBe("slug");
-    expect(ADMIN_I18N.en.community.colSlug).toBe(ADMIN_I18N.zh.community.colSlug);
-    expect(ADMIN_I18N.zh.community.levelsPerksPlaceholder).toBe('{"dailyPostLimit": 10}');
-    expect(ADMIN_I18N.en.community.levelsPerksPlaceholder).toBe(ADMIN_I18N.zh.community.levelsPerksPlaceholder);
-  });
-
-  it("函数型条目插值正确、映射记录值正确", () => {
-    const zh = ADMIN_I18N.zh.community;
-    const en = ADMIN_I18N.en.community;
-    expect(zh.requestFailed(404)).toBe("请求失败（HTTP 404）");
-    expect(en.requestFailed(404)).toBe("Request failed (HTTP 404)");
-    expect(zh.postsTitle(12)).toBe("帖子（共 12 条）");
-    expect(en.postsTitle(12)).toBe("Posts (12 total)");
-    expect(zh.reportsTitle(3)).toBe("举报（共 3 条）");
-    expect(en.reportsTitle(3)).toBe("Reports (3 total)");
-    expect(zh.usersTitle(100)).toBe("社区用户（共 100 人）");
-    expect(en.usersTitle(100)).toBe("Community users (100 total)");
-    expect(zh.categoriesTitle(7)).toBe("分类（共 7 个）");
-    expect(en.categoriesTitle(7)).toBe("Categories (7 total)");
-    expect(zh.ledgerTitle(5)).toBe("积分明细（共 5 条）");
-    expect(en.ledgerTitle(5)).toBe("Points ledger (5 total)");
-    expect(zh.banSectionTitle("用户封禁", 2)).toBe("用户封禁（2 条）");
-    expect(en.banSectionTitle("User bans", 2)).toBe("User bans (2)");
-    expect(zh.editPostTitle("测试帖")).toBe("编辑帖子：「测试帖」");
-    expect(en.editPostTitle("Test post")).toBe("Edit post: “Test post”");
-    expect(zh.countsTitle("测试帖")).toBe("展示数据调整：「测试帖」");
-    expect(en.countsTitle("Test post")).toBe("Adjust display data: “Test post”");
-    expect(zh.userDetailTitle("阿土")).toBe("用户详情：阿土");
-    expect(en.userDetailTitle("Alice")).toBe("User details: Alice");
-    expect(zh.userDetailDesc(5, "黄金会员", "2026-01-02 03:04:05")).toBe("等级 V5（黄金会员）· 注册于 2026-01-02 03:04:05");
-    expect(en.userDetailDesc(5, "Gold", "2026-01-02 03:04:05")).toBe("Level V5 (Gold) · Registered 2026-01-02 03:04:05");
-    expect(zh.checkinSummary(10, 3)).toBe("共签到 10 天，当前连续 3 天。");
-    expect(en.checkinSummary(10, 3)).toBe("Checked in 10 days in total, current streak 3 days.");
-    expect(zh.streakSummary(4, 20)).toBe("4 档 · 共 20 人");
-    expect(en.streakSummary(4, 20)).toBe("4 tiers · 20 people total");
-    expect(zh.daysLabel(1)).toBe("1 天");
-    expect(zh.daysLabel(5)).toBe("5 天");
-    expect(en.daysLabel(1)).toBe("1 day");
-    expect(en.daysLabel(5)).toBe("5 days");
-    expect(zh.favoritesShares(3, 2)).toBe("收藏 3 · 分享 2");
-    expect(en.favoritesShares(3, 2)).toBe("3 favorites · 2 shares");
-    expect(zh.pointsAvailable(100, 40)).toBe("100（可用 40）");
-    expect(en.pointsAvailable(100, 40)).toBe("100 (40 available)");
-    expect(zh.viewsCount(7)).toBe("7 浏览");
-    expect(en.viewsCount(7)).toBe("7 views");
-    expect(zh.banUntil("2026-12-09")).toBe("至 2026-12-09");
-    expect(en.banUntil("2026-12-09")).toBe("Until 2026-12-09");
-    expect(zh.ipHashLabel("abcdef123456")).toBe("IP（哈希 abcdef123456…）");
-    expect(en.ipHashLabel("abcdef123456")).toBe("IP (hash abcdef123456…)");
-    expect(zh.moderateReasonPrompt("驳回")).toBe("驳回原因（将通知作者，必填）：");
-    expect(en.moderateReasonPrompt("Reject")).toBe("Reject reason (the author will be notified, required):");
-    expect(zh.postModerated("测试帖", "通过")).toBe("帖子「测试帖」已处理（通过）。");
-    expect(en.postModerated("Test post", "Approve")).toBe("Post “Test post” handled (Approve).");
-    expect(zh.postEdited("测试帖")).toBe("帖子「测试帖」已编辑（已记审计并通知作者）。");
-    expect(en.postEdited("Test post")).toBe("Post “Test post” edited (audit-logged, author notified).");
-    expect(zh.countsUpdated("测试帖", ["浏览量", "点赞数"])).toBe("帖子「测试帖」展示数据已更新（浏览量、点赞数），手动锁定，前台即刻显示，已记审计。");
-    expect(en.countsUpdated("Test post", ["Views", "Likes"])).toBe("Display data for post “Test post” updated (Views, Likes), manually locked, live on the site now, audit-logged.");
-    expect(zh.switchModeConfirm("先审后发")).toBe("确定把审核模式切换为「先审后发」吗？切换即时生效并记审计；切换不影响已发帖子。V5 及以上用户发帖仍免审。");
-    expect(en.switchModeConfirm("Review first")).toBe("Switch the review mode to “Review first”? It takes effect immediately and is audit-logged; existing posts are unaffected. V5+ users still post without review.");
-    expect(zh.reviewModeSwitched("先审后发")).toBe("审核模式已切换为先审后发。");
-    expect(en.reviewModeSwitched("Review first")).toBe("Review mode switched to Review first.");
-    expect(zh.levelPerksError(3)).toBe("等级 V3 的权益 JSON 格式不正确（须为 JSON 对象，如 {\"dailyPostLimit\": 10}），未保存。");
-    expect(en.levelPerksError(3)).toBe("Level V3 perks JSON is invalid (must be a JSON object, e.g. {\"dailyPostLimit\": 10}); not saved.");
-    expect(zh.levelSaved(3)).toBe("等级 V3 已保存。");
-    expect(en.levelSaved(3)).toBe("Level V3 saved.");
-    expect(zh.levelAdjusted(5)).toBe("用户等级已手动调整为 V5（手动锁定，已记审计并通知用户）。");
-    expect(en.levelAdjusted(5)).toBe("User level manually set to V5 (manually locked, audit-logged, user notified).");
-    expect(zh.pointsAdjusted(10)).toBe("已加 10 积分（已记审计并通知用户）。");
-    expect(zh.pointsAdjusted(-5)).toBe("已扣 5 积分（已记审计并通知用户）。");
-    expect(en.pointsAdjusted(10)).toBe("Added 10 points (audit-logged, user notified).");
-    expect(en.pointsAdjusted(-5)).toBe("Deducted 5 points (audit-logged, user notified).");
-    expect(zh.reportResolvedOk(true)).toBe("举报已处理（成立，作者按规则扣分）。");
-    expect(zh.reportResolvedOk(false)).toBe("举报已驳回。");
-    expect(en.reportResolvedOk(true)).toBe("Report upheld (author loses points per the rules).");
-    expect(en.reportResolvedOk(false)).toBe("Report dismissed.");
-    expect(zh.banConfirm("user", "u123", "多次发广告")).toBe("确定封禁用户 u123 吗？封禁后该用户登录会话将被吊销。原因：多次发广告。该操作记审计并通知用户。");
-    expect(zh.banConfirm("ip", "203.0.113.10", "多次发广告")).toBe("确定封禁IP 203.0.113.10 吗？IP 封禁默认只封写操作，不封只读访问。原因：多次发广告。该操作记审计并通知用户。");
-    expect(en.banConfirm("user", "u123", "spam")).toBe("Ban user u123? The user's login sessions will be revoked. Reason: spam. This is audit-logged and the user is notified.");
-    expect(en.banConfirm("ip", "203.0.113.10", "spam")).toBe("Ban IP 203.0.113.10? IP bans block writes only by default, not read access. Reason: spam. This is audit-logged and the user is notified.");
-    expect(zh.categoryCreated("events", "活动专区", "Events", "События")).toBe("已新建分类 events（活动专区 / Events / События），前台导航与发帖表单即时生效。");
-    expect(en.categoryCreated("events", "活动专区", "Events", "События")).toBe("Category events created (活动专区 / Events / События); site nav and the post form take effect immediately.");
-    expect(zh.categorySaved("events", "活动专区", "Events", "События")).toBe("分类 events 已保存（活动专区 / Events / События），前台即时生效。");
-    expect(en.categorySaved("events", "活动专区", "Events", "События")).toBe("Category events saved (活动专区 / Events / События); live on the site immediately.");
-    expect(zh.categoryToggled("events", true)).toBe("分类 events 已启用，前台导航恢复显示。");
-    expect(zh.categoryToggled("events", false)).toBe("分类 events 已隐藏，前台导航不再显示，已有帖子不受影响。");
-    expect(en.categoryToggled("events", true)).toBe("Category events enabled; it shows in the site nav again.");
-    expect(en.categoryToggled("events", false)).toBe("Category events hidden; it no longer shows in the site nav, existing posts are unaffected.");
-    expect(zh.categoryDeleted("events")).toBe("已删除分类 events。");
-    expect(en.categoryDeleted("events")).toBe("Category events deleted.");
-    expect(zh.deleteCategoryTitle("events")).toBe("删除分类 events？");
-    expect(en.deleteCategoryTitle("events")).toBe("Delete category events?");
-    expect(zh.deleteCategoryDesc("活动专区", "Events", 0)).toBe("将删除分类“活动专区 / Events”。帖子本身不会被删除，删除后不可恢复。");
-    expect(zh.deleteCategoryDesc("活动专区", "Events", 3)).toBe("将删除分类“活动专区 / Events”。该分类下还有 3 条帖子，服务端会拒绝删除（请先隐藏分类）；帖子本身不会被删除，删除后不可恢复。");
-    expect(en.deleteCategoryDesc("活动专区", "Events", 0)).toBe("Category “活动专区 / Events” will be deleted. The posts themselves will not be deleted; deletion cannot be undone.");
-    expect(en.deleteCategoryDesc("活动专区", "Events", 3)).toBe("Category “活动专区 / Events” will be deleted. It still has 3 posts, so the server will refuse deletion (hide the category first); The posts themselves will not be deleted; deletion cannot be undone.");
-    expect(zh.banUserPrompt("阿土")).toBe("封禁用户 阿土 的原因（必填，记审计并通知用户）：");
-    expect(en.banUserPrompt("Alice")).toBe("Reason for banning user Alice (required, audit-logged, user notified):");
-    expect(zh.banUserConfirm("阿土", "多次发广告")).toBe("确定封禁用户 阿土 吗？封禁后该用户登录会话将被吊销。原因：多次发广告。该操作记审计并通知用户。");
-    expect(en.banUserConfirm("Alice", "spam")).toBe("Ban user Alice? Their login sessions will be revoked. Reason: spam. This is audit-logged and the user is notified.");
-    expect(zh.editCategoryTitle("events")).toBe("编辑分类 events");
-    expect(en.editCategoryTitle("events")).toBe("Edit category events");
-    expect(zh.hiddenCategory("日常生活")).toBe("日常生活（已隐藏）");
-    expect(en.hiddenCategory("日常生活")).toBe("日常生活 (hidden)");
-    expect(zh.postStatusLabels).toEqual({ pending: "待审核", published: "已发布", rejected: "已驳回", hidden: "已隐藏" });
-    expect(en.postStatusLabels).toEqual({ pending: "Pending review", published: "Published", rejected: "Rejected", hidden: "Hidden" });
-    expect(zh.reportStatusLabels).toEqual({ open: "未处理", resolved: "已处理", dismissed: "已驳回" });
-    expect(en.reportStatusLabels).toEqual({ open: "Open", resolved: "Resolved", dismissed: "Dismissed" });
-    expect(zh.reportTargetLabels).toEqual({ post: "帖子", comment: "评论" });
-    expect(en.reportTargetLabels).toEqual({ post: "Post", comment: "Comment" });
-    expect(zh.moderateActionLabels).toEqual({ approve: "通过", reject: "驳回", hide: "隐藏", restore: "恢复发布", delete: "删除" });
-    expect(en.moderateActionLabels).toEqual({ approve: "Approve", reject: "Reject", hide: "Hide", restore: "Restore", delete: "Delete" });
-    expect(zh.countsFieldLabels).toEqual({ views: "浏览量", likes: "点赞数", favorites: "收藏数", shares: "分享数", comments: "评论数" });
-    expect(en.countsFieldLabels).toEqual({ views: "Views", likes: "Likes", favorites: "Favorites", shares: "Shares", comments: "Comments" });
-    expect(zh.userStatusLabels).toEqual({ active: "正常", disabled: "禁用" });
-    expect(en.userStatusLabels).toEqual({ active: "Active", disabled: "Disabled" });
-  });
-});
-
 describe("后台双语词典 wave ⑤ C（3 个小页：articleCategories / articleTopics / articleStats）", () => {
   const SECTIONS = [
     {

@@ -35,7 +35,7 @@ export interface CollectionJsonLdInput extends PageJsonLdInput {
   parents?: { name: string; path: string }[];
 }
 
-/** 列表型页（/apps、/apps/[category]、/community）：CollectionPage + 面包屑。 */
+/** 列表型页（/apps、/apps/[category]、/evaluation）：CollectionPage + 面包屑。 */
 export function collectionJsonLd({
   siteUrl,
   locale,

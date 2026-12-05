@@ -322,7 +322,7 @@ function staticAdSlots(): ContentAdSlot[] {
 
 function staticAdForSlot(code: AdSlotCode, excludeCreativeIds: string[] = []): ContentAd | null {
   // 缺口③封死（2026-12-05，ads-fallback-3 lane）：静态示例回退同样
-  // 受广告总开关约束。serveAd / getCommunityBanner / 曝光点击接口
+  // 受广告总开关约束。serveAd / 曝光点击接口
   // 均已在第一行查 isAdsEnabled()，唯独本函数两路调用方（无 D1 绑定、
   // D1 查询抛错回退）绕过 serveAd 直接取 ADS_SAMPLE。开关关闭时一律
   // 返回 null，不回退任何示例广告。现 ADS_SAMPLE 为空数组（2026-11-25
@@ -801,9 +801,8 @@ export interface ContentOfficialPost {
 }
 
 /**
- * 首页“资讯精选”官方区（2026-12-05 趣社区下架阶段 1 改源）：
- * 原读 D1 community_posts（official=1, published）；现改走 CMS 文章
- * （category='announcements' 站内公告，已发布；语言回退与
+ * 首页“资讯精选”官方区（2026-12-05 阶段 1 改源）：
+ * 走 CMS 文章（category='announcements' 站内公告，已发布；语言回退与
  * getPublishedCmsArticles 同口径：请求语言 → en，中文语言再经 zh-CN）。
  * id 取文章 slug（首页静态卡片不渲染本字段为帖子链接，见 OfficialSection）；
  * 无公告时返回 []，首页该区隐藏，绝不编造。
