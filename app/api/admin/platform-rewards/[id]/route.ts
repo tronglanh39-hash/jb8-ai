@@ -38,7 +38,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
  * 可编辑 source_url / verified_at / verified_by / status（五态）；合并后的
  * 可追溯性同样校验（非草稿须三项齐全，来源 URL 须 HTTPS，核验日期须有效）。 */
 export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }> }) {
-  const g = await guard("platforms");
+  const g = await guard("platforms", "write");
   if ("res" in g) return g.res;
   const { id } = await ctx.params;
   const { db, user } = g;
@@ -97,7 +97,7 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
 
 /** DELETE /api/admin/platform-rewards/[id] — 删除奖励行（记审计）。 */
 export async function DELETE(req: Request, ctx: { params: Promise<{ id: string }> }) {
-  const g = await guard("platforms");
+  const g = await guard("platforms", "write");
   if ("res" in g) return g.res;
   const { id } = await ctx.params;
   const { db, user } = g;

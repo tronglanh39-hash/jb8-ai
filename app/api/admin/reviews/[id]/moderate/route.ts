@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
  * 只 approved 的评价才会在前台展示并计入综合评分。
  */
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const g = await guard("platforms");
+  const g = await guard("platforms", "write");
   if ("res" in g) return g.res;
   const { id } = await params;
   const before = await g.db

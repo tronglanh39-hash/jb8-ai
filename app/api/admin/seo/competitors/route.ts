@@ -53,7 +53,7 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-  const g = await guard("seo");
+  const g = await guard("seo", "write");
   if ("res" in g) return g.res;
   const { db, user } = g;
   const body = await parseBody(req);

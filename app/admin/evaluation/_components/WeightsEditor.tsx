@@ -7,8 +7,10 @@
 import { useState } from "react";
 import { api, Btn, Err, Ok, useErr } from "../../client";
 import type { ModuleDef } from "./types";
+import { getAdminDict, resolveAdminLocale } from "@/lib/admin-i18n";
 
 export function WeightsEditor({ moduleDef, onSaved }: { moduleDef: ModuleDef; onSaved: () => void }) {
+  const t = getAdminDict(resolveAdminLocale()).evaluation;
   const [prevModuleDef, setPrevModuleDef] = useState<ModuleDef | null>(null);
   const [weights, setWeights] = useState<Record<string, string>>({});
   const [saved, setSaved] = useState<Record<string, string>>({});
@@ -40,7 +42,7 @@ export function WeightsEditor({ moduleDef, onSaved }: { moduleDef: ModuleDef; on
         body: JSON.stringify({ module: moduleDef.module, dimensions }),
       });
       setSaved(weights);
-      setOkMsg(`权重已保存，合计 100；已重算 ${r.recomputed} 个草稿品牌。`);
+      setOkMsg(t.weights.saved(r.recomputed));
       onSaved();
     });
   };
@@ -53,7 +55,7 @@ export function WeightsEditor({ moduleDef, onSaved }: { moduleDef: ModuleDef; on
         {moduleDef.dimensions.map((d) => (
           <label key={d.key} className="block">
             <span className="text-xs text-zinc-400">
-              {d.name}（{d.key}）
+              {t.dimLabel(d.name, d.key)}
             </span>
             <span className="mt-1 flex items-center gap-1.5">
               <input
@@ -71,12 +73,12 @@ export function WeightsEditor({ moduleDef, onSaved }: { moduleDef: ModuleDef; on
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-3">
         <span className={`text-sm font-medium ${sum === 100 ? "text-emerald-300" : "text-amber-300"}`}>
-          合计：{sum}%{sum === 100 ? "（可保存）" : "（须为 100）"}
+          {t.weights.total(sum, sum === 100)}
         </span>
         <Btn kind="primary" disabled={!dirty || sum !== 100} onClick={save}>
-          保存权重
+          {t.weights.saveWeights}
         </Btn>
-        <span className="text-xs text-zinc-500">已发布品牌的锁定综合分不受权重改动影响，重新发布后才按新权重生效。</span>
+        <span className="text-xs text-zinc-500">{t.weights.weightsNote}</span>
       </div>
     </div>
   );

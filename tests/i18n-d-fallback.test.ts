@@ -410,10 +410,14 @@ describe("F-02 ja 字典四值复核：合法日文汉字词，非漏翻", () =>
     // Discord/Medium/Reddit（渠道名拉丁原文，十语言同值），同值清单由 17 个变为 23 个。
     // 六维更名新增 1 个语言无关值：category.casino="We3 Betting"（D1 更名决定，
     // 产品名十语言统一，与 nav.casino 同口径），同值清单由 23 个变为 24 个。
-    // 六维评测补齐新增 1 个同值：evaluation.methodology（D7 方法论声明原文，
-    // 各语种均展示中文原文），同值清单由 24 个变为 25 个。
+    // 六维评测补齐曾新增 1 个同值：evaluation.methodology（D7 方法论声明原文，
+    // 各语种均展示中文原文），同值清单由 24 个变为 25 个；2026-12-02 方法论
+    // 已按语种翻译（en + 7 语），ja 不再与 zh-CN 同值，从清单移除，27 个变为 26 个。
     // 六维评测补齐另新增 2 个同值：evaluation.shareTelegram="Telegram"、
     // evaluation.shareX="X"（分享按钮品牌名，中英文同形），同值清单由 25 个变为 27 个。
+    // 太阳系/地球仪新增 11 个语言无关值：solarSystem.* 9 个（KPI 大写英文标签，
+    // 十语言同值，zh-CN 自身亦为英文原文）+ globe.filterCex/filterDex 2 个
+    // （CEX/DEX 通用缩写，十语言同值），同值清单由 26 个变为 37 个。
     expect(ja.notifications.label).toBe("通知");
     expect(ja.explorer.statusOk).toBe("正常");
     expect(ja.explorer.direction).toBe("方向");
@@ -429,7 +433,6 @@ describe("F-02 ja 字典四值复核：合法日文汉字词，非漏翻", () =>
         "apps.sortLatest",
         "brand.faviconAlt",
         "category.casino",
-        "evaluation.methodology",
         "evaluation.shareTelegram",
         "evaluation.shareX",
         "explorer.direction",
@@ -437,6 +440,8 @@ describe("F-02 ja 字典四值复核：合法日文汉字词，非漏翻", () =>
         "explorer.statusOk",
         "explorer.timezoneUtc",
         "explorer.txNonce",
+        "globe.filterCex",
+        "globe.filterDex",
         "home.casinoTrack",
         "home.partners",
         "leaderboard.rangeToday",
@@ -447,6 +452,15 @@ describe("F-02 ja 字典四值复核：合法日文汉字词，非漏翻", () =>
         "nav.dex",
         "notifications.label",
         "platformCard.adultOnly",
+        "solarSystem.activeUsers",
+        "solarSystem.demo",
+        "solarSystem.hashRate",
+        "solarSystem.kpiSubGas",
+        "solarSystem.networkActivity",
+        "solarSystem.totalBlocks",
+        "solarSystem.transactions",
+        "solarSystem.volume24h",
+        "solarSystem.volumeTrend",
         "updates.channelDiscord",
         "updates.channelMedium",
         "updates.channelReddit",
@@ -509,7 +523,10 @@ describe("D-07 日期/数字按页面语言格式化", () => {
     expect(result).toContain("<ExplorerTime value={data.timestamp} locale={locale} />");
     expect(result, "结果页不得再用 formatDateTime 直出时间").not.toContain("formatDateTime(");
     const board = read("components/PriceBoard.tsx");
-    expect(board).toContain("Intl.NumberFormat(locale");
+    // 2026-12-02 行情统一：数字格式移到共用模块 components/market/format.ts
+    //（主页与浏览器页共用），断言跟随代码走；时间格式仍在 PriceBoard 内。
+    const marketFormat = read("components/market/format.ts");
+    expect(marketFormat).toContain("Intl.NumberFormat(locale");
     expect(board).toContain("toLocaleTimeString(locale)");
     const board2 = read("components/Leaderboard.tsx");
     expect(board2).toContain("toLocaleString(locale)");

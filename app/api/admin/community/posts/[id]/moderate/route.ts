@@ -13,7 +13,8 @@
  * - delete：软删除。全部操作记审计日志。
  */
 import { guard, ok, fail, parseBody, asStr, audit, nowIso, revalidateHome} from "../../../../_lib";
-import { awardPoints, getPointsConfig, getPostById } from "@/lib/community";
+import { awardPoints, getPostById } from "@/lib/community";
+import { getPointsConfig } from "@/lib/user-points";
 import { notifyUserTemplated } from "@/lib/notify";
 
 export const dynamic = "force-dynamic";
@@ -21,7 +22,7 @@ export const dynamic = "force-dynamic";
 const ACTIONS = ["approve", "reject", "hide", "restore", "delete", "pin_home", "unpin_home", "pin_category", "unpin_category", "recommend", "unrecommend", "set_official", "unset_official"] as const;
 
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const g = await guard("communities");
+  const g = await guard("communities", "write");
   if ("res" in g) return g.res;
   const { id } = await params;
   const post = await getPostById(g.db, id);

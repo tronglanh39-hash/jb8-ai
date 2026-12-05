@@ -123,7 +123,7 @@ export const CHAIN_METAS: Record<ChainId20, ChainMeta> = {
     id: "polygon", name: "Polygon", symbol: "POL", decimals: 18,
     explorerUrl: "https://polygonscan.com", explorerName: "PolygonScan", source: "Polygon public RPC",
     description: "Polygon 主网：POL 余额、交易、区块与 ERC-20 Token 查询。",
-    batch: 2, coingeckoId: "matic-network", binanceSymbol: "MATICUSDT",
+    batch: 2, coingeckoId: "polygon-ecosystem-token", binanceSymbol: "POLUSDT",
     tokenSupport: "partial",
     tokenSupportNote: "Token 余额覆盖主流 ERC-20（USDT/USDC/DAI/WETH 等），非全量索引；公开 RPC 不提供地址交易列表。",
     exampleAddress: "0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045", exampleLabel: "示例：Vitalik 地址",
@@ -288,7 +288,7 @@ export interface TokenBalance {
   coingeckoId?: string | null;
   /** 24h 涨跌幅（%），无报价或源未提供时为 null。 */
   change24h?: number | null;
-  /** 该代币报价实际命中的源（coingecko | coinpaprika | kraken | coinlore | binance），无报价时为 null。 */
+  /** 该代币报价实际命中的源（coingecko | coinpaprika | kraken | binance），无报价时为 null。 */
   priceSource?: string | null;
 }
 

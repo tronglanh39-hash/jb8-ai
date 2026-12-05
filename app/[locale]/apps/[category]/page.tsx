@@ -26,7 +26,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getDb } from "@/lib/d1";
 import { getSiteTexts } from "@/lib/site-config";
-import { brandTitle, pageSeo, pickSeoCopy, seoDict } from "@/lib/seo";
+import { SITE_URL, brandTitle, pageSeo, pickSeoCopy, seoDict } from "@/lib/seo";
+import { collectionJsonLd } from "@/lib/page-jsonld";
 import { getPlatforms } from "@/lib/content";
 import { listPublishedRanking, type EvaluationRankingRow, type ModuleId } from "@/lib/evaluation";
 import Top10Block from "@/components/evaluation/Top10Block";
@@ -329,6 +330,20 @@ export default async function CategoryAppsPage({
   const display = displayOf(category);
   const name = display.brand;
   const label = display.label;
+  // P2（2026-12-01，SEO 走查）：类目页 CollectionPage + 面包屑 JSON-LD（标题/描述与 metadata 同源）。
+  const categoryJsonLd = collectionJsonLd({
+    siteUrl: SITE_URL,
+    locale,
+    path: `/apps/${category}`,
+    name,
+    description: pickSeoCopy(
+      texts,
+      `apps-${category}`,
+      "description",
+      seoDict(dict as unknown as Record<string, unknown>, "categoryDesc", category, label),
+    ),
+    parents: [{ name: ov("apps", "title", "Web3 App"), path: "/apps" }],
+  });
   const baseHref = `/${locale}/apps/${category}`;
   const subQuery = activeSub ? `&sub=${encodeURIComponent(activeSub.slug)}` : "";
   const tagQuery = activeTag ? `&tag=${encodeURIComponent(activeTag)}` : "";
@@ -383,6 +398,13 @@ export default async function CategoryAppsPage({
 
   return (
     <div className="mx-auto w-full max-w-7xl min-w-0 px-4 py-8 sm:px-6">
+      {categoryJsonLd.map((node, i) => (
+        <script
+          key={i}
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(node) }}
+        />
+      ))}
       <nav aria-label={s.breadcrumb} className="text-sm text-slate-500">
         <Link href={`/${locale}/apps`} className="hover:text-slate-200">
           {ov("apps", "title", "Web3 App")}

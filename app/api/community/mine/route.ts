@@ -4,7 +4,8 @@
  */
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/d1";
-import { getSessionUser, publicPostRow } from "@/lib/community";
+import { publicPostRow } from "@/lib/community";
+import { getSessionUser } from "@/lib/user-auth";
 import { applyPostDisplayOverrides } from "../../_lib/display-overrides";
 
 export const dynamic = "force-dynamic";

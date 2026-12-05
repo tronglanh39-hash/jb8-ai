@@ -1,7 +1,7 @@
 /**
  * 最新动态管理面板：动态列表（状态/模块/品牌/渠道/类型筛选）+ 手工新建/编辑
- * + 批量导入（先 dryRun 看统计，确认后再导入；官方账号来稿按账号设置
- * 自动发布，热帖与未核实项入草稿）。每行操作：编辑 / 发布 / 下架 /
+ * + 批量导入（先 dryRun 看统计，确认后再导入；已核实条目导入即发布，
+ * 未核实条目入草稿、永不自动发布；类型与账号设置不再做门控）。每行操作：编辑 / 发布 / 下架 /
  * 置顶 / 删除（删除逐项确认）。改动全部写审计（父页审计日志区刷新）。
  */
 "use client";
@@ -11,6 +11,7 @@ import { api, Btn, Err, Ok, Field, Area, SelectField, Check, Pager, SearchInput,
 import { StatusPill, Table } from "../../ui";
 import type { UpdateRow } from "./types";
 import { UPDATE_CHANNELS, UPDATE_KINDS, UPDATE_MODULES } from "./types";
+import { getAdminDict, resolveAdminLocale } from "@/lib/admin-i18n";
 
 interface PageData {
   items: UpdateRow[];
@@ -28,24 +29,14 @@ interface ImportStats {
   skippedDuplicate: number;
 }
 
-const STATUS_LABEL: Record<string, string> = {
-  draft: "草稿",
-  published: "已发布",
-  archived: "已归档",
-};
 
-const CHANNEL_LABEL: Record<string, string> = Object.fromEntries(
-  UPDATE_CHANNELS.map((c) => [c.value, c.label]),
-);
-const KIND_LABEL: Record<string, string> = Object.fromEntries(
-  UPDATE_KINDS.map((k) => [k.value, k.label]),
-);
 
 function toLocalInput(iso: string): string {
   return iso.slice(0, 16);
 }
 
 export function UpdatesPanel({ onChanged }: { onChanged: () => void }) {
+  const t = getAdminDict(resolveAdminLocale()).evaluation;
   const [statusFilter, setStatusFilter] = useState("");
   const [moduleFilter, setModuleFilter] = useState("");
   const [brandFilter, setBrandFilter] = useState("");
@@ -149,13 +140,13 @@ export function UpdatesPanel({ onChanged }: { onChanged: () => void }) {
             verified: fVerified,
           }),
         });
-        setOkMsg(`动态已新建（草稿，id=${r.id}）。`);
+        setOkMsg(t.updates.createdDraft(r.id));
       } else if (editing) {
         await api(`/api/admin/evaluation/updates/${editing.id}`, {
           method: "PUT",
           body: JSON.stringify(payload),
         });
-        setOkMsg("动态已保存（改动已记审计）。");
+        setOkMsg(t.updates.savedAudit);
       }
       setEditing(null);
       await load();
@@ -164,11 +155,11 @@ export function UpdatesPanel({ onChanged }: { onChanged: () => void }) {
   };
 
   const act = async (id: number, kind: "publish" | "unpublish" | "pin" | "delete") => {
-    if (kind === "delete" && !window.confirm("确定删除这条动态吗？删除后前台立即不可见，且不可恢复。")) return;
+    if (kind === "delete" && !window.confirm(t.updates.confirmDelete)) return;
     await run(async () => {
       if (kind === "delete") {
         await api(`/api/admin/evaluation/updates/${id}`, { method: "DELETE" });
-        setOkMsg("动态已删除。");
+        setOkMsg(t.updates.deleted);
       } else {
         const r = await api<{ status?: string; isPinned?: boolean }>(
           `/api/admin/evaluation/updates/${id}/${kind}`,
@@ -176,12 +167,12 @@ export function UpdatesPanel({ onChanged }: { onChanged: () => void }) {
         );
         setOkMsg(
           kind === "publish"
-            ? "动态已发布，前台下一请求即见。"
+            ? t.updates.publishedNext
             : kind === "unpublish"
-              ? "动态已下架回草稿，前台立即不可见。"
+              ? t.updates.unpublishedHidden
               : r.isPinned
-                ? "已置顶（公开流首屏最多取前 3 条置顶）。"
-                : "已取消置顶。",
+                ? t.updates.pinnedMsg
+                : t.updates.unpinnedMsg,
         );
       }
       await load();
@@ -212,7 +203,7 @@ export function UpdatesPanel({ onChanged }: { onChanged: () => void }) {
         body: JSON.stringify({ doc, dryRun: true }),
       });
       setSummary(r);
-      setOkMsg("校验通过：见下方统计，确认无误后再点“确认导入”。");
+      setOkMsg(t.validated);
     });
   };
 
@@ -224,9 +215,7 @@ export function UpdatesPanel({ onChanged }: { onChanged: () => void }) {
         body: JSON.stringify({ doc }),
       });
       setSummary(r);
-      setOkMsg(
-        `导入完成：${r.items} 条（发布 ${r.publishable} / 草稿 ${r.drafts} / 跳过重复 ${r.skippedDuplicate}）。已发布内容前台下一请求即见。`,
-      );
+      setOkMsg(t.updates.importDone(r.items, r.publishable, r.drafts, r.skippedDuplicate));
       await load();
       onChanged();
     });
@@ -244,39 +233,39 @@ export function UpdatesPanel({ onChanged }: { onChanged: () => void }) {
           value={statusFilter}
           onChange={(v) => { setStatusFilter(v); setPage(1); }}
           options={[
-            { value: "", label: "全部状态" },
-            { value: "draft", label: "草稿" },
-            { value: "published", label: "已发布" },
-            { value: "archived", label: "已归档" },
+            { value: "", label: t.allStatuses },
+            { value: "draft", label: t.statusLabels.draft },
+            { value: "published", label: t.statusLabels.published },
+            { value: "archived", label: t.statusLabels.archived },
           ]}
         />
         <SelectField
           label=""
           value={moduleFilter}
           onChange={(v) => { setModuleFilter(v); setPage(1); }}
-          options={[{ value: "", label: "全部模块" }, ...UPDATE_MODULES.map((m) => ({ value: m.value, label: m.label }))]}
+          options={[{ value: "", label: t.allModules }, ...UPDATE_MODULES.map((m) => ({ value: m.value, label: t.moduleLabels[m.value] ?? m.label }))]}
         />
         <div className="min-w-44">
           <SearchInput
             value={brandFilter}
             onChange={(v) => { setBrandFilter(v); setPage(1); }}
-            placeholder="品牌 slug（如 stake）"
+            placeholder={t.brandSlugPlaceholder}
           />
         </div>
         <SelectField
           label=""
           value={channelFilter}
           onChange={(v) => { setChannelFilter(v); setPage(1); }}
-          options={[{ value: "", label: "全部渠道" }, ...UPDATE_CHANNELS.map((c) => ({ value: c.value, label: c.label }))]}
+          options={[{ value: "", label: t.allChannels }, ...UPDATE_CHANNELS.map((c) => ({ value: c.value, label: t.channelLabels[c.value] ?? c.label }))]}
         />
         <SelectField
           label=""
           value={kindFilter}
           onChange={(v) => { setKindFilter(v); setPage(1); }}
-          options={[{ value: "", label: "全部类型" }, ...UPDATE_KINDS.map((k) => ({ value: k.value, label: k.label }))]}
+          options={[{ value: "", label: t.updates.allTypes }, ...UPDATE_KINDS.map((k) => ({ value: k.value, label: t.kindLabels[k.value] ?? k.label }))]}
         />
         <Btn kind="primary" onClick={openCreate}>
-          新建动态
+          {t.updates.newUpdate}
         </Btn>
       </div>
 
@@ -284,45 +273,44 @@ export function UpdatesPanel({ onChanged }: { onChanged: () => void }) {
       {editing ? (
         <div className="mt-4 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
           <h4 className="text-sm font-semibold text-white">
-            {editing === "new" ? "新建动态（落库为草稿）" : `编辑动态 #${editing.id}（${editing.platformSlug}）`}
+            {editing === "new" ? t.updates.newUpdateForm : t.updates.editUpdate(editing.id, editing.platformSlug)}
           </h4>
           {editing === "new" ? (
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
-              <Field label="品牌 slug（43 家注册品牌内）" value={fSlug} onChange={setFSlug} placeholder="如 stake" required />
-              <SelectField label="模块" value={fModule} onChange={setFModule} options={[...UPDATE_MODULES]} />
+              <Field label={t.brandSlugLabel} value={fSlug} onChange={setFSlug} placeholder={t.slugPlaceholder} required />
+              <SelectField label={t.moduleLabel} value={fModule} onChange={setFModule} options={UPDATE_MODULES.map((m) => ({ value: m.value, label: t.moduleLabels[m.value] ?? m.label }))} />
             </div>
           ) : (
             <p className="mt-2 text-xs text-zinc-500">
-              品牌 {editing.platformSlug} / {editing.module} / {editing.verified === 1 ? "已核实" : "未核实"} / 批次 {editing.sourceBatch ?? "手工"}。
-              发布时间为原文时间，改动请留原因（见下方保存说明）。
+              {t.updates.editMeta(editing.platformSlug, editing.module, editing.verified === 1 ? t.updates.verified : t.updates.unverified, editing.sourceBatch ?? t.updates.manual)}
             </p>
           )}
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
-            <Field label="标题" value={fTitle} onChange={setFTitle} required />
-            <Field label="原文链接" value={fUrl} onChange={setFUrl} required placeholder="https://…" />
+            <Field label={t.updates.titleLabel} value={fTitle} onChange={setFTitle} required />
+            <Field label={t.updates.urlLabel} value={fUrl} onChange={setFUrl} required placeholder="https://…" />
             <div className="sm:col-span-2">
-              <Area label="摘要/摘录（原文摘录，不超过 200 字为宜）" value={fSummary} onChange={setFSummary} rows={2} />
+              <Area label={t.updates.summaryLabel} value={fSummary} onChange={setFSummary} rows={2} />
             </div>
-            <Field label="封面/缩略图 URL（可选）" value={fMediaUrl} onChange={setFMediaUrl} placeholder="https://…" />
-            <Field label="发布时间（原文时间）" value={fPublishedAt} onChange={setFPublishedAt} type="datetime-local" required />
-            <SelectField label="渠道" value={fChannel} onChange={setFChannel} options={[...UPDATE_CHANNELS]} />
-            <SelectField label="类型" value={fKind} onChange={setFKind} options={[...UPDATE_KINDS]} />
-            <Field label="排序值（同时间内越大越靠前）" value={fSortOrder} onChange={setFSortOrder} type="number" />
+            <Field label={t.updates.mediaUrlLabel} value={fMediaUrl} onChange={setFMediaUrl} placeholder="https://…" />
+            <Field label={t.updates.publishedAtLabel} value={fPublishedAt} onChange={setFPublishedAt} type="datetime-local" required />
+            <SelectField label={t.channelLabel} value={fChannel} onChange={setFChannel} options={UPDATE_CHANNELS.map((c) => ({ value: c.value, label: t.channelLabels[c.value] ?? c.label }))} />
+            <SelectField label={t.updates.kindLabel} value={fKind} onChange={setFKind} options={UPDATE_KINDS.map((k) => ({ value: k.value, label: t.kindLabels[k.value] ?? k.label }))} />
+            <Field label={t.updates.sortOrderLabel} value={fSortOrder} onChange={setFSortOrder} type="number" />
             <div className="flex flex-wrap items-center gap-4 pt-6">
               {editing === "new" ? (
                 <>
-                  <Check label="置顶" checked={fIsPinned} onChange={setFIsPinned} />
-                  <Check label="已核实（未核实永不自动发布）" checked={fVerified} onChange={setFVerified} />
+                  <Check label={t.updates.pinLabel} checked={fIsPinned} onChange={setFIsPinned} />
+                  <Check label={t.updates.verifiedLabel} checked={fVerified} onChange={setFVerified} />
                 </>
               ) : null}
             </div>
           </div>
           <div className="mt-4 flex gap-2">
             <Btn kind="primary" onClick={saveForm} disabled={!fTitle.trim() || !fUrl.trim() || !fPublishedAt}>
-              保存
+              {t.save}
             </Btn>
             <Btn kind="ghost" onClick={() => setEditing(null)}>
-              取消
+              {t.cancel}
             </Btn>
           </div>
         </div>
@@ -331,7 +319,7 @@ export function UpdatesPanel({ onChanged }: { onChanged: () => void }) {
       {/* 列表 */}
       <div className="mt-4">
         <Table
-          headers={["标题", "品牌", "渠道", "类型", "发布时间", "状态", "置顶", "操作"]}
+          headers={t.updates.tableHeaders}
           rows={items.map((row) => [
             <span key="t">
               <a href={row.url} target="_blank" rel="noopener noreferrer" className="text-zinc-100 underline decoration-zinc-600 underline-offset-2 hover:text-white">
@@ -339,27 +327,27 @@ export function UpdatesPanel({ onChanged }: { onChanged: () => void }) {
               </a>
               <span className="block text-xs text-zinc-500">
                 {row.accountHandle ? `${row.accountHandle} · ` : ""}
-                {row.sourceBatch ? `批次 ${row.sourceBatch} · ` : "手工 · "}
-                {row.verified === 1 ? "已核实" : "未核实"}
+                {row.sourceBatch ? t.updates.batchPrefix(row.sourceBatch) : t.updates.manualPrefix}
+                {row.verified === 1 ? t.updates.verified : t.updates.unverified}
               </span>
             </span>,
             row.platformSlug,
-            CHANNEL_LABEL[row.channel] ?? row.channel,
-            KIND_LABEL[row.kind] ?? row.kind,
+            t.channelLabels[row.channel] ?? row.channel,
+            t.kindLabels[row.kind] ?? row.kind,
             row.publishedAt.slice(0, 16).replace("T", " "),
-            <StatusPill key="s" text={STATUS_LABEL[row.status] ?? row.status} />,
-            row.isPinned === 1 ? <StatusPill key="p" text="置顶" tone="gold" /> : "—",
+            <StatusPill key="s" text={t.statusLabels[row.status] ?? row.status} />,
+            row.isPinned === 1 ? <StatusPill key="p" text={t.updates.pinnedPill} tone="gold" /> : "—",
             <span key="a" className="flex flex-wrap gap-1">
-              <Btn kind="ghost" onClick={() => openEdit(row)}>编辑</Btn>
+              <Btn kind="ghost" onClick={() => openEdit(row)}>{t.edit}</Btn>
               {row.status !== "published" ? (
-                <Btn kind="ghost" onClick={() => act(row.id, "publish")}>发布</Btn>
+                <Btn kind="ghost" onClick={() => act(row.id, "publish")}>{t.publish}</Btn>
               ) : (
-                <Btn kind="ghost" onClick={() => act(row.id, "unpublish")}>下架</Btn>
+                <Btn kind="ghost" onClick={() => act(row.id, "unpublish")}>{t.unpublish}</Btn>
               )}
               <Btn kind="ghost" onClick={() => act(row.id, "pin")}>
-                {row.isPinned === 1 ? "取消置顶" : "置顶"}
+                {row.isPinned === 1 ? t.updates.unpinBtn : t.updates.pinBtn}
               </Btn>
-              <Btn kind="ghost" onClick={() => act(row.id, "delete")}>删除</Btn>
+              <Btn kind="ghost" onClick={() => act(row.id, "delete")}>{t.del}</Btn>
             </span>,
           ])}
         />
@@ -368,10 +356,9 @@ export function UpdatesPanel({ onChanged }: { onChanged: () => void }) {
 
       {/* 批量导入 */}
       <div className="mt-6 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
-        <h4 className="text-sm font-semibold text-white">批量导入动态批次</h4>
+        <h4 className="text-sm font-semibold text-white">{t.updates.importTitle}</h4>
         <p className="mt-1 text-xs text-zinc-500">
-          上传 §3.2 格式的批次 JSON（updates-YYYYMMDD-HH.json）。先校验（dryRun），确认统计无误后再确认导入；
-          官方账号来稿按账号设置自动发布，热帖与未核实项入草稿；重复 URL 跳过不报错。
+          {t.updates.importDesc}
         </p>
         <div className="mt-3 flex flex-wrap items-center gap-3">
           <input
@@ -382,24 +369,24 @@ export function UpdatesPanel({ onChanged }: { onChanged: () => void }) {
             onChange={(e) => loadFile(e.target.files?.[0])}
           />
           <Btn kind="subtle" onClick={() => inputRef.current?.click()}>
-            选择批次 JSON
+            {t.updates.chooseBatch}
           </Btn>
-          <span className="text-sm text-zinc-400">{fileName || "未选择文件"}</span>
+          <span className="text-sm text-zinc-400">{fileName || t.noFileChosen}</span>
           <Btn kind="subtle" disabled={!doc} onClick={dryRun}>
-            校验（dryRun）
+            {t.validateDryRun}
           </Btn>
           <Btn kind="primary" disabled={!doc || !summary} onClick={commit}>
-            确认导入
+            {t.confirmImport}
           </Btn>
         </div>
         {summary ? (
           <dl className="mt-3 grid grid-cols-2 gap-2 text-sm sm:grid-cols-5">
             {[
-              ["批次", summary.batch],
-              ["条目", String(summary.items)],
-              ["可发布", String(summary.publishable)],
-              ["草稿", String(summary.drafts)],
-              ["跳过重复", String(summary.skippedDuplicate)],
+              [t.updates.statBatch, summary.batch],
+              [t.updates.statItems, String(summary.items)],
+              [t.updates.statPublishable, String(summary.publishable)],
+              [t.updates.statDrafts, String(summary.drafts)],
+              [t.updates.statSkipped, String(summary.skippedDuplicate)],
             ].map(([k, v]) => (
               <div key={k} className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2">
                 <dt className="text-xs text-zinc-500">{k}</dt>

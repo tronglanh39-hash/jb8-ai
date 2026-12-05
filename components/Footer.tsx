@@ -6,7 +6,9 @@ import type { SiteTextMap } from "@/lib/site-config";
 // Footer（Server Component）。
 // 法律链接全部指向 /{locale}/legal/*。
 // V3.2：删掉页脚里重复的社区区（社区入口只留首页 CommunityBar 一处）；
-// 法律链接改为 2 列网格，风险提示收紧为 2 行。
+// 法律链接改为 2 列网格。风险提示不 clamp、完整显示（2026-12-02 修正：
+// V3.2 的 line-clamp-2 在 390px 把 4 行文案截成 2 行，年龄要求与合规
+// 后半段被省略号吃掉；法务类文案不得截断）。
 // V3.8：文案全部走 locales/*.json（footer.legal_* / footer.brand / footer.tagline /
 // footer.risk），兜底用英文，不再写死中文；communities 入参保留（layout 仍可传入），
 // 页脚不再渲染社区区。
@@ -79,10 +81,11 @@ export default function Footer({
       <div className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6">
         <div className="flex flex-col gap-6 md:flex-row md:justify-between">
           <div className="min-w-0 max-w-md">
-            {/* B 组 2026-11-25：页脚改用动态星轨 Logo（与页眉/登录页同一组件，
-                轨道环绕 + 星芒闪烁 + 悬停发光真实生效）；静态横版 logo.svg
-                仍保留在品牌页作资产展示，favicon 仍用静态版。 */}
-            <Logo size={40} logoUrl={logoUrl} />
+            {/* B 组 2026-11-25：页脚与页眉/登录页同一 Logo 组件；2026-12-04
+                全站换发光款（横版 lockup，见 components/Logo.tsx 与
+                lib/brand-assets.ts）；静态横版 logo.svg 仍保留在品牌页
+                作资产展示，favicon 仍用静态版。 */}
+            <Logo size={48} logoUrl={logoUrl} />
             <p className="mt-3 text-sm leading-relaxed text-slate-400">
               {ov(
                 "tagline",
@@ -96,13 +99,17 @@ export default function Footer({
             <p className="text-sm font-semibold text-slate-200">
               {ov("legal", "footer.legal", "Legal")}
             </p>
-            <ul className="mt-3 grid grid-cols-2 gap-x-5 gap-y-2 text-sm">
+            {/* 2026-12-03 换色 B 视觉修复 ③：列宽按内容自适应（auto_auto）
+                + 链接不断行——此前 1fr/1fr 在 md 断点把“Affiliate 披露”
+                挤到在“披/露”间断成两行；列宽合计约 189px，md 余量与 390px
+                全宽均放得下，不溢出。 */}
+            <ul className="mt-3 grid grid-cols-[auto_auto] gap-x-5 gap-y-2 text-sm">
               {legalLinks ? (
                 legalLinks.map((item) => (
                   <li key={item.slug}>
                     <Link
                       href={`/${locale}/legal/${item.slug}`}
-                      className="text-slate-400 transition hover:text-white"
+                      className="whitespace-nowrap text-slate-400 transition hover:text-white"
                     >
                       {item.title}
                     </Link>
@@ -113,7 +120,7 @@ export default function Footer({
                   <li key={item.slug}>
                     <Link
                       href={`/${locale}/legal/${item.slug}`}
-                      className="text-slate-400 transition hover:text-white"
+                      className="whitespace-nowrap text-slate-400 transition hover:text-white"
                     >
                       {ov(legalKey(item.slug), `footer.legal_${item.slug}`, item.fallback)}
                     </Link>
@@ -124,7 +131,7 @@ export default function Footer({
             <p className="mt-3 text-sm">
               <Link
                 href={`/${locale}/brand`}
-                className="text-slate-400 transition hover:text-white"
+                className="whitespace-nowrap text-slate-400 transition hover:text-white"
               >
                 {ov("brand", "footer.brand", "Brand Overview")}
               </Link>
@@ -132,7 +139,7 @@ export default function Footer({
           </nav>
         </div>
 
-        <p className="mt-6 line-clamp-2 text-xs leading-relaxed text-slate-400">
+        <p className="mt-6 text-xs leading-relaxed text-slate-400">
           {riskNotice}
         </p>
         <p className="mt-3 text-xs text-slate-400">

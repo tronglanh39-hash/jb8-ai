@@ -15,6 +15,7 @@ import {
   dedupeBySlug,
   excludePostsMatchingArticles,
   getFeaturedArticleCards,
+  getFeaturedArticleCardsBySlugs,
 } from "@/lib/cms-store";
 import { makeD1 } from "./fake-d1";
 import { LOCALES } from "@/lib/i18n";
@@ -109,6 +110,8 @@ describe("getFeaturedArticleCards（内存 D1）", () => {
       summary: "摘要 zh-CN",
       date: "2026-11-28",
       category: "casino-review",
+      // Top-5 文章走黑金清单（zh-CN 取 cover.zh-CN.blackgold.png，不再回退空 featured_image）
+      imageUrl: "/articles/top5-casinos-2026/cover.zh-CN.blackgold.png",
     });
     // B 只有 en 翻译：zh-CN 请求回退 en 标题，不丢文章
     expect(cards[1].title).toBe("How to Verify a Casino (en)");
@@ -125,6 +128,89 @@ describe("getFeaturedArticleCards（内存 D1）", () => {
     );
   });
 });
+
+describe("getFeaturedArticleCardsBySlugs（按 slug 直取，内存 D1）", () => {
+  it("按 slug 直取老文章（倒序窗口外也能取到），顺序即传入顺序，草稿与无翻译行跳过", async () => {
+    const db = seedB3Db();
+    // 对照：倒序前 4 全是新文章，不含两篇老评测（生产 16 篇新评测同款情形）
+    const recent = await getFeaturedArticleCards(db, "zh-CN", 4);
+    expect(recent.map((c) => c.slug)).not.toContain("binance-review-2026");
+    expect(recent.map((c) => c.slug)).not.toContain("okx-review-2026");
+    const cards = await getFeaturedArticleCardsBySlugs(db, "zh-CN", [
+      "binance-review-2026",
+      "okx-review-2026",
+      "bc-game-review-2026",
+      "no-translation-review",
+      "missing-slug",
+    ]);
+    expect(cards.map((c) => c.slug)).toEqual(["binance-review-2026", "okx-review-2026"]);
+    expect(cards[0]).toMatchObject({
+      title: "Binance 评测（zh-CN）",
+      summary: "摘要 B1",
+      date: "2026-11-25",
+      category: "cex-review",
+      // 封面来自 featured_image（2026-12-03 首页修复问题 4）
+      imageUrl: "/articles/binance-review-2026/cover.png",
+    });
+    // okx 无封面（featured_image 为空串）→ null，不占位
+    expect(cards[1].imageUrl).toBeNull();
+  });
+
+  it("重复 slug 只留一次；en 请求取 en 标题，zh-CN 唯一翻译的行跳过", async () => {
+    const db = seedB3Db();
+    const cards = await getFeaturedArticleCardsBySlugs(db, "en", [
+      "binance-review-2026",
+      "binance-review-2026",
+      "okx-review-2026",
+    ]);
+    // okx 只有 zh-CN 翻译，en 不回退 zh-CN，故跳过
+    expect(cards.map((c) => c.slug)).toEqual(["binance-review-2026"]);
+    expect(cards[0].title).toBe("Binance Review (en)");
+  });
+
+  it("空列表返回空数组", async () => {
+    const db = seedB3Db();
+    expect(await getFeaturedArticleCardsBySlugs(db, "zh-CN", [])).toEqual([]);
+  });
+});
+
+/** 按 slug 直取专用种子库：老评测（2026-11-25）+ 5 篇新文章（2026-12-02）。
+ * 注：2026-12-03 起这 3 篇评测不再属于静态置顶集（STATIC_FEATURED_ARTICLE_SLUGS
+ * 只剩 3 篇 top-5），此处只测按 slug 直取函数本身的行为，与置顶集无关。 */
+function seedB3Db() {
+  const mem = new DatabaseSync(":memory:");
+  mem.exec(read("database/d1-schema.sql"));
+  mem.exec(read("database/cms/migration-001-articles.sql"));
+  mem.exec(read("database/migration-030-articles-merge.sql"));
+  mem.exec(read("database/migration-038-cms-top5-feature-20261128.sql"));
+  const art = mem.prepare(
+    `INSERT INTO cms_articles (id, slug, category, status, publish_at, featured_image)
+     VALUES (?, ?, ?, ?, ?, ?)`,
+  );
+  const tr = mem.prepare(
+    `INSERT INTO cms_article_translations
+       (article_id, locale, seo_title, meta_description, h1, body_markdown, status)
+     VALUES (?, ?, ?, ?, ?, ?, 'published')`,
+  );
+  // 老评测（2026-11-25）：5 篇新文章把它们挤出倒序前 4 窗口
+  art.run("b1", "binance-review-2026", "cex-review", "published", "2026-11-25T00:00:00.000Z", "/articles/binance-review-2026/cover.png");
+  tr.run("b1", "zh-CN", "Binance 评测 zh-CN", "摘要 B1", "Binance 评测（zh-CN）", "正文");
+  tr.run("b1", "en", "Binance Review en", "Summary B1", "Binance Review (en)", "Body");
+  art.run("b2", "okx-review-2026", "cex-review", "published", "2026-11-25T00:00:00.000Z", "");
+  tr.run("b2", "zh-CN", "OKX 评测 zh-CN", "摘要 B2", "OKX 评测（zh-CN）", "正文");
+  // 草稿评测：即使翻译已发布也不得出现
+  art.run("b3", "bc-game-review-2026", "casino-review", "draft", "2026-11-25T00:00:00.000Z", "");
+  tr.run("b3", "zh-CN", "BC.GAME 评测 zh-CN", "摘要 B3", "BC.GAME 评测（zh-CN）", "正文");
+  // 已发布但无任何翻译行：不得用 slug 充数
+  art.run("b4", "no-translation-review", "news", "published", "2026-11-25T00:00:00.000Z", "");
+  // 5 篇新文章（2026-12-02）：把老评测挤出倒序窗口（生产 16 篇新评测同款情形）
+  for (let n = 1; n <= 5; n++) {
+    art.run(`n${n}`, `new-0${n}-review-2026`, "news", "published", "2026-12-02T00:00:00.000Z", "");
+    tr.run(`n${n}`, "zh-CN", `最新文章 ${n} zh-CN`, `摘要 N${n}`, `最新文章 ${n}（zh-CN）`, "正文");
+    tr.run(`n${n}`, "en", `New Review ${n} en`, `Summary N${n}`, `New Review ${n} (en)`, "Body");
+  }
+  return makeD1(mem);
+}
 
 describe("九语言词典：P2-2 新增 key 齐全", () => {
   it("home.featuredPrefix / home.viewAllArticles / articleCategory 10 项十语言一致且非空", () => {
@@ -160,11 +246,34 @@ describe("首页源码：文章列表渲染（非单篇硬编码）", () => {
   it("page.tsx 取已发布列表、按 slug 去重、渲染文章列表并给 /articles 入口", () => {
     const code = read("app/[locale]/(home)/page.tsx");
     expect(code).toContain("getFeaturedArticleCards");
-    expect(code).toContain("const articles = dedupeBySlug(featuredArticles");
-    expect(code).toContain("articles.map((a)");
-    expect(code).toContain("excludePostsMatchingArticles(posts, articles)");
+    // 静态例外文章按 slug 直取并入（不受倒序窗口限制），
+    // 仍走列表渲染，不单篇硬编码（故仍不得出现 getPublishedCmsArticleBySlug）。
+    // 2026-12-03 起静态集只剩 3 篇 top-5，评测不再置顶、流入实时流。
+    expect(code).toContain("getFeaturedArticleCardsBySlugs");
+    expect(code).toContain("STATIC_FEATURED_ARTICLE_SLUGS");
+    // 实时流（2026-12-01）：文章拆为静态例外（staticArticles）+ 实时流
+    //（FeaturedLive / getLiveFeaturedItems）；去重与同题帖子排除仍在，
+    // 只是作用在静态子集上（实时流的去重在 lib/featured-feed.ts 内做）。
+    // 2026-12-02 前端 P1：map 回调多取下标 ai（末篇奇数时 lg:col-span-2），
+    // 列表渲染本身未变——是测试旧了，不是页面改坏了。
+    expect(code).toContain("const allArticles = dedupeBySlug(featuredArticles");
+    expect(code).toContain("staticArticles.map((a, ai)");
+    expect(code).toContain("excludePostsMatchingArticles(pinnedPosts, staticArticles)");
+    expect(code).toContain("FeaturedLive");
+    expect(code).toContain("getLiveFeaturedItems");
     expect(code).toContain("home.viewAllArticles");
     expect(code).toContain("`/${locale}/articles`");
+    // 静态卡带封面（2026-12-03 首页修复问题 4）：imageUrl 来自 featured_image，
+    // 标题上方 16/9 渲染，与 FeaturedLive 同款处理（lazy + onError 隐藏）。
+    // 2026-12-03 P0 修复：封面 img 不得直接写在服务端 page.tsx 里（RSC 无法
+    // 序列化 onError，整页落入错误边界），改走 client 组件 FeaturedArticleImage；
+    // 16/9 与 lazy + onError 隐藏的断言改到该组件源码上。
+    expect(code).toContain("a.imageUrl");
+    expect(code).toContain("<FeaturedArticleImage src={a.imageUrl} />");
+    const img = read("components/home/FeaturedArticleImage.tsx");
+    expect(img).toContain("aspect-[16/9]");
+    expect(img).toContain('loading="lazy"');
+    expect(img).toContain("onError=");
     expect(code).not.toContain("getPublishedCmsArticleBySlug");
     expect(code).not.toContain("TOP5_SLUG");
   });

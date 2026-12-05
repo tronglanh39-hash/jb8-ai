@@ -23,7 +23,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
 }
 
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
-  const g = await guard("articles");
+  const g = await guard("articles", "write");
   if ("res" in g) return g.res;
   const { id } = await ctx.params;
   const { db, user } = g;
@@ -36,12 +36,20 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   const comment = asStr(body.comment);
   if (verdict === "rejected" && !comment) return fail("VALIDATION", "退回须填写理由", 400);
   const before = await db
-    .prepare("SELECT id, slug, status, scheduled_at, publish_at FROM cms_articles WHERE id = ?")
+    .prepare("SELECT id, slug, category, created_by, status, scheduled_at, publish_at FROM cms_articles WHERE id = ?")
     .bind(id)
     .first<Record<string, unknown>>();
   if (!before) return fail("NOT_FOUND", "文章不存在", 404);
   if (String(before.status) !== "in_review") {
     return fail("VALIDATION", `只有待审（in_review）的文章可以审核，当前状态：${String(before.status)}`, 400);
+  }
+  // 法律页（决策包第 5 项 D-A4）：审核人不得为作者本人。作者身份口径为
+  // cms_articles.created_by（新建时写 guard 会话用户的 user.id，见
+  // app/api/admin/cms-articles/route.ts），与本次会话 user.id 比对；
+  // created_by 为空的历史行无法确认作者身份，不拦截（只拦能确认的自审）。
+  if (String(before.category) === "legal" && before.created_by && String(before.created_by) === user.id) {
+    await audit(db, user, "cms_article.review_self_legal_blocked", "cms_articles", id, before, { reason: "法律页审核人不得为作者本人" }, req);
+    return fail("VALIDATION", "法律页审核人不得为作者本人", 400);
   }
   let nextStatus = "rejected";
   let publishAt: string | null = before.publish_at ? String(before.publish_at) : null;

@@ -4,29 +4,42 @@
  * 六维雷达区（雷达图 + 维度条，双向高亮）。
  * 点雷达顶点或点维度条，另一侧同步高亮，再点取消；高亮维度下方显示证据句。
  * 颜色只用站点原紫色 token，不写死色值。状态只由用户点击驱动（无 effect）。
+ *
+ * 2026-12-03 雷达恢复：去掉 12-03 雷达更新的全部“科技风”效果（双栏布局、
+ * 综合分数字滚动、“↻ 重新展开”重播、底部“查看完整评测”展开条 + 激光扫光、
+ * 绽放时钟），恢复 HEAD 简洁形态。维度名走 dimNames 本地化（P2 接线保留）。
  */
 import { useState } from "react";
-import RadarChart, { type RadarPoint } from "./RadarChart";
+import RadarChart, { deriveShortNames, type RadarPoint } from "./RadarChart";
 import type { DimensionScore } from "@/lib/evaluation";
 
 export default function RadarSection({
   dimensions,
   labels,
+  dimNames,
 }: {
   dimensions: DimensionScore[];
-  labels: { title: string; weight: string; score: string; evidence: string };
+  labels: { weight: string; score: string; evidence: string; radarTitle: string };
+  dimNames: Record<string, string>;
 }) {
   const [highlightKey, setHighlightKey] = useState<string | null>(null);
   const toggle = (key: string) => setHighlightKey((cur) => (cur === key ? null : key));
   const points: RadarPoint[] = dimensions.map((d) => ({
     key: d.key,
-    name: d.name,
+    name: dimNames[d.key] ?? d.name,
     score: d.score,
   }));
+  const shortNames = deriveShortNames(dimNames);
   const active = dimensions.find((d) => d.key === highlightKey) ?? null;
   return (
     <div>
-      <RadarChart dimensions={points} highlightKey={highlightKey} onVertexClick={toggle} />
+      <RadarChart
+        dimensions={points}
+        highlightKey={highlightKey}
+        onVertexClick={toggle}
+        shortNames={shortNames}
+        ariaLabel={labels.radarTitle}
+      />
       <ul className="mt-4 flex flex-col gap-2">
         {dimensions.map((d) => {
           const isActive = highlightKey === d.key;
@@ -45,7 +58,9 @@ export default function RadarSection({
                 }}
               >
                 <span className="flex flex-wrap items-baseline justify-between gap-2">
-                  <span className="text-sm font-semibold text-slate-100">{d.name}</span>
+                  <span className="text-sm font-semibold text-slate-100">
+                    {dimNames[d.key] ?? d.name}
+                  </span>
                   <span className="text-xs text-slate-400">
                     {labels.score} {d.score} · {labels.weight} {d.weight}%
                   </span>
@@ -67,7 +82,7 @@ export default function RadarSection({
       {active ? (
         <p className="mt-4 rounded-xl border border-white/10 bg-white/[0.04] p-3 text-sm leading-relaxed text-slate-300">
           <span className="font-semibold text-slate-100">
-            {active.name} {active.score} 分
+            {dimNames[active.key] ?? active.name} {labels.score} {active.score}
           </span>
           {active.evidence ? (
             <>

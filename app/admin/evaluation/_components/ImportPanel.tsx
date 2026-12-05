@@ -7,6 +7,7 @@
 
 import { useRef, useState } from "react";
 import { api, Btn, Err, Ok, useErr } from "../../client";
+import { getAdminDict, resolveAdminLocale } from "@/lib/admin-i18n";
 
 interface ImportSummary {
   brands: number;
@@ -18,6 +19,7 @@ interface ImportSummary {
 }
 
 export function ImportPanel({ onImported }: { onImported: () => void }) {
+  const t = getAdminDict(resolveAdminLocale()).evaluation;
   const [doc, setDoc] = useState<Record<string, unknown> | null>(null);
   const [fileName, setFileName] = useState("");
   const [summary, setSummary] = useState<ImportSummary | null>(null);
@@ -48,7 +50,7 @@ export function ImportPanel({ onImported }: { onImported: () => void }) {
         body: JSON.stringify({ doc, dryRun: true }),
       });
       setSummary(r);
-      setOkMsg("校验通过：见下方统计，确认无误后再点“确认导入”。");
+      setOkMsg(t.validated);
     });
   };
 
@@ -60,7 +62,7 @@ export function ImportPanel({ onImported }: { onImported: () => void }) {
         body: JSON.stringify({ doc }),
       });
       setSummary(r);
-      setOkMsg(`导入完成：${r.brands} 个品牌（可发布 ${r.publishEligible} / 草稿 ${r.drafts}），${r.restrictedRows} 受限 + ${r.supportedRows} 支持国家行。全部为草稿，需逐家审核后发布。`);
+      setOkMsg(t.import.importDone(r.brands, r.publishEligible, r.drafts, r.restrictedRows, r.supportedRows));
       onImported();
     });
   };
@@ -78,40 +80,40 @@ export function ImportPanel({ onImported }: { onImported: () => void }) {
           onChange={(e) => loadFile(e.target.files?.[0])}
         />
         <Btn kind="subtle" onClick={() => inputRef.current?.click()}>
-          选择 JSON 文档
+          {t.import.chooseJson}
         </Btn>
-        <span className="text-sm text-zinc-400">{fileName || "未选择文件（导入文档格式见设计文档 §10）"}</span>
+        <span className="text-sm text-zinc-400">{fileName || t.import.noFile}</span>
         <Btn kind="subtle" disabled={!doc} onClick={dryRun}>
-          校验（dryRun）
+          {t.validateDryRun}
         </Btn>
         <Btn kind="primary" disabled={!doc || !summary} onClick={commit}>
-          确认导入
+          {t.confirmImport}
         </Btn>
       </div>
       {summary ? (
         <dl className="mt-3 grid grid-cols-2 gap-2 text-sm sm:grid-cols-3 lg:grid-cols-6">
           <div className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2">
-            <dt className="text-xs text-zinc-500">品牌</dt>
+            <dt className="text-xs text-zinc-500">{t.import.statBrands}</dt>
             <dd className="text-base font-semibold text-white">{summary.brands}</dd>
           </div>
           <div className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2">
-            <dt className="text-xs text-zinc-500">可发布</dt>
+            <dt className="text-xs text-zinc-500">{t.import.statPublishable}</dt>
             <dd className="text-base font-semibold text-white">{summary.publishEligible}</dd>
           </div>
           <div className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2">
-            <dt className="text-xs text-zinc-500">草稿</dt>
+            <dt className="text-xs text-zinc-500">{t.import.statDrafts}</dt>
             <dd className="text-base font-semibold text-white">{summary.drafts}</dd>
           </div>
           <div className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2">
-            <dt className="text-xs text-zinc-500">受限国家行</dt>
+            <dt className="text-xs text-zinc-500">{t.import.statRestricted}</dt>
             <dd className="text-base font-semibold text-white">{summary.restrictedRows}</dd>
           </div>
           <div className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2">
-            <dt className="text-xs text-zinc-500">支持国家行</dt>
+            <dt className="text-xs text-zinc-500">{t.import.statSupported}</dt>
             <dd className="text-base font-semibold text-white">{summary.supportedRows}</dd>
           </div>
           <div className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2">
-            <dt className="text-xs text-zinc-500">评测日期</dt>
+            <dt className="text-xs text-zinc-500">{t.import.statReviewDate}</dt>
             <dd className="text-base font-semibold text-white">{summary.reviewDate ?? "—"}</dd>
           </div>
         </dl>

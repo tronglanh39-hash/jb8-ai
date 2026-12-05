@@ -17,7 +17,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { createElement } from "react";
 import { describe, expect, it } from "vitest";
-import { renderToStaticMarkup } from "react-dom/server";
+import { renderToReadableStream, renderToStaticMarkup } from "react-dom/server";
 import { LOCALES } from "@/lib/i18n";
 import { CHAIN_METAS, type AddressInfo20, type TxSummary } from "@/lib/chains/types";
 import { getLabels } from "@/app/[locale]/explorer/result/_components/labels";
@@ -125,8 +125,11 @@ function addressFixture(overrides: Partial<AddressInfo20> = {}): AddressInfo20 {
 }
 
 async function renderAddress(labels: ResultLabels, data: AddressInfo20, query: ExplorerQuery) {
-  return renderToStaticMarkup(
-    AddressResult({
+  // AddressResult 是 async Server Component（内含 await lookupRiskAddress），
+  // renderToStaticMarkup 是同步渲染器、遇到 suspend 直接抛错；改走流式渲染
+  // renderToReadableStream（支持 async 组件），读完流得到完整 HTML。
+  const stream = await renderToReadableStream(
+    createElement(AddressResult, {
       data,
       locale: "en",
       labels,
@@ -137,6 +140,11 @@ async function renderAddress(labels: ResultLabels, data: AddressInfo20, query: E
       scanCount: 30,
     }),
   );
+  await stream.allReady;
+  const html = await new Response(stream).text();
+  // 流式渲染在相邻动态文本间插 <!-- --> 分隔（如 "Ethereum<!-- --> (<!-- -->ETH<!-- -->)")，
+  // 而静态渲染不插；断言针对可见文本，去掉注释标记后再比对。
+  return html.replace(/<!--[\s\S]*?-->/g, "");
 }
 
 describe("P2-E TxTable：移动端卡片只放时间 / 收发 / 金额 / 状态", () => {

@@ -1,0 +1,5 @@
+-- ROLLBACK 072：本迁移不可自动回滚（DELETE 不可逆；本文件为空操作说明，不含可执行语句，应用即 0 变更）。
+-- 如需恢复被删的 29 行（guide 18 + risk 11），用删前备份恢复：
+--   ~/workspace/jb8-ai-backups/platform-detail-sections-guide-risk-restore-20261201-2255.sql
+-- 该恢复 SQL 已于 2026-12-01 22:55 在临时 sqlite 验过，能原样插回 29 行。
+-- 注意：恢复会把 guide/risk 行插回库里（前台仍过滤不显示）；仅在确实需要回退时执行。

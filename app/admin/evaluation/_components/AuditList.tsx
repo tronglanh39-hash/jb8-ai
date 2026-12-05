@@ -6,6 +6,7 @@
 import { useEffect, useState } from "react";
 import { api, Err, Pager, useErr } from "../../client";
 import { Table } from "../../ui";
+import { getAdminDict, resolveAdminLocale } from "@/lib/admin-i18n";
 
 interface AuditRow {
   id: number;
@@ -19,17 +20,10 @@ interface AuditRow {
   createdAt: string;
 }
 
-const ACTION_LABEL: Record<string, string> = {
-  import: "导入",
-  publish: "发布",
-  unpublish: "下架",
-  score_update: "改分",
-  meta_update: "改资料",
-  weights_update: "改权重",
-  countries_update: "改国家",
-};
+
 
 export function AuditList({ refreshKey, slug }: { refreshKey: number; slug?: string }) {
+  const t = getAdminDict(resolveAdminLocale()).evaluation;
   const [items, setItems] = useState<AuditRow[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -50,12 +44,12 @@ export function AuditList({ refreshKey, slug }: { refreshKey: number; slug?: str
     <div>
       <Err text={err} />
       <Table
-        headers={["时间", "品牌", "模块", "动作", "字段", "操作人"]}
+        headers={t.audit.tableHeaders}
         rows={items.map((r) => [
           r.createdAt.slice(0, 19).replace("T", " "),
           r.platformSlug ?? "—",
           r.module,
-          ACTION_LABEL[r.action] ?? r.action,
+          t.actionLabels[r.action] ?? r.action,
           r.fieldName ?? "—",
           r.operator,
         ])}

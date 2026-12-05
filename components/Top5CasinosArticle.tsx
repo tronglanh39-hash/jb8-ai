@@ -20,7 +20,6 @@ import Top5BackToTop from "./Top5BackToTop";
 /** 封面品牌锚点标签（双语展示名，与用户给定口径一致）。 */
 const TOP5_COVER_CHIPS: { key: Top5BrandKey; label: string }[] = [
   { key: "m88", label: "M88" },
-  { key: "bk8", label: "BK8" },
   { key: "fun88", label: "FUN88" },
   { key: "pinnacle", label: "平博888 (Pinnacle888)" },
   { key: "mk", label: "MK体育 (MK Sports)" },

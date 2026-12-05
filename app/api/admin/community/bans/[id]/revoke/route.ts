@@ -5,7 +5,7 @@ import { notifyUserTemplated } from "@/lib/notify";
 export const dynamic = "force-dynamic";
 
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const g = await guard("communities");
+  const g = await guard("communities", "write");
   if ("res" in g) return g.res;
   const { id } = await params;
   const body = (await parseBody(req)) ?? {};

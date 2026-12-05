@@ -9,6 +9,7 @@ import ArticleForm, {
   EMPTY_ARTICLE, EMPTY_TRANSLATION, saveTranslation, translationFromRow, articleFromRow, articleToPayload,
   type ArticleFormValue, type TranslationFormValue,
 } from "../ArticleForm";
+import { getAdminDict, resolveAdminLocale } from "@/lib/admin-i18n";
 
 interface ArticleDetail extends Record<string, unknown> {
   id: string;
@@ -22,10 +23,11 @@ export default function AdminCmsArticleEditPage() {
   const id = params.id;
   const router = useRouter();
   const { err, setErr, run } = useErr();
+  const t = getAdminDict(resolveAdminLocale()).articleForm;
   // 新建页跳转带回的反馈（?created=1 / ?translationError=…）：懒初始化读参回显（同 sites 页 ?tab=… 做法）。
   const [okMsg, setOkMsg] = useState(() =>
     typeof window !== "undefined" && new URLSearchParams(window.location.search).get("created") === "1"
-      ? "文章已创建为草稿。"
+      ? t.createdMsg
       : "",
   );
   const [paramErr, setParamErr] = useState(() =>
@@ -62,11 +64,11 @@ export default function AdminCmsArticleEditPage() {
       setTranslation(nextTranslation);
       setBaseline({ article: nextArticle, translation: nextTranslation });
     } catch (e) {
-      setLoadErr(e instanceof Error ? e.message : "加载失败");
+      setLoadErr(e instanceof Error ? e.message : t.loadFailed);
     } finally {
       setLoading(false);
     }
-  }, [id]);
+  }, [id, t.loadFailed]);
 
   useEffect(() => {
     run(load);
@@ -92,21 +94,28 @@ export default function AdminCmsArticleEditPage() {
     setSaving(true);
     setErr("");
     setParamErr("");
+    // /docs/drafts/assets/ 下的稿件图只在仓库内，不对外提供：存成头图后
+    // 管理端预览与前台文章页都会破图。须用下方 R2 上传或改用公开路径。
+    if (article.featured_image.startsWith("/docs/")) {
+      setErr(t.docsImageError);
+      setSaving(false);
+      return;
+    }
     const saved = await run(() =>
       api(`/api/admin/cms-articles/${id}`, { method: "PATCH", body: JSON.stringify(articleToPayload(article)) }),
     );
     if (!saved) { setSaving(false); return; }
     const trErr = await saveTranslation(id, translation);
     setSaving(false);
-    if (trErr) { setErr(`文章已保存，翻译保存失败：${trErr}`); return; }
-    setOkMsg("已保存。");
+    if (trErr) { setErr(t.translationSaveFailed(trErr)); return; }
+    setOkMsg(t.savedMsg);
     await load();
   };
 
   if (loading) {
     return (
       <div>
-        <PageHead title="编辑文章" intro="正在加载…" />
+        <PageHead title={t.editTitle} intro={t.loadingIntro} />
         <div className="mt-6 grid gap-4">
           <Skeleton className="h-12" />
           <Skeleton className="h-96" />
@@ -117,30 +126,30 @@ export default function AdminCmsArticleEditPage() {
   if (loadErr) {
     return (
       <div>
-        <PageHead title="编辑文章" intro="文章字段与当前语言翻译版本一起保存。" />
+        <PageHead title={t.editTitle} intro={t.introShort} />
         <div className="mt-6"><ErrorState text={loadErr} onRetry={load} /></div>
       </div>
     );
   }
-  if (!detail) return <p className="text-sm text-red-300">文章不存在。{err}</p>;
+  if (!detail) return <p className="text-sm text-red-300">{t.notFound}{err}</p>;
 
   return (
     <div>
       <PageHead
-        title={`编辑文章：${detail.slug}`}
-        intro="文章字段与当前语言翻译版本一起保存；切换语言将丢弃当前语言未保存的修改，切换时会先弹出确认。"
-        source={`状态：${detail.status}`}
+        title={t.title(detail.slug)}
+        intro={t.intro}
+        source="D1 · /api/admin/cms-articles"
       />
       <div className="mt-2"><StatusPill text={String(detail.status)} /></div>
-      <Err text={err || (paramErr ? `文章已创建为草稿，但翻译保存失败：${paramErr}。请在编辑页重试。` : "")} />
+      <Err text={err || (paramErr ? t.createdTranslationFailed(paramErr) : "")} />
       <Ok text={okMsg} />
       {discardDialog}
-      <Section title="文章内容">
+      <Section title={t.contentTitle}>
         <ArticleForm article={article} setArticle={setArticle} translation={translation} setTranslation={setTranslation} onLocaleChange={(v) => guard(() => void loadTranslation(v))} />
         <div className="flex flex-wrap items-center gap-2 px-4 pb-4">
-          <Btn disabled={saving} onClick={() => void saveAll()}>{saving ? "保存中…" : "保存"}</Btn>
-          <Btn kind="ghost" onClick={() => guard(() => router.push("/admin/articles"))}>返回列表</Btn>
-          <Btn kind="subtle" onClick={() => guard(() => router.push(`/admin/articles/${id}/review`))}>去审核页</Btn>
+          <Btn disabled={saving} onClick={() => void saveAll()}>{saving ? t.saving : t.save}</Btn>
+          <Btn kind="ghost" onClick={() => guard(() => router.push("/admin/articles"))}>{t.backToList}</Btn>
+          <Btn kind="subtle" onClick={() => guard(() => router.push(`/admin/articles/${id}/review`))}>{t.goReview}</Btn>
         </div>
       </Section>
     </div>

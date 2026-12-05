@@ -5,13 +5,14 @@
  * - dismissed：驳回举报，不扣分。全部操作记审计。
  */
 import { guard, ok, fail, parseBody, asStr, asBool, audit, nowIso } from "../../../../_lib";
-import { awardPoints, getPointsConfig } from "@/lib/community";
+import { awardPoints } from "@/lib/community";
+import { getPointsConfig } from "@/lib/user-points";
 import { notifyUserTemplated } from "@/lib/notify";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const g = await guard("communities");
+  const g = await guard("communities", "write");
   if ("res" in g) return g.res;
   const { id } = await params;
   const report = await g.db.prepare("SELECT * FROM community_reports WHERE id = ?").bind(id).first<Record<string, unknown>>();

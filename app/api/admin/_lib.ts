@@ -1,10 +1,10 @@
 /**
  * JB8.ai — 后台管理 API 共享辅助（仅供 app/api/admin/** 使用）。
  * 约定：统一信封 {ok:true,data} / {ok:false,error:{code,message}}；
- * 写接口一律 requireAdmin(权限) + writeAudit；列表服务端分页/搜索/筛选。
+ * 写接口一律 guard(权限, "write") + writeAudit；列表服务端分页/搜索/筛选。
  */
 import { NextResponse } from "next/server";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { requireAdmin, type AdminUser } from "@/lib/auth";
 import { newId, nowIso, type D1Like } from "@/lib/d1";
 import { writeAudit } from "@/lib/audit";
@@ -16,6 +16,10 @@ export const ADMIN_LOCALES = ["zh-CN", "zh-TW", "en", "ko", "ja", "ar", "th", "e
  * （平台/社区入口/官方帖/广告位 B/导航/排布/文案/系统设置）后调用，
  * 失效各语言首页 page + layout 缓存。首页 revalidate=60 只作兜底
  * （无主动失效时最迟 60 秒可见）；保存后下一请求即见新内容，不等 60 秒。
+ * 页面缓存（2026-12-01）：根布局七路数据另走 unstable_cache（60 秒，
+ * layout-data 标签；见 lib/site-config.ts / lib/legal-content.ts），
+ * revalidatePath 管不到它，这里一并 revalidateTag("layout-data", { expire: 0 }) 失效，
+ * 否则导航/文案/品牌主题等改动最迟 60 秒才同步。
  * 失败不抛错、不阻塞写操作（逐条 try/catch）。
  */
 export function revalidateHome(): void {
@@ -30,6 +34,14 @@ export function revalidateHome(): void {
     } catch {
       // 同上。
     }
+  }
+  try {
+    // Next 16 的 revalidateTag 须带第二参数（单参已废弃、tsc 会报错）：
+    // { expire: 0 } = 下一请求阻塞重验证、直接返回新值（不等后台），
+    // 即“改完立即生效”；用 "max" 反而会先返回一次旧值再后台刷新。
+    revalidateTag("layout-data", { expire: 0 });
+  } catch {
+    // 同上（标签失效失败时布局数据仍按 60 秒兜底过期）。
   }
 }
 
@@ -106,11 +118,16 @@ export function fail(code: string, message: string, status = 400): NextResponse 
   return NextResponse.json({ ok: false, error: { code, message } }, { status });
 }
 
-/** 鉴权守卫：失败时返回可直接 return 的 Response。 */
+/** 鉴权守卫：失败时返回可直接 return 的 Response。
+ * action 默认 "read"（与现行语义一致）；写接口须传 "write"，此时按
+ * 角色矩阵 can_write 校验（迁移 068，库表优先、缺表回退代码矩阵）：
+ * 只读角色调写接口返回 403。无 permission 时只校验登录（自服务接口
+ * 与个别手动角色校验的接口用；写接口应尽量带模块）。 */
 export async function guard(
   permission?: string,
+  action: "read" | "write" = "read",
 ): Promise<Guard | { res: NextResponse }> {
-  const r = await requireAdmin(permission);
+  const r = await requireAdmin(permission, action);
   if ("error" in r) {
     const code = r.status === 401 ? "UNAUTHENTICATED" : r.status === 403 ? "FORBIDDEN" : "DB_UNAVAILABLE";
     return { res: fail(code, r.error, r.status) };
@@ -180,7 +197,17 @@ export function strongPassword(s: string): boolean {
 }
 
 export function clientIp(req: Request): string {
-  return (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "";
+  // Cloudflare Workers 下真实客户端 IP 在 cf-connecting-ip；旧实现只读
+  // x-forwarded-for，该头在 Workers 下常为空，导致审计/登录锁定入库
+  // ip=""。优先 cf-connecting-ip，依次回退 x-forwarded-for 首项、x-real-ip
+  //（与 lib/ads.ts getClientIp 同款口径）。
+  const cf = req.headers.get("cf-connecting-ip")?.trim();
+  if (cf) return cf;
+  const xff = req.headers.get("x-forwarded-for");
+  if (xff) return xff.split(",")[0]?.trim() ?? "";
+  const xr = req.headers.get("x-real-ip")?.trim();
+  if (xr) return xr;
+  return "";
 }
 
 export async function audit(

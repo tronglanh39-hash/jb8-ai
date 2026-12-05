@@ -7,12 +7,12 @@ import { getDb } from "@/lib/d1";
 import {
   clientIpFromHeaders,
   getPostById,
-  getSessionUser,
-  getUserLevel,
   getUserPostFlags,
   recordPostView,
   viewerHash,
 } from "@/lib/community";
+import { getUserLevel } from "@/lib/user-points";
+import { getSessionUser } from "@/lib/user-auth";
 import { applyPostDisplayOverrides } from "../../../_lib/display-overrides";
 
 export const dynamic = "force-dynamic";

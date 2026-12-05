@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { api, Btn, Err, Field, Ok, Pager, SelectField, useErr, type PageData } from "../../client";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { api, Btn, Err, Field, Ok, Pager, SelectField, useDirtyGuard, useErr, type PageData } from "../../client";
 import { EmptyState, PageHead, Section, StatusPill, Table } from "../../ui";
+import { getAdminDict, resolveAdminLocale } from "@/lib/admin-i18n";
 
 interface Competitor {
   id: string;
@@ -26,22 +27,9 @@ interface RecentArticle {
 }
 type Detail = Competitor & { recent_articles: RecentArticle[] };
 
-const LABELS = [
-  { value: "", label: "全部标注" },
-  { value: "competitor", label: "直接竞品" },
-  { value: "official", label: "官方" },
-  { value: "content_farm", label: "内容农场" },
-  { value: "excluded", label: "已排除" },
-];
-const LABEL_TEXT: Record<string, string> = {
-  competitor: "直接竞品",
-  official: "官方",
-  content_farm: "内容农场",
-  excluded: "已排除",
-};
-
 /** 竞品域名库：域名列表 + 标注 / 排除 + 详情。 */
 export default function AdminSeoCompetitorsPage() {
+  const t = getAdminDict(resolveAdminLocale()).seo;
   const [rows, setRows] = useState<PageData<Competitor> | null>(null);
   const [detail, setDetail] = useState<Detail | null>(null);
   const [label, setLabel] = useState("");
@@ -49,7 +37,16 @@ export default function AdminSeoCompetitorsPage() {
   const [q, setQ] = useState("");
   const [page, setPage] = useState(1);
   const [form, setForm] = useState({ domain: "", label: "competitor", notes: "" });
+  const formDirty = useMemo(() => form.domain !== "" || form.label !== "competitor" || form.notes !== "", [form]);
+  const { discardDialog: formDiscardDialog } = useDirtyGuard(formDirty);
   const [edit, setEdit] = useState({ label: "competitor", notes: "", is_active: true });
+  const editDirty = useMemo(
+    () =>
+      detail !== null &&
+      (edit.label !== detail.label || edit.notes !== detail.notes || edit.is_active !== (detail.is_active === 1)),
+    [edit, detail],
+  );
+  const { guard: editGuard, discardDialog: editDiscardDialog } = useDirtyGuard(editDirty);
   const [okMsg, setOkMsg] = useState("");
   const { err, setErr, run } = useErr();
 
@@ -76,7 +73,7 @@ export default function AdminSeoCompetitorsPage() {
     setErr("");
     setOkMsg("");
     if (!form.domain.trim()) {
-      setErr("域名为必填。");
+      setErr(t.competitors.domainRequired);
       return;
     }
     const done = await run(() =>
@@ -86,7 +83,7 @@ export default function AdminSeoCompetitorsPage() {
       }),
     );
     if (!done) return;
-    setOkMsg(`域名「${form.domain.trim()}」已添加。`);
+    setOkMsg(t.competitors.domainAdded(form.domain.trim()));
     setForm({ domain: "", label: "competitor", notes: "" });
     await load();
   }
@@ -96,7 +93,7 @@ export default function AdminSeoCompetitorsPage() {
     setErr("");
     setOkMsg("");
     if (edit.label === "excluded" && !edit.notes.trim()) {
-      setErr("标注为排除时须填写理由。");
+      setErr(t.competitors.excludeReasonRequired);
       return;
     }
     const done = await run(() =>
@@ -106,7 +103,7 @@ export default function AdminSeoCompetitorsPage() {
       }),
     );
     if (!done) return;
-    setOkMsg(`域名「${detail.domain}」标注已更新（已记审计）。`);
+    setOkMsg(t.competitors.labelUpdated(detail.domain));
     await load();
     await openDetail(detail);
   }
@@ -114,86 +111,88 @@ export default function AdminSeoCompetitorsPage() {
   return (
     <div>
       <PageHead
-        title="竞品域名库"
-        intro="从快照 TOP50 自动提取的竞品域名 + 手动添加；标注后排除的域名不再进入分析与机会计算。"
-        source="快照明细（seo_snapshot_items）与域名库（seo_competitor_domains）"
+        title={t.competitors.title}
+        intro={t.competitors.intro}
+        source={t.competitors.source}
       />
       <Err text={err} />
       <Ok text={okMsg} />
+      {formDiscardDialog}
+      {editDiscardDialog}
 
-      <Section title="手动添加域名" desc="裸域名格式，如 example.com；重复域名返回 409。">
+      <Section title={t.competitors.addTitle} desc={t.competitors.addDesc}>
         <div className="flex flex-wrap items-end gap-3 p-4">
           <div className="w-64">
-            <Field label="域名" value={form.domain} onChange={(v) => setForm({ ...form, domain: v })} placeholder="example.com" required />
+            <Field label={t.competitors.domainLabel} value={form.domain} onChange={(v) => setForm({ ...form, domain: v })} placeholder={t.competitors.domainPlaceholder} required />
           </div>
           <div className="w-40">
-            <SelectField label="标注" value={form.label} onChange={(v) => setForm({ ...form, label: v })} options={LABELS.slice(1)} />
+            <SelectField label={t.competitors.labelLabel} value={form.label} onChange={(v) => setForm({ ...form, label: v })} options={Object.entries(t.competitors.labelLabels).map(([value, label]) => ({ value, label }))} />
           </div>
           <div className="min-w-64 flex-1">
-            <Field label="备注" value={form.notes} onChange={(v) => setForm({ ...form, notes: v })} placeholder="来源 / 备注…" />
+            <Field label={t.competitors.notesLabel} value={form.notes} onChange={(v) => setForm({ ...form, notes: v })} placeholder={t.competitors.notesPlaceholder} />
           </div>
-          <Btn onClick={addDomain}>添加域名</Btn>
+          <Btn onClick={addDomain}>{t.competitors.addBtn}</Btn>
         </div>
       </Section>
 
-      <Section title="域名列表" desc="出现次数为快照中出现的总次数；平均排名为空时显示“—”。">
+      <Section title={t.competitors.listTitle} desc={t.competitors.listDesc}>
         <div className="flex flex-wrap gap-3 border-b border-line bg-surface-2 p-4">
           <div className="w-40">
-            <SelectField label="标注" value={label} onChange={(v) => { setLabel(v); setPage(1); }} options={LABELS} />
+            <SelectField label={t.competitors.labelLabel} value={label} onChange={(v) => { setLabel(v); setPage(1); }} options={[{ value: "", label: t.competitors.labelAll }, ...Object.entries(t.competitors.labelLabels).map(([value, label]) => ({ value, label }))]} />
           </div>
           <div className="w-40">
             <SelectField
-              label="状态"
+              label={t.competitors.statusFilter}
               value={active}
               onChange={(v) => { setActive(v); setPage(1); }}
               options={[
-                { value: "", label: "全部状态" },
-                { value: "1", label: "启用中" },
-                { value: "0", label: "已停用" },
+                { value: "", label: t.competitors.allStatuses },
+                { value: "1", label: t.competitors.statusActive },
+                { value: "0", label: t.competitors.statusInactive },
               ]}
             />
           </div>
           <div className="w-64">
-            <Field label="搜索域名" value={q} onChange={(v) => { setQ(v); setPage(1); }} placeholder="按域名搜索…" />
+            <Field label={t.competitors.searchLabel} value={q} onChange={(v) => { setQ(v); setPage(1); }} placeholder={t.competitors.searchPlaceholder} />
           </div>
         </div>
         <Table
-          headers={["域名", "标注", "出现次数", "平均排名", "文章数", "首次出现", "状态", "操作"]}
+          headers={[t.competitors.colDomain, t.competitors.colLabel, t.competitors.colAppearances, t.competitors.colAvgPosition, t.competitors.colArticles, t.competitors.colFirstSeen, t.competitors.colStatus, t.competitors.colActions]}
           rows={(rows?.items ?? []).map((c) => [
             <span key="d" className="font-medium text-text">{c.domain}</span>,
-            <StatusPill key="l" text={LABEL_TEXT[c.label] ?? c.label} tone={c.label === "excluded" ? "red" : c.label === "official" ? "ice" : "violet"} />,
+            <StatusPill key="l" text={t.competitors.labelLabels[c.label] ?? c.label} tone={c.label === "excluded" ? "red" : c.label === "official" ? "ice" : "violet"} />,
             String(c.appearances),
             c.avg_position === null ? "—" : String(c.avg_position),
             String(c.article_count),
             c.first_seen_at.slice(0, 10),
-            c.is_active === 1 ? "启用" : "停用",
-            <Btn key="b" kind="ghost" onClick={() => openDetail(c)}>详情</Btn>,
+            c.is_active === 1 ? t.competitors.statusEnabled : t.competitors.statusDisabled,
+            <Btn key="b" kind="ghost" onClick={() => editGuard(() => void openDetail(c))}>{t.competitors.detailBtn}</Btn>,
           ])}
-          empty={<EmptyState title="暂无竞品域名" desc="快照触发后 TOP50 中的非 JB8 域名会自动入库；也可手动添加。" />}
+          empty={<EmptyState title={t.competitors.emptyTitle} desc={t.competitors.emptyDesc} />}
         />
         {rows ? <div className="p-4"><Pager page={rows.page} pages={rows.pages} total={rows.total} onPage={setPage} /></div> : null}
       </Section>
 
       {detail ? (
         <Section
-          title={`域名详情：${detail.domain}`}
-          desc={`首次出现 ${detail.first_seen_at.slice(0, 10)} · 出现 ${detail.appearances} 次 · 文章 ${detail.article_count} 篇`}
-          actions={<Btn kind="ghost" onClick={() => setDetail(null)}>关闭详情</Btn>}
+          title={t.competitors.detailTitle(detail.domain)}
+          desc={t.competitors.detailDesc(detail.first_seen_at.slice(0, 10), detail.appearances, detail.article_count)}
+          actions={<Btn kind="ghost" onClick={() => editGuard(() => setDetail(null))}>{t.competitors.closeDetail}</Btn>}
         >
           <div className="flex flex-wrap items-end gap-3 border-b border-line bg-surface-2 p-4">
             <div className="w-40">
-              <SelectField label="标注" value={edit.label} onChange={(v) => setEdit({ ...edit, label: v })} options={LABELS.slice(1)} />
+              <SelectField label={t.competitors.labelLabel} value={edit.label} onChange={(v) => setEdit({ ...edit, label: v })} options={Object.entries(t.competitors.labelLabels).map(([value, label]) => ({ value, label }))} />
             </div>
             <div className="min-w-64 flex-1">
-              <Field label="备注 / 排除理由" value={edit.notes} onChange={(v) => setEdit({ ...edit, notes: v })} placeholder={edit.label === "excluded" ? "排除理由（必填）" : "备注…"} />
+              <Field label={t.competitors.editNotesLabel} value={edit.notes} onChange={(v) => setEdit({ ...edit, notes: v })} placeholder={edit.label === "excluded" ? t.competitors.excludeReasonPlaceholder : t.competitors.notesPlaceholderEdit} />
             </div>
             <div className="w-40">
-              <SelectField label="状态" value={edit.is_active ? "1" : "0"} onChange={(v) => setEdit({ ...edit, is_active: v === "1" })} options={[{ value: "1", label: "启用" }, { value: "0", label: "停用" }]} />
+              <SelectField label={t.competitors.statusFilter} value={edit.is_active ? "1" : "0"} onChange={(v) => setEdit({ ...edit, is_active: v === "1" })} options={[{ value: "1", label: t.competitors.statusEnabled }, { value: "0", label: t.competitors.statusDisabled }]} />
             </div>
-            <Btn onClick={saveEdit}>保存标注</Btn>
+            <Btn onClick={saveEdit}>{t.competitors.saveLabel}</Btn>
           </div>
           <Table
-            headers={["文章标题", "URL", "字数", "首次关键词", "抓取时间"]}
+            headers={[t.competitors.colArticleTitle, t.competitors.colUrl, t.competitors.colWordCount, t.competitors.colFirstKeyword, t.competitors.colFetchedAt]}
             rows={detail.recent_articles.map((a) => [
               <span key="t" className="font-medium text-text">{a.title || "—"}</span>,
               <a key="u" className="text-brand break-all" href={a.url} target="_blank" rel="noreferrer">{a.url}</a>,
@@ -201,7 +200,7 @@ export default function AdminSeoCompetitorsPage() {
               a.first_seen_keyword || "—",
               a.fetched_at ?? "—",
             ])}
-            empty={<EmptyState title="该域名暂无入库文章" desc="文章库为空时只显示域名画像。" />}
+            empty={<EmptyState title={t.competitors.emptyDetailTitle} desc={t.competitors.emptyDetailDesc} />}
           />
         </Section>
       ) : null}

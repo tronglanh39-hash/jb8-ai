@@ -24,7 +24,7 @@ export async function POST(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  const auth = await requireAdmin("translations");
+  const auth = await requireAdmin("translations", "write");
   if ("error" in auth) {
     return fail("ERROR", auth.error , auth.status);
   }
@@ -39,7 +39,7 @@ export async function POST(
       { status: 400 },
     );
   }
-  const finished = await runTranslationJob(auth.db, job.id);
+  const { job: finished, sync } = await runTranslationJob(auth.db, job.id);
   try {
     await writeAudit(
       auth.db,
@@ -48,7 +48,7 @@ export async function POST(
       "translation_job",
       job.id,
       { status: "failed" },
-      { status: finished.status, provider: finished.provider },
+      { status: finished.status, provider: finished.provider, sync },
       clientIp(request),
     );
   } catch (error) {
@@ -56,7 +56,7 @@ export async function POST(
   }
   if (finished.status === "failed") {
     return NextResponse.json(
-      { ok: false, error: { code: "ERROR", message: finished.error || "翻译失败" }, job: finished },
+      { ok: false, error: { code: "ERROR", message: finished.error || "翻译失败" }, job: finished, sync },
       { status: 502 },
     );
   }
@@ -65,5 +65,6 @@ export async function POST(
     job: finished,
     translatedText: finished.translated_text,
     provider: finished.provider,
+    sync,
   });
 }

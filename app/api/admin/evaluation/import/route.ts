@@ -17,7 +17,7 @@ export const dynamic = "force-dynamic";
 const BATCH_SIZE = 50;
 
 export async function POST(req: Request) {
-  const g = await guard();
+  const g = await guard("platforms", "write");
   if ("res" in g) return g.res;
   const body = await parseBody(req);
   if (!body) return fail("VALIDATION", "请求体须为 JSON 对象", 400);

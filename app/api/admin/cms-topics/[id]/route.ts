@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 const SELECT = "id, title, category, angle, target_platform, keywords, intent, sources, status, assigned_to, due_date, created_by, created_at, updated_at";
 
 export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }> }) {
-  const g = await guard("articles");
+  const g = await guard("articles", "write");
   if ("res" in g) return g.res;
   const { id } = await ctx.params;
   const { db, user } = g;
@@ -36,7 +36,7 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
 }
 
 export async function DELETE(req: Request, ctx: { params: Promise<{ id: string }> }) {
-  const g = await guard("articles");
+  const g = await guard("articles", "write");
   if ("res" in g) return g.res;
   const { id } = await ctx.params;
   const { db, user } = g;

@@ -70,7 +70,7 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-  const g = await guard();
+  const g = await guard("platforms", "write");
   if ("res" in g) return g.res;
   const body = await parseBody(req);
   if (!body || typeof body !== "object" || Array.isArray(body)) {

@@ -7,7 +7,7 @@ const SELECT = "id, keyword, locale, category, search_volume_note, difficulty_no
 const STATUSES = ["active", "paused", "archived"] as const;
 
 export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }> }) {
-  const g = await guard("articles");
+  const g = await guard("articles", "write");
   if ("res" in g) return g.res;
   const { id } = await ctx.params;
   const { db, user } = g;
@@ -40,7 +40,7 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
 }
 
 export async function DELETE(req: Request, ctx: { params: Promise<{ id: string }> }) {
-  const g = await guard("articles");
+  const g = await guard("articles", "write");
   if ("res" in g) return g.res;
   const { id } = await ctx.params;
   const { db, user } = g;

@@ -18,6 +18,7 @@ import EvaluationBadge from "./EvaluationBadge";
 import {
   formatDelta,
   formatRankDelta,
+  localizedDataSource,
   type HistoryLabels,
 } from "./history-labels";
 
@@ -33,6 +34,7 @@ export default function BrandHistoryFeed({
   dimensions,
   labels,
   badgeLabel,
+  locale,
 }: {
   /** 该品牌历次快照（按 snapshotDate 升序）。 */
   entries: BrandHistoryEntry[];
@@ -41,6 +43,8 @@ export default function BrandHistoryFeed({
   labels: HistoryLabels;
   /** 徽章前缀（如本地化“6D”）。 */
   badgeLabel: string;
+  /** 当前语种：数据来源按 dataSourceI18n 取，缺译文回退中文原文。 */
+  locale: string;
 }) {
   const [selected, setSelected] = useState(entries.length - 1);
   if (entries.length === 0) return null;
@@ -103,7 +107,7 @@ export default function BrandHistoryFeed({
             <div key={dim.key}>
               <div className="flex items-baseline justify-between gap-2 text-sm">
                 <dt className="text-slate-200">
-                  {dim.name}
+                  {labels.dimNames[dim.key] ?? dim.name}
                   <span className="ml-2 text-xs text-slate-400">
                     {labels.composite} × {dim.weight}%
                   </span>
@@ -127,7 +131,7 @@ export default function BrandHistoryFeed({
       </dl>
       {current.brand.dataSource ? (
         <p className="mt-4 text-xs leading-relaxed text-slate-400">
-          {labels.dataSource}: {current.brand.dataSource}
+          {labels.dataSource}: {localizedDataSource(current.brand, locale)}
         </p>
       ) : null}
     </section>

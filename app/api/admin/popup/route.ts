@@ -27,7 +27,7 @@ export async function GET(req?: Request) {
  * 无原记录时按新建走全量校验（标题必填）。返回 updated_fields 供后台页核对。
  */
 async function upsert(req: Request) {
-  const g = await guard("ads");
+  const g = await guard("ads", "write");
   if ("res" in g) return g.res;
   const body = await parseBody(req);
   if (!body) return fail("VALIDATION", "请求体须为 JSON 对象", 400);
@@ -51,7 +51,7 @@ export async function PATCH(req: Request) {
 
 /** DELETE /api/admin/popup?locale=xx — 删除该语言的弹窗广告；无记录时 404。 */
 export async function DELETE(req: Request) {
-  const g = await guard("ads");
+  const g = await guard("ads", "write");
   if ("res" in g) return g.res;
   const locale = new URL(req.url).searchParams.get("locale") ?? "zh-CN";
   const before = await getPopupAd(g.db, locale);

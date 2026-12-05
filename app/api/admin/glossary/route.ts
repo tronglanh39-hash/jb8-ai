@@ -22,7 +22,7 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
-  const g = await guard("translations");
+  const g = await guard("translations", "write");
   if ("res" in g) return g.res;
   const body = await parseBody(req);
   if (!body) return fail("VALIDATION", "请求体须为 JSON 对象", 400);

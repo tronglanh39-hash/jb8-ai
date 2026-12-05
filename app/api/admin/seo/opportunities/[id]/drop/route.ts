@@ -7,7 +7,7 @@ import { dropOpportunity } from "@/lib/seo/opportunities";
 export const dynamic = "force-dynamic";
 
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
-  const g = await guard("seo");
+  const g = await guard("seo", "write");
   if ("res" in g) return g.res;
   const body = await parseBody(req);
   if (!body) return fail("VALIDATION", "请求体须为 JSON 对象", 400);

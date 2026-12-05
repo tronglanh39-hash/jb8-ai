@@ -3,9 +3,10 @@
  * 覆盖：未配置不弹、后台 PUT 校验与单条记录、位置二选一切换、页面/设备匹配、
  * 服务端频控、事件去重、去重统计与 CTR、CSV 导出、lib/popup 纯函数。
  */
-import { describe, expect, it, vi, beforeAll } from "vitest";
+import { describe, expect, it, vi, beforeAll, beforeEach, afterEach } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
+import { setAdsEnabled } from "@/lib/ads";
 
 vi.mock("@opennextjs/cloudflare", async () => {
   const m = await import("./fake-d1");
@@ -67,6 +68,10 @@ const AD = {
 };
 
 describe("弹窗广告（内存 D1 实测）", () => {
+  // 广告总开关默认关闭（2026-12-03 用户令）；投放逻辑回归须开开关，
+  // 与其余广告测试文件同款（见 tests/ads-shutdown.test.ts）。
+  beforeEach(() => setAdsEnabled(true));
+  afterEach(() => setAdsEnabled(false));
   beforeAll(async () => {
     db.exec(fs.readFileSync(path.join(process.cwd(), "database/migration-003-v38.sql"), "utf8"));
     // 007：popup_ad 主键改为 (id, locale)；059：frequency CHECK 拓宽到 session。
@@ -230,5 +235,22 @@ describe("upsertPopupAd 回退收口（2026-11-30 第二阶段收尾）", () => 
     await expect(lib.upsertPopupAd(makeD1(fresh) as never, v.value)).rejects.toThrow(
       /CHECK constraint failed/,
     );
+  });
+});
+
+describe("validatePopupInput 素材地址口径（2026-12-02）", () => {
+  it("image_url 接受站内路径 /articles/….svg 与 http(s) 外链；拒绝 // 协议相对与 javascript:；target_url 仍只认 http(s)", async () => {
+    const lib = await import("@/lib/popup");
+    const base = { title: "x", target_url: "https://example.com/landing" };
+    const okSite = lib.validatePopupInput({ ...base, image_url: "/articles/popup.svg" });
+    expect("value" in okSite).toBe(true);
+    const okHttp = lib.validatePopupInput({ ...base, image_url: "https://example.com/a.png" });
+    expect("value" in okHttp).toBe(true);
+    const badProtoRelative = lib.validatePopupInput({ ...base, image_url: "//evil.com/a.svg" });
+    expect("error" in badProtoRelative).toBe(true);
+    const badJs = lib.validatePopupInput({ ...base, image_url: "javascript:alert(1)" });
+    expect("error" in badJs).toBe(true);
+    const badTargetSite = lib.validatePopupInput({ title: "x", target_url: "/articles/a.svg" });
+    expect("error" in badTargetSite).toBe(true);
   });
 });

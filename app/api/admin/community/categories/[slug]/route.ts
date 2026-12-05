@@ -16,7 +16,7 @@ import {
 export const dynamic = "force-dynamic";
 
 export async function PATCH(req: Request, { params }: { params: Promise<{ slug: string }> }) {
-  const g = await guard("communities");
+  const g = await guard("communities", "write");
   if ("res" in g) return g.res;
   const { slug } = await params;
   const body = await parseBody(req);
@@ -43,7 +43,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ slug: 
 }
 
 export async function DELETE(req: Request, { params }: { params: Promise<{ slug: string }> }) {
-  const g = await guard("communities");
+  const g = await guard("communities", "write");
   if ("res" in g) return g.res;
   const { slug } = await params;
   const before = await g.db

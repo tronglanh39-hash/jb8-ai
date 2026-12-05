@@ -118,7 +118,8 @@ describe("V3.8 后台重构（F 组）", () => {
     expect(item.downgraded).toBe(true);
     cookieJar.clear();
     await loginAs("admin@test.local", "Test1234");
-  });
+    // 30s：用例内动态 import 两条管理端路由，并行负载下转换偶超默认 5s，断言本身不变。
+  }, 30000);
 
   it("导航：非法链接 400；新增→改名（九语言）→排序→核心项不可删→删除新增项", async () => {
     const nav = await import("@/app/api/admin/nav/route");

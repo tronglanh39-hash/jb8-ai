@@ -33,7 +33,7 @@ import { useCallback, useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import type { PopupStrings } from "@/lib/apps-strings";
 import type { FloatingAdLabels } from "./FloatingAd";
-import { decideAdMode, isPopupShownThisSession, isPopupSuppressedToday } from "@/lib/floating-ad";
+import { decideAdMode, getOrCreateViewerToken, isPopupShownThisSession, isPopupSuppressedToday } from "@/lib/floating-ad";
 
 const PopupAd = dynamic(() => import("./PopupAd"), { ssr: false });
 const TrafficBeacon = dynamic(() => import("./TrafficBeacon"), { ssr: false });
@@ -73,7 +73,10 @@ export default function DeferredExtras({
     const device = window.innerWidth < 768 ? "h5" : "pc";
     const controller = new AbortController();
     const timer = window.setTimeout(() => controller.abort(), POPUP_SERVE_TIMEOUT_MS);
-    fetch(`/api/ads/popup/serve?path=${encodeURIComponent(pathname ?? "/")}&device=${device}`, { signal: controller.signal })
+    // viewer token（2026-12-01 挂载修复）：同一浏览器每次带同一个 token，
+    // 服务端按 token 计频控；共享出口 IP 下不同浏览器互不干扰。
+    const viewer = getOrCreateViewerToken();
+    fetch(`/api/ads/popup/serve?path=${encodeURIComponent(pathname ?? "/")}&device=${device}&viewer=${encodeURIComponent(viewer)}`, { signal: controller.signal })
       .then((r) => r.json())
       .then((j: { ok: boolean; data?: { ad?: { id: string } | null } }) => {
         if (cancelled) return;

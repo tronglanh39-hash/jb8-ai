@@ -7,8 +7,10 @@ import {
   createMfaChallenge,
   recordLoginAttempt,
   getLoginLockState,
+  mfaSetupRequiredFor,
   MFA_CHALLENGE_TTL_MS,
 } from "@/lib/mfa";
+import { isTurnstileConfigured, verifyTurnstileToken } from "@/lib/turnstile";
 import { writeAudit } from "@/lib/audit";
 import { fail, parseBody, asStr, clientIp } from '../../_lib';
 
@@ -21,6 +23,11 @@ export const dynamic = "force-dynamic";
  * 已绑定 MFA 的账号密码正确后不直接发会话，返回 { mfaRequired: true, mfaToken }
  *（挑战 token 15 分钟过期、单次使用），前端凭它调 /api/admin/auth/mfa/verify
  * 完成第二步。限流：同一邮箱 + 同一 IP 5 分钟内 5 次失败后锁定 15 分钟（429）。
+ *
+ * Turnstile（2026-12-02）：两 key 配齐时才启用；启用后 token 缺失/校验失败
+ * 拒绝登录（403），未配置时跳过校验、登录流程不变。
+ * MFA 强制（2026-12-02）：super_admin 未绑定 MFA 时仍可登录，但响应带
+ * mfaSetupRequired: true，前端将其导向设置页绑定；已绑定则不带该标记。
  */
 export async function POST(req: Request) {
   const db = getDb();
@@ -32,6 +39,13 @@ export async function POST(req: Request) {
   if (!email || !password) return fail("VALIDATION", "邮箱与密码均为必填", 400);
   const ip = clientIp(req) || "";
   const ua = req.headers.get("user-agent");
+
+  // Turnstile 人机验证（仅两 key 配齐时启用；失败不记登录失败次数）。
+  if (isTurnstileConfigured()) {
+    const token = typeof body.turnstileToken === "string" ? body.turnstileToken : "";
+    const t = await verifyTurnstileToken(token, ip || null);
+    if (!t.ok) return fail("TURNSTILE_INVALID", "人机验证未通过，请重试", 403);
+  }
 
   const lock = await getLoginLockState(db, email, ip);
   if (lock.locked) {
@@ -63,7 +77,8 @@ export async function POST(req: Request) {
     });
   }
 
-  // 未绑定 MFA：原流程不变。
+  // 未绑定 MFA：原流程不变；super_admin 未绑定时带 mfaSetupRequired 标记，
+  // 前端导向设置页绑定（会话照常建立，绑定入口才可达，不锁死登录）。
   const r = await loginAdmin(db, email, password, ip || null, ua);
   if ("error" in r) {
     await recordLoginAttempt(db, email, ip, false);
@@ -71,7 +86,8 @@ export async function POST(req: Request) {
   }
   await recordLoginAttempt(db, email, ip, true);
   await writeAudit(db, { id: r.user.id, email: r.user.email }, "admin.login", "admin_users", r.user.id, null, { email: r.user.email }, ip);
-  const res = NextResponse.json({ ok: true, data: { user: r.user } });
+  const mfaSetupRequired = mfaSetupRequiredFor(r.user.role, mfa);
+  const res = NextResponse.json({ ok: true, data: { user: r.user, ...(mfaSetupRequired ? { mfaSetupRequired: true } : {}) } });
   const store = await cookies();
   store.set(SESSION_COOKIE, r.token, {
     httpOnly: true,

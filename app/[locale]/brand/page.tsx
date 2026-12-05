@@ -4,6 +4,11 @@ import { getPlatforms } from "@/lib/content";
 import { getDictionary, type Dictionary } from "@/lib/i18n";
 import { getDb } from "@/lib/d1";
 import { getSiteTexts, getBrandThemeCached, resolveBrandAssetUrl } from "@/lib/site-config";
+import {
+  LUMINOUS_LOGO_ANIMATED_URL,
+  LUMINOUS_LOGO_ICON_URL,
+  LUMINOUS_LOGO_URL,
+} from "@/lib/brand-assets";
 import { brandTitle, pageSeo, pickSeoCopy, seoDict } from "@/lib/seo";
 import { fmt, getPlatformCardStrings } from "@/lib/apps-strings";
 import { logoNeedsLightChip, logoNeedsTextChip, resolveLogoPath } from "@/lib/logo-manifest";
@@ -88,12 +93,13 @@ export default async function BrandPage({
   const displayMap = await getCategoryDisplayMap(getDb(), locale, dict);
   const displayLabel = (slug: string) =>
     displayMap.get(slug)?.label ?? categoryDisplayFallback(slug, locale, dict).label;
-  // 品牌页 4 张图（B 组 G-5）：主 Logo 即 brand_theme.logo_url；另三张由
-  // logo_dark_url / logo_icon_url / favicon_url 配置，未配时用内置静态文件。
+  // 品牌页 5 项（B 组 G-5 + 2026-12-04 发光款）：主 Logo 即 brand_theme.logo_url
+  //（默认发光款横版 lockup）；另三张由 logo_dark_url / logo_icon_url /
+  // favicon_url 配置，未配时用内置静态文件；第 5 项为发光款动态版视频展示。
   const theme = await getBrandThemeCached(getDb());
-  const logoUrl = resolveBrandAssetUrl(theme.logo_url, "/brand/logo.svg");
+  const logoUrl = resolveBrandAssetUrl(theme.logo_url, LUMINOUS_LOGO_URL);
   const logoDarkUrl = resolveBrandAssetUrl(theme.logo_dark_url, "/brand/logo-dark.svg");
-  const logoIconUrl = resolveBrandAssetUrl(theme.logo_icon_url, "/brand/logo-icon.svg");
+  const logoIconUrl = resolveBrandAssetUrl(theme.logo_icon_url, LUMINOUS_LOGO_ICON_URL);
   const faviconUrl = resolveBrandAssetUrl(theme.favicon_url, "/brand/favicon.svg");
 
   return (
@@ -121,6 +127,16 @@ export default async function BrandPage({
           <img src={logoIconUrl} alt={ov("logoIconAlt", t(d, "brand.logoIconAlt", "JB8.ai standalone icon"))} className="h-16 w-16" />
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={faviconUrl} alt={ov("faviconAlt", t(d, "brand.faviconAlt", "JB8.ai Favicon"))} className="h-12 w-12" />
+          {/* 发光款动态版（2026-12-04）：仅品牌页展示，循环静音自动播放 */}
+          <video
+            src={LUMINOUS_LOGO_ANIMATED_URL}
+            aria-label="JB8.ai luminous logo (animated)"
+            autoPlay
+            muted
+            loop
+            playsInline
+            className="h-16 w-auto rounded-xl bg-[#0B1220] px-3 py-2"
+          />
         </div>
       </section>
 

@@ -142,6 +142,8 @@ def _run_d1_json(sql: str) -> list[dict]:
     cmd = [
         sys.executable,
         str(ROOT / "scripts" / "d1-exec.py"),
+        "--database",
+        "jb8-ai",
         "--json",
         "--command",
         sql,

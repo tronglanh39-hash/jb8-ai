@@ -14,12 +14,14 @@ import { applyPlatformDisplayOverrides } from "../../../api/_lib/display-overrid
 import {
   getPublishedCmsArticleBySlug, getCmsPlatformCard, getTop5ExtraFields, faqOf, linksOf, keywordsOf,
 } from "@/lib/cms-store";
-import { CMS_CATEGORY_LABELS, isRtlLocale, renderMarkdownToHtml } from "@/lib/cms-articles";
+import { isRtlLocale, renderMarkdownToHtml, resolveArticleDisclosureKey, resolveArticleImageAlt } from "@/lib/cms-articles";
+import { channelLabel, getArticleChannels } from "@/lib/cms-categories";
 import {
   TOP5_COVER_ALT_ZH,
   TOP5_COVER_IMAGE,
   TOP5_SLUG,
   getTop5MockContent,
+  localizeTop5Author,
   parseBrandLinks,
   parseSponsorImages,
   parseStringArray,
@@ -29,9 +31,18 @@ import {
   top5Hreflang,
   top5JsonLd,
 } from "@/lib/top5-casinos";
+import {
+  TOP5_COVER_MANIFEST,
+  TOP5_COVER_MANIFEST_BLACKGOLD,
+  resolveArticleInfographicUrl,
+  resolveTop5CoverImageUrl,
+} from "@/lib/featured-covers";
 import Top5CasinosArticle from "@/components/Top5CasinosArticle";
+import { Suspense } from "react";
 import AdSlot from "@/components/AdSlot";
 import { articleJsonLd } from "@/lib/article-jsonld";
+import { getDictionary } from "@/lib/i18n";
+import { seoDict } from "@/lib/seo";
 import { LOCALES, asLocale, SITE_URL } from "../../layout";
 import PlatformCard from "../../apps/PlatformCard";
 import CmsArticleView from "@/components/CmsArticleView";
@@ -57,6 +68,9 @@ export async function generateMetadata({
   const { locale, slug } = await params;
   const l = asLocale(locale);
   const db = getDb();
+  // 无译文时的 fallback 标题走词典 seo.articlesTitle（十语言均有），不再写死中文。
+  const dict = (await getDictionary(l)) as unknown as Record<string, unknown>;
+  const fallbackTitle = seoDict(dict, "seo", "articlesTitle", "文章 | JB8.ai");
   // 专题页：CMS 优先；无 D1（本地开发/构建期）用 mock 兜底，线上 D1 存在时不用 mock。
   if (slug === TOP5_SLUG) {
     const found = db ? await getPublishedCmsArticleBySlug(db, slug, l) : null;
@@ -94,13 +108,13 @@ export async function generateMetadata({
           description: resolved.seo.description,
           type: "article",
           url: `${SITE_URL}/${l}/articles/${slug}`,
-          images: [{ url: `${SITE_URL}${found.article.featured_image || TOP5_COVER_IMAGE}` }],
+          images: [{ url: `${SITE_URL}${resolveArticleInfographicUrl(slug, l, resolveTop5CoverImageUrl(slug, l, found.article.featured_image || TOP5_COVER_IMAGE, TOP5_COVER_MANIFEST_BLACKGOLD, TOP5_COVER_MANIFEST))}` }],
         },
       };
     }
     if (!ALLOW_TOP5_MOCK) {
       return {
-        title: "文章 | JB8.ai",
+        title: fallbackTitle,
         alternates: { canonical: `${SITE_URL}/${l}/articles/${slug}`, languages: top5Hreflang(SITE_URL) },
       };
     }
@@ -115,7 +129,7 @@ export async function generateMetadata({
         description: mock.seo.description,
         type: "article",
         url: `${SITE_URL}/${l}/articles/${slug}`,
-        images: [{ url: `${SITE_URL}${TOP5_COVER_IMAGE}` }],
+        images: [{ url: `${SITE_URL}${resolveTop5CoverImageUrl(slug, l, TOP5_COVER_IMAGE, TOP5_COVER_MANIFEST_BLACKGOLD, TOP5_COVER_MANIFEST)}` }],
       },
     };
   }
@@ -126,11 +140,14 @@ export async function generateMetadata({
     languages[lang] = `${SITE_URL}/${lang}/articles/${slug}`;
   }
   if (!found?.translation) {
-    return { title: "文章 | JB8.ai", alternates: { canonical: `${SITE_URL}/${l}/articles/${slug}`, languages } };
+    return { title: fallbackTitle, alternates: { canonical: `${SITE_URL}/${l}/articles/${slug}`, languages } };
   }
   // B2（2026-11-30）：通用分支补 openGraph.url/images + twitter（照抄亚洲分支写法，
   // 数据源换成本文；featured_image 为空时不输出 images，避免拼出坏链接）。
-  const coverUrl = found.article.featured_image ? `${SITE_URL}${found.article.featured_image}` : null;
+  // 首图黑金接线：Top-5 文章按 slug+locale 取黑金版，非 Top-5 回退原封面。
+  // 评测信息图非中文语种再走英文版（英文版 → 原图）；中文页恒用原中文图。
+  const resolvedCover = resolveArticleInfographicUrl(slug, l, resolveTop5CoverImageUrl(slug, l, found.article.featured_image || null, TOP5_COVER_MANIFEST_BLACKGOLD, TOP5_COVER_MANIFEST));
+  const coverUrl = resolvedCover ? `${SITE_URL}${resolvedCover}` : null;
   return {
     title: found.translation.seo_title || found.translation.h1,
     description: found.translation.meta_description,
@@ -161,6 +178,8 @@ export default async function ArticleDetailPage({
   const l = asLocale(locale);
   const db = getDb();
   const rtl = isRtlLocale(l);
+  const dict = (await getDictionary(l)) as unknown as Record<string, unknown>;
+  const t = (key: string, fallback: string) => seoDict(dict, "articles", key, fallback);
   // 专题页：CMS 优先；无 D1（本地开发/构建期）用 mock 兜底渲染，不 404。
   if (slug === TOP5_SLUG) {
     const found = db ? await getPublishedCmsArticleBySlug(db, slug, l) : null;
@@ -194,8 +213,11 @@ export default async function ArticleDetailPage({
         author: found.article.author || "JB8.ai 编辑部",
       });
       h1 = found.translation.h1 || resolved.seo.title;
-      coverImage = found.article.featured_image || TOP5_COVER_IMAGE;
-      coverAlt = found.article.image_alt || resolved.seo.title;
+      // 首图黑金接线：按 slug+locale 取黑金版（紫系回退、原封面兜底）。
+      // 评测信息图非中文语种再走英文版（英文版 → 原图）；中文页恒用原中文图。
+      coverImage = resolveArticleInfographicUrl(slug, l, resolveTop5CoverImageUrl(slug, l, found.article.featured_image || TOP5_COVER_IMAGE, TOP5_COVER_MANIFEST_BLACKGOLD, TOP5_COVER_MANIFEST)) || TOP5_COVER_IMAGE;
+      // alt 回退：非中文页优先用当语言标题（库内 image_alt 为单值中文）。
+      coverAlt = resolveArticleImageAlt(found.article.image_alt, h1, slug, l);
       if (found.fallbackLocale) {
         fallbackNotice = top5FallbackNotice(l, found.fallbackLocale);
       }
@@ -232,10 +254,9 @@ export default async function ArticleDetailPage({
       author: resolved.author,
       faq: resolved.faq,
     });
-    const disclaimer =
-      l === "zh-CN" || l === "zh-TW"
-        ? "本文内容基于公开资料；品牌信息与优惠可能随时变更，请以官网条款为准。涉及博彩内容仅面向 18 岁以上成年人。"
-        : "This article is based on public sources; brand information and offers may change — always check the official terms. Gambling content is for adults aged 18+ only.";
+    // Top-5 专题为赌场文章：披露正文走词典 disclosureGambling（10 语种），
+    // 替代原先仅 zh/en 双语分支的硬编码免责声明。
+    const disclaimer = t("disclosureGambling", "18+。赌博可能成瘾并导致财产损失，请理性参与、量力而行；未成年人与禁赌地区居民不得参与。本文不构成任何参与建议，具体优惠信息以官方网站为准。");
     return (
       <div dir={rtl ? "rtl" : "ltr"}>
         {jsonLd.map((node, i) => (
@@ -262,6 +283,8 @@ export default async function ArticleDetailPage({
   const found = db ? await getPublishedCmsArticleBySlug(db, slug, l) : null;
   if (!found) notFound();
   const { article, translation, fallbackLocale } = found;
+  // 眉标：频道标签（先读 DB 频道，再同步取标签；无库时回退种子）。
+  const categoryLabel = channelLabel(await getArticleChannels(db), article.category, l);
   const faq = faqOf(translation);
   const internalLinks = linksOf(translation, "internal_links_json");
   const externalSources = linksOf(translation, "external_sources_json");
@@ -278,6 +301,9 @@ export default async function ArticleDetailPage({
     }
   }
   // B2（2026-11-30）：通用分支 JSON-LD（lib/article-jsonld.ts，不复用写死亚洲篇的 top5JsonLd）。
+  // 首图黑金接线：Top-5 文章按 slug+locale 取黑金版，非 Top-5 回退原封面。
+  // 评测信息图非中文语种再走英文版（英文版 → 原图）；中文页恒用原中文图。
+  const heroImage = resolveArticleInfographicUrl(slug, l, resolveTop5CoverImageUrl(slug, l, article.featured_image || null, TOP5_COVER_MANIFEST_BLACKGOLD, TOP5_COVER_MANIFEST));
   const genericJsonLd = articleJsonLd({
     siteUrl: SITE_URL,
     locale: l,
@@ -288,8 +314,8 @@ export default async function ArticleDetailPage({
     },
     publishDate: article.publish_at?.slice(0, 10) ?? "2026-11-30",
     modifiedDate: article.updated_at?.slice(0, 10) ?? "2026-11-30",
-    author: article.author || "JB8.ai 编辑部",
-    ...(article.featured_image ? { imageUrl: `${SITE_URL}${article.featured_image}` } : {}),
+    author: article.author || undefined,
+    ...(heroImage ? { imageUrl: `${SITE_URL}${heroImage}` } : {}),
   });
   return (
     <main dir={rtl ? "rtl" : "ltr"} className="mx-auto w-full max-w-3xl min-w-0 px-4 py-8 sm:px-6">
@@ -302,20 +328,24 @@ export default async function ArticleDetailPage({
       ))}
       <CmsArticleView slug={article.slug} />
       <p className="text-xs text-[#7cc4ff]">
-        <Link href={`/${l}/articles`} className="hover:underline">文章</Link>
+        <Link href={`/${l}/articles`} className="hover:underline">{t("backToArticles", "文章")}</Link>
         {" / "}
-        {CMS_CATEGORY_LABELS[article.category as keyof typeof CMS_CATEGORY_LABELS] ?? article.category}
+        {categoryLabel}
       </p>
       <h1 className="mt-3 text-3xl font-bold text-slate-100">{translation?.h1 || translation?.seo_title || article.slug}</h1>
       <p className="mt-3 text-sm text-slate-400">
-        {article.author || "JB8.ai 编辑部"}
-        {article.publish_at ? ` · ${article.publish_at.slice(0, 10)}` : ""}
-        {article.view_count > 0 ? ` · ${article.view_count} 次阅读` : ""}
-        {fallbackLocale ? ` · 该语言版本尚未发布，显示${fallbackLocale}版本` : ""}
+        {[
+          localizeTop5Author(article.author || "JB8.ai 编辑部", l),
+          article.publish_at ? article.publish_at.slice(0, 10) : "",
+          article.view_count > 0 ? `${article.view_count} ${t("reads", "次阅读")}` : "",
+          fallbackLocale ? t("fallbackNotice", "该语言版本尚未发布，显示{locale}版本").replace("{locale}", fallbackLocale) : "",
+        ]
+          .filter(Boolean)
+          .join(" · ")}
       </p>
-      {article.featured_image ? (
+      {heroImage ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={article.featured_image} alt={article.image_alt || translation?.h1 || article.slug} className="mt-6 w-full rounded-2xl object-cover" />
+        <img src={heroImage} alt={resolveArticleImageAlt(article.image_alt, translation?.h1, article.slug, l)} className="mt-6 w-full rounded-2xl object-cover" />
       ) : null}
       {translation?.body_markdown ? (
         <article
@@ -323,15 +353,24 @@ export default async function ArticleDetailPage({
           dangerouslySetInnerHTML={{ __html: renderMarkdownToHtml(translation.body_markdown) }}
         />
       ) : (
-        <p className="mt-6 text-sm text-slate-400">该语言版本内容待发布。</p>
+        <p className="mt-6 text-sm text-slate-400">{t("pendingNotice", "该语言版本内容待发布。")}</p>
       )}
       {/* B3（2026-11-30）：广告位 D：资讯详情页（无投放时 AdSlot 自身隐藏，不留空白） */}
+      {/* E1 同款（2026-12-03）：AdSlot 的广告取数（getAdForSlot，D1 读）包进
+          Suspense，文章内容先流出、广告随后补位；不包时广告读数阻塞整页流式输出。
+          本页 dynamic = "force-dynamic"（CMS 内容须实时读库）保持不变——本次只隔离
+          广告读数，不改缓存语义；广告在正文之下，fallback=null 无可见占位。
+          注：2026-12-03 前 getAdForSlot 经 requestDevice() 读 headers()；
+          detail-headers-root-fix lane 已删 requestDevice()，
+          lib/content.ts 不再引入 next/headers，渲染期不再读请求头。 */}
       <div className="mt-10">
-        <AdSlot slot="D" locale={l} />
+        <Suspense fallback={null}>
+          <AdSlot slot="D" locale={l} />
+        </Suspense>
       </div>
       {platform ? (
-        <section className="mt-10" aria-label="收录平台">
-          <h2 className="text-lg font-bold text-slate-100">收录平台</h2>
+        <section className="mt-10" aria-label={t("platformsSection", "收录平台")}>
+          <h2 className="text-lg font-bold text-slate-100">{t("platformsSection", "收录平台")}</h2>
           <div className="mt-4">
             <PlatformCard
               locale={l}
@@ -343,14 +382,14 @@ export default async function ArticleDetailPage({
           </div>
           <p className="mt-2 text-xs text-slate-500">
             <Link href={`/${l}/platform/${platform.slug}`} className="text-[#7cc4ff] hover:underline">
-              查看 {platform.name} 平台详情 →
+              {t("viewPlatformDetails", "查看 {name} 平台详情 →").replace("{name}", platform.name)}
             </Link>
           </p>
         </section>
       ) : null}
       {faq.length > 0 ? (
-        <section className="mt-10" aria-label="常见问题">
-          <h2 className="text-lg font-bold text-slate-100">常见问题</h2>
+        <section className="mt-10" aria-label={t("faqSection", "常见问题")}>
+          <h2 className="text-lg font-bold text-slate-100">{t("faqSection", "常见问题")}</h2>
           <dl className="mt-4 space-y-4">
             {faq.map((item, i) => (
               <div key={i} className="rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3">
@@ -362,8 +401,8 @@ export default async function ArticleDetailPage({
         </section>
       ) : null}
       {internalLinks.length > 0 || externalSources.length > 0 ? (
-        <section className="mt-10" aria-label="相关链接">
-          <h2 className="text-lg font-bold text-slate-100">相关链接</h2>
+        <section className="mt-10" aria-label={t("linksSection", "相关链接")}>
+          <h2 className="text-lg font-bold text-slate-100">{t("linksSection", "相关链接")}</h2>
           <ul className="mt-4 space-y-2 text-sm">
             {internalLinks.map((link, i) => (
               <li key={`in-${i}`}>
@@ -383,9 +422,9 @@ export default async function ArticleDetailPage({
         </section>
       ) : null}
       {article.risk_disclosure || article.affiliate_disclosure ? (
-        <section className="mt-10 rounded-xl border border-amber-500/30 bg-amber-500/5 px-4 py-3 text-xs leading-6 text-amber-200/90" aria-label="披露">
-          {article.risk_disclosure ? <p>风险提示：{article.risk_disclosure}</p> : null}
-          {article.affiliate_disclosure ? <p className="mt-1">{article.affiliate_disclosure}</p> : null}
+        <section className="mt-10 rounded-xl border border-amber-500/30 bg-amber-500/5 px-4 py-3 text-xs leading-6 text-amber-200/90" aria-label={t("disclosureLabel", "披露")}>
+          {article.risk_disclosure ? <p>{t("riskLabel", "风险提示：")}{t(resolveArticleDisclosureKey(article.category), "本文仅为资讯梳理，不构成投资建议。加密货币价格波动剧烈，请自行核实最新行情与来源。")}</p> : null}
+          {article.affiliate_disclosure ? <p className="mt-1">{t("affiliateDisclosure", "本文品牌官网链接现为公开官方链接；后续可能更换为推广链接，通过链接访问品牌，JB8.ai 可能获得佣金，不影响你的费用与本文结论。具体优惠信息以官方网站为准。")}</p> : null}
         </section>
       ) : null}
     </main>

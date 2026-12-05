@@ -353,16 +353,6 @@ function fanoutMock(blocks429: boolean) {
       for (const m of Object.values(CHAIN_METAS)) obj[m.coingeckoId] = { usd: 100, usd_24h_change: 1 };
       return jsonResponse(obj);
     }
-    if (url.includes("coinlore")) {
-      return jsonResponse({
-        data: Object.values(CHAIN_METAS).map((m) => ({
-          symbol: m.symbol,
-          price_usd: "100",
-          percent_change_24h: "1",
-          volume24: 100,
-        })),
-      });
-    }
     if (url.includes("binance")) {
       return jsonResponse(
         Object.values(CHAIN_METAS).map((m) => ({
@@ -423,12 +413,12 @@ async function runHomePage(blocks429: boolean) {
 }
 
 describe("首页取数模式总扇出（第二轮）", () => {
-  it("首选端点健康时冷渲染 ≤ 36 次子请求（高度 25 + 区块 6 + 报价 3）", async () => {
+  it("首选端点健康时冷渲染 ≤ 36 次子请求（高度 25 + 区块 6 + 报价 2）", async () => {
     const total = await runHomePage(false);
     expect(total).toBeLessThanOrEqual(36);
   });
 
-  it("publicnode 区块查询 429 时故障转移仍出 6 个区块，冷渲染 ≤ 42 次（高度 25 + 区块 12 + 报价 3）", async () => {
+  it("publicnode 区块查询 429 时故障转移仍出 6 个区块，冷渲染 ≤ 42 次（高度 25 + 区块 12 + 报价 2）", async () => {
     const total = await runHomePage(true);
     expect(total).toBeLessThanOrEqual(42);
   });

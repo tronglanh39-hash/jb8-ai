@@ -16,9 +16,9 @@
  * 5) 429 退避 1000ms → 500ms。
  * 6) 可选 API Key 透传：TONCENTER_API_KEY → X-API-Key（v2/v3），
  *    TONAPI_API_KEY → Authorization: Bearer；无 Key 时匿名。
- * 7) ton 首页冷渲染扇出：健康 ≤30（高度 25 + 批量区块 1 + 报价 3）；
+ * 7) ton 首页冷渲染扇出：健康 ≤30（高度 25 + 批量区块 1 + 报价 2）；
  *    高度第 3 次成功、区块全败的最坏情况 ≤44（高度 27 + 区块 10 +
- *    报价 3），Workers 上限 50。
+ *    报价 2），Workers 上限 50。
  * 全部为 hermetic 单元测试：上游 fetch 均以 vi.stubGlobal 模拟，不访问真实网络。
  * 注意：节流队列与缓存为模块级状态——缓存/批量测试用 vi.resetModules +
  * 动态 import 拿新模块；各测试用不同区块高度避免 queryChain20 的 30s
@@ -408,16 +408,6 @@ function fanoutMockTonRound4(mode: "healthy" | "worst") {
       for (const m of Object.values(CHAIN_METAS)) obj[m.coingeckoId] = { usd: 100, usd_24h_change: 1 };
       return jsonResponse(obj);
     }
-    if (url.includes("coinlore")) {
-      return jsonResponse({
-        data: Object.values(CHAIN_METAS).map((m) => ({
-          symbol: m.symbol,
-          price_usd: "100",
-          percent_change_24h: "1",
-          volume24: 100,
-        })),
-      });
-    }
     if (url.includes("binance")) {
       return jsonResponse(
         Object.values(CHAIN_METAS).map((m) => ({
@@ -482,13 +472,13 @@ async function runTonHomePageRound4(mode: "healthy" | "worst") {
 }
 
 describe("ton 首页取数模式总扇出（第四轮）", () => {
-  it("健康时冷渲染 ≤ 30 次子请求（高度 25 + 批量区块 1 + 报价 3），6 区块全回", async () => {
+  it("健康时冷渲染 ≤ 30 次子请求（高度 25 + 批量区块 1 + 报价 2），6 区块全回", async () => {
     const { total, blocks } = await runTonHomePageRound4("healthy");
     expect(blocks).toBe(6);
     expect(total).toBeLessThanOrEqual(30);
   }, 30000);
 
-  it("高度第 3 次成功、区块全败时冷渲染 ≤ 44 次（高度 27 + 区块 10 + 报价 3），0 区块", async () => {
+  it("高度第 3 次成功、区块全败时冷渲染 ≤ 44 次（高度 27 + 区块 10 + 报价 2），0 区块", async () => {
     const { total, blocks } = await runTonHomePageRound4("worst");
     expect(blocks).toBe(0);
     expect(total).toBeLessThanOrEqual(44);

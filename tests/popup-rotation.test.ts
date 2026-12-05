@@ -5,9 +5,10 @@
  * 当日 id 无行时回退旧 id='popup'、排期外不弹、session 频次不触发
  * 服务端 frequency_limited、resolveServe 返回 frequency 字段。
  */
-import { describe, expect, it, vi, beforeAll } from "vitest";
+import { describe, expect, it, vi, beforeAll, beforeEach, afterEach } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
+import { setAdsEnabled } from "@/lib/ads";
 
 vi.mock("@opennextjs/cloudflare", async () => {
   const m = await import("./fake-d1");
@@ -56,6 +57,9 @@ function seedRotation() {
 }
 
 describe("弹窗轮换（UTC 年积日 mod 4）", () => {
+  // 广告总开关默认关闭（2026-12-03）：投放逻辑测试须显式开启，用完关回。
+  beforeEach(() => setAdsEnabled(true));
+  afterEach(() => setAdsEnabled(false));
   beforeAll(async () => {
     apply("migration-003-v38.sql");
     apply("migration-007-locale-columns.sql");

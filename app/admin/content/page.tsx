@@ -6,14 +6,11 @@ import {
   useDirtyGuard, useErr, parseCsv, type PageData,
 } from "../client";
 import { Card, ConfirmDialog, EmptyState, ErrorState, PageHead, Section, StatusPill, Table, Tabs } from "../ui";
+import { getAdminDict, resolveAdminLocale } from "@/lib/admin-i18n";
+import { LUMINOUS_LOGO_URL } from "@/lib/brand-assets";
 
 const LOCALES = ["zh-CN", "zh-TW", "en", "ko", "ja", "ar", "th", "es", "fr", "ru"];
 const TEXT_PAGES = ["home", "apps", "community", "explorer", "auth", "account", "footer", "common", "brand", "legal", "popup", "search"];
-const PAGE_LABELS: Record<string, string> = {
-  home: "首页", apps: "Web3 App", community: "趣社区", explorer: "浏览器", auth: "登录/注册",
-  account: "用户中心", footer: "页脚", common: "通用", brand: "品牌页", legal: "法律页",
-  popup: "弹窗广告", search: "站内搜索",
-};
 const LAYOUT_PAGES = ["home", "apps", "community", "explorer"] as const;
 
 interface SiteText { id: string; page: string; key: string; locale: string; value: string; status: string; updated_by: string; updated_at: string }
@@ -26,6 +23,7 @@ type Tab = "texts" | "nav" | "layouts" | "brand";
 
 /** 内容编辑（V3.8 第 5 节）：全站文案、导航、排布、品牌主题——全部后台可改，改动记审计。 */
 export default function AdminContentPage() {
+  const t = getAdminDict(resolveAdminLocale()).content;
   const [tab, setTab] = useState<Tab>("texts");
   const { err, setErr, run } = useErr();
   const [okMsg, setOkMsg] = useState("");
@@ -44,17 +42,17 @@ export default function AdminContentPage() {
   return (
     <div>
       <PageHead
-        title="内容编辑"
-        intro="全站文字、导航、排布、品牌主题都在这里改：改完发布前台即生效，无需重新部署；未发布的改动只存在草稿里；每次改动都记审计日志。"
+        title={t.title}
+        intro={t.intro}
         source="D1 · site_texts / nav_items / page_layouts / system_settings"
       />
       <div className="mt-4">
         <Tabs<Tab>
           tabs={[
-            { value: "texts", label: "全站文案" },
-            { value: "nav", label: "导航编辑" },
-            { value: "layouts", label: "排布编辑" },
-            { value: "brand", label: "品牌主题" },
+            { value: "texts", label: t.tabTexts },
+            { value: "nav", label: t.tabNav },
+            { value: "layouts", label: t.tabLayouts },
+            { value: "brand", label: t.tabBrand },
           ]}
           value={tab}
           onChange={requestTab}
@@ -78,6 +76,7 @@ type TabGuardProps = {
 /* ---------------- 全站文案 ---------------- */
 
 function TextsTab({ run, setErr, setOk, bindTabGuard, onTabChange }: { run: <T>(fn: () => Promise<T>) => Promise<T | null>; setErr: (s: string) => void; setOk: (s: string) => void } & TabGuardProps) {
+  const t = getAdminDict(resolveAdminLocale()).content;
   const [data, setData] = useState<(PageData<SiteText> & { catalog: CatalogItem[] }) | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadErr, setLoadErr] = useState("");
@@ -114,11 +113,11 @@ function TextsTab({ run, setErr, setOk, bindTabGuard, onTabChange }: { run: <T>(
       if (q) sp.set("q", q);
       setData(await api<PageData<SiteText> & { catalog: CatalogItem[] }>(`/api/admin/texts?${sp}`));
     } catch (e) {
-      setLoadErr(e instanceof Error ? e.message : "加载失败");
+      setLoadErr(e instanceof Error ? e.message : t.loadFailed);
     } finally {
       setLoading(false);
     }
-  }, [pg, page, locale, status, q]);
+  }, [pg, page, locale, status, q, t]);
 
   useEffect(() => {
     void run(load);
@@ -126,10 +125,10 @@ function TextsTab({ run, setErr, setOk, bindTabGuard, onTabChange }: { run: <T>(
 
   const catalogForPage = (data?.catalog ?? []).filter((c) => c.page === form.page);
 
-  function startEdit(t: SiteText) {
-    setEditing(t);
-    setEditValue(t.value);
-    setEditStatus(t.status);
+  function startEdit(row: SiteText) {
+    setEditing(row);
+    setEditValue(row.value);
+    setEditStatus(row.status);
     setHistory(null);
   }
 
@@ -142,14 +141,14 @@ function TextsTab({ run, setErr, setOk, bindTabGuard, onTabChange }: { run: <T>(
       }),
     );
     if (!saved) return;
-    setOk(publish ? "文案已发布，前台即时生效。" : "文案草稿已保存（未发布，前台不受影响）。");
+    setOk(publish ? t.okPublished : t.okDraftSaved);
     setEditing(null);
     await load();
   }
 
   async function saveNew(publish: boolean) {
     if (!form.key.trim()) {
-      setErr("请填写文案键（或从已有键中选择）。");
+      setErr(t.errKeyRequired);
       return;
     }
     const saved = await run(() =>
@@ -160,23 +159,23 @@ function TextsTab({ run, setErr, setOk, bindTabGuard, onTabChange }: { run: <T>(
     );
     if (!saved) return;
     const downgraded = (saved as { items?: Array<{ downgraded?: boolean }> }).items?.[0]?.downgraded;
-    setOk(downgraded ? "关键文案（法律/风险提示）发布须超级管理员确认，已保存为草稿。" : publish ? "文案已发布，前台即时生效。" : "文案草稿已保存。");
+    setOk(downgraded ? t.okKeyCopyDowngraded : publish ? t.okPublished : t.okDraftSavedShort);
     setForm({ page: "home", key: "", locale: "zh-CN", value: "", status: "draft" });
     setShowForm(false);
     await load();
   }
 
-  async function remove(t: SiteText) {
-    if (!window.confirm(`确定删除文案 ${t.page}:${t.key}（${t.locale}）吗？删除后前台回退到默认文案。`)) return;
-    const done = await run(() => api(`/api/admin/texts?page=${t.page}&key=${t.key}&locale=${t.locale}`, { method: "DELETE" }));
+  async function remove(row: SiteText) {
+    if (!window.confirm(t.confirmDeleteText(row.page, row.key, row.locale))) return;
+    const done = await run(() => api(`/api/admin/texts?page=${row.page}&key=${row.key}&locale=${row.locale}`, { method: "DELETE" }));
     if (!done) return;
-    setOk("文案已删除。");
+    setOk(t.okDeleted);
     await load();
   }
 
-  async function showHistory(t: SiteText) {
-    const h = await run(() => api<{ items: HistoryRow[] }>(`/api/admin/texts?history=1&page=${t.page}&key=${t.key}`));
-    if (h) setHistory({ key: `${t.page}:${t.key}`, rows: h.items });
+  async function showHistory(row: SiteText) {
+    const h = await run(() => api<{ items: HistoryRow[] }>(`/api/admin/texts?history=1&page=${row.page}&key=${row.key}`));
+    if (h) setHistory({ key: `${row.page}:${row.key}`, rows: h.items });
   }
 
   async function rollbackFrom(h: HistoryRow) {
@@ -191,10 +190,10 @@ function TextsTab({ run, setErr, setOk, bindTabGuard, onTabChange }: { run: <T>(
     const before = parseSnapshot(h.before_json);
     const target = before && before.value !== undefined ? before : null;
     if (!target || !target.page || !target.key || !target.locale) {
-      setErr("该条历史没有可回滚的改前值（可能是首次创建）。");
+      setErr(t.errNoRollback);
       return;
     }
-    if (!window.confirm(`回滚到该版本的值吗？将保存为草稿，需再点发布才生效。\n${(target.value ?? "").slice(0, 120)}`)) return;
+    if (!window.confirm(t.confirmRollback(target.value ?? ""))) return;
     const saved = await run(() =>
       api("/api/admin/texts", {
         method: "POST",
@@ -202,7 +201,7 @@ function TextsTab({ run, setErr, setOk, bindTabGuard, onTabChange }: { run: <T>(
       }),
     );
     if (!saved) return;
-    setOk("已回滚为草稿，请检查后发布。");
+    setOk(t.okRolledBack);
     setHistory(null);
     await load();
   }
@@ -212,19 +211,19 @@ function TextsTab({ run, setErr, setOk, bindTabGuard, onTabChange }: { run: <T>(
     const rows = parseCsv(text);
     const items = rows.filter((r) => r.page && r.key && r.locale).map((r) => ({ page: r.page, key: r.key, locale: r.locale, value: r.value ?? "", status: r.status === "published" ? "published" : "draft" }));
     if (items.length === 0) {
-      setErr("CSV 里没有可导入的行（需要 page,key,locale,value 列）。");
+      setErr(t.errImportEmpty);
       return;
     }
     const saved = await run(() => api("/api/admin/texts", { method: "POST", body: JSON.stringify({ items }) }));
     if (!saved) return;
-    setOk(`已导入 ${items.length} 条文案。`);
+    setOk(t.okImported(items.length));
     await load();
   }
 
   if (loading) {
     return (
       <div className="mt-6">
-        <Section title="文案列表"><Table headers={["页面", "键", "语言", "内容", "状态", "操作"]} rows={[]} loading /></Section>
+        <Section title={t.textsListTitle}><Table headers={[t.colPage, t.colKey, t.colLanguage, t.colContent, t.colStatus, t.colActions]} rows={[]} loading /></Section>
       </div>
     );
   }
@@ -234,13 +233,13 @@ function TextsTab({ run, setErr, setOk, bindTabGuard, onTabChange }: { run: <T>(
     <div>
       {discardDialog}
       <div className="mt-6 flex flex-wrap items-end gap-3">
-        <div className="w-40"><SelectField label="页面" value={page} onChange={(v) => { setPage(v); setPg(1); }} options={[{ value: "", label: "全部页面" }, ...TEXT_PAGES.map((p) => ({ value: p, label: PAGE_LABELS[p] ?? p }))]} /></div>
-        <div className="w-36"><SelectField label="语言" value={locale} onChange={(v) => { setLocale(v); setPg(1); }} options={[{ value: "", label: "全部语言" }, ...LOCALES.map((l) => ({ value: l, label: l }))]} /></div>
-        <div className="w-36"><SelectField label="状态" value={status} onChange={(v) => { setStatus(v); setPg(1); }} options={[{ value: "", label: "全部" }, { value: "draft", label: "草稿" }, { value: "published", label: "已发布" }]} /></div>
-        <div className="min-w-52 flex-1"><SearchInput value={q} onChange={(v) => { setQ(v); setPg(1); }} placeholder="搜索文案键或内容…" /></div>
-        <Btn onClick={() => setShowForm(true)}>+ 新增文案</Btn>
-        <a className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.04] px-3.5 py-2 text-sm font-medium text-zinc-200 hover:bg-white/[0.08]" href="/api/admin/texts?format=csv" download>导出 CSV</a>
-        <Btn kind="subtle" onClick={() => fileRef.current?.click()}>导入 CSV</Btn>
+        <div className="w-40"><SelectField label={t.filterPage} value={page} onChange={(v) => { setPage(v); setPg(1); }} options={[{ value: "", label: t.allPages }, ...TEXT_PAGES.map((p) => ({ value: p, label: t.pageLabels[p] ?? p }))]} /></div>
+        <div className="w-36"><SelectField label={t.filterLanguage} value={locale} onChange={(v) => { setLocale(v); setPg(1); }} options={[{ value: "", label: t.allLanguages }, ...LOCALES.map((l) => ({ value: l, label: l }))]} /></div>
+        <div className="w-36"><SelectField label={t.filterStatus} value={status} onChange={(v) => { setStatus(v); setPg(1); }} options={[{ value: "", label: t.all }, { value: "draft", label: t.draft }, { value: "published", label: t.published }]} /></div>
+        <div className="min-w-52 flex-1"><SearchInput value={q} onChange={(v) => { setQ(v); setPg(1); }} placeholder={t.searchPlaceholder} /></div>
+        <Btn onClick={() => setShowForm(true)}>{t.addText}</Btn>
+        <a className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.04] px-3.5 py-2 text-sm font-medium text-zinc-200 hover:bg-white/[0.08]" href="/api/admin/texts?format=csv" download>{t.exportCsv}</a>
+        <Btn kind="subtle" onClick={() => fileRef.current?.click()}>{t.importCsv}</Btn>
         <input ref={fileRef} type="file" accept=".csv" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void importFile(f); e.target.value = ""; }} />
       </div>
 
@@ -249,9 +248,9 @@ function TextsTab({ run, setErr, setOk, bindTabGuard, onTabChange }: { run: <T>(
           className="mt-6 grid gap-4 rounded-2xl border border-white/10 bg-[#0d1428] p-5 sm:grid-cols-2"
           onSubmit={(e) => { e.preventDefault(); void saveNew(false); }}
         >
-          <SelectField label="页面" value={form.page} onChange={(v) => setForm({ ...form, page: v, key: "" })} options={TEXT_PAGES.map((p) => ({ value: p, label: PAGE_LABELS[p] ?? p }))} />
+          <SelectField label={t.filterPage} value={form.page} onChange={(v) => setForm({ ...form, page: v, key: "" })} options={TEXT_PAGES.map((p) => ({ value: p, label: t.pageLabels[p] ?? p }))} />
           <div>
-            <Field label="文案键（从已有键选或自填）" value={form.key} onChange={(v) => setForm({ ...form, key: v })} placeholder="如 hero_title" required hint="只允许小写字母、数字、下划线" />
+            <Field label={t.keyLabel} value={form.key} onChange={(v) => setForm({ ...form, key: v })} placeholder={t.keyPlaceholder} required hint={t.keyHint} />
             {catalogForPage.length > 0 ? (
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {catalogForPage.map((c) => (
@@ -262,78 +261,78 @@ function TextsTab({ run, setErr, setOk, bindTabGuard, onTabChange }: { run: <T>(
               </div>
             ) : null}
           </div>
-          <SelectField label="语言" value={form.locale} onChange={(v) => setForm({ ...form, locale: v })} options={LOCALES.map((l) => ({ value: l, label: l }))} />
-          <SelectField label="保存为" value={form.status} onChange={(v) => setForm({ ...form, status: v })} options={[{ value: "draft", label: "草稿（不生效）" }, { value: "published", label: "直接发布" }]} />
-          <div className="sm:col-span-2"><Area label="文案内容" value={form.value} onChange={(v) => setForm({ ...form, value: v })} rows={3} /></div>
+          <SelectField label={t.filterLanguage} value={form.locale} onChange={(v) => setForm({ ...form, locale: v })} options={LOCALES.map((l) => ({ value: l, label: l }))} />
+          <SelectField label={t.saveAs} value={form.status} onChange={(v) => setForm({ ...form, status: v })} options={[{ value: "draft", label: t.saveAsDraftOpt }, { value: "published", label: t.saveAsPublishedOpt }]} />
+          <div className="sm:col-span-2"><Area label={t.contentLabel} value={form.value} onChange={(v) => setForm({ ...form, value: v })} rows={3} /></div>
           <div className="flex gap-2 sm:col-span-2">
-            <Btn type="submit">保存草稿</Btn>
-            <Btn kind="subtle" onClick={() => void saveNew(true)}>保存并发布</Btn>
-            <Btn kind="ghost" onClick={() => guard(() => setShowForm(false))}>取消</Btn>
+            <Btn type="submit">{t.saveDraft}</Btn>
+            <Btn kind="subtle" onClick={() => void saveNew(true)}>{t.saveAndPublish}</Btn>
+            <Btn kind="ghost" onClick={() => guard(() => setShowForm(false))}>{t.cancel}</Btn>
           </div>
         </form>
       ) : null}
 
       {editing ? (
         <div className="mt-6 rounded-2xl border border-[#7C5CFF]/40 bg-[#0d1428] p-5">
-          <p className="text-sm font-semibold text-white">编辑文案：{editing.page}:{editing.key}（{editing.locale}）</p>
-          <div className="mt-3"><Area label="文案内容" value={editValue} onChange={setEditValue} rows={3} /></div>
+          <p className="text-sm font-semibold text-white">{t.editTitle(editing.page, editing.key, editing.locale)}</p>
+          <div className="mt-3"><Area label={t.contentLabel} value={editValue} onChange={setEditValue} rows={3} /></div>
           <div className="mt-3 flex flex-wrap items-center gap-3">
-            <div className="w-44"><SelectField label="状态" value={editStatus} onChange={setEditStatus} options={[{ value: "draft", label: "草稿" }, { value: "published", label: "已发布" }]} /></div>
-            <Btn onClick={() => void saveEdit(false)}>保存</Btn>
-            <Btn kind="subtle" onClick={() => void saveEdit(true)}>保存并发布</Btn>
-            <Btn kind="ghost" onClick={() => guard(() => setEditing(null))}>取消</Btn>
-            <span className="text-xs text-zinc-500">关键文案（页脚法律/风险提示）发布须超级管理员确认，普通管理员保存为草稿。</span>
+            <div className="w-44"><SelectField label={t.filterStatus} value={editStatus} onChange={setEditStatus} options={[{ value: "draft", label: t.draft }, { value: "published", label: t.published }]} /></div>
+            <Btn onClick={() => void saveEdit(false)}>{t.save}</Btn>
+            <Btn kind="subtle" onClick={() => void saveEdit(true)}>{t.saveAndPublish}</Btn>
+            <Btn kind="ghost" onClick={() => guard(() => setEditing(null))}>{t.cancel}</Btn>
+            <span className="text-xs text-zinc-500">{t.keyCopyNote}</span>
           </div>
         </div>
       ) : null}
 
-      <Section title={`文案（共 ${data?.total ?? 0} 条）`} desc="只列出数据库里已有的文案；未设置的键前台走默认文案，不显示假内容。">
+      <Section title={t.textsSectionTitle(data?.total ?? 0)} desc={t.textsSectionDesc}>
         {data && data.items.length > 0 ? (
           <Table
-            headers={["页面", "键", "语言", "内容", "状态", "更新人", "操作"]}
-            rows={data.items.map((t) => [
-              PAGE_LABELS[t.page] ?? t.page,
-              <code key="k" className="text-xs text-sky-300">{t.key}</code>,
-              t.locale,
-              <span key="v" className="block max-w-72 truncate" title={t.value}>{t.value || "—"}</span>,
-              <StatusPill key="s" text={t.status === "published" ? "已发布" : "草稿"} />,
-              t.updated_by || "—",
+            headers={[t.colPage, t.colKey, t.colLanguage, t.colContent, t.colStatus, t.colUpdatedBy, t.colActions]}
+            rows={data.items.map((row) => [
+              t.pageLabels[row.page] ?? row.page,
+              <code key="k" className="text-xs text-sky-300">{row.key}</code>,
+              row.locale,
+              <span key="v" className="block max-w-72 truncate" title={row.value}>{row.value || "—"}</span>,
+              <StatusPill key="s" text={row.status === "published" ? t.published : t.draft} />,
+              row.updated_by || "—",
               <span key="op" className="flex flex-wrap gap-2">
-                <Btn kind="subtle" onClick={() => guard(() => startEdit(t))}>编辑</Btn>
-                <Btn kind="subtle" onClick={() => void showHistory(t)}>历史</Btn>
-                <Btn kind="danger" onClick={() => void remove(t)}>删除</Btn>
+                <Btn kind="subtle" onClick={() => guard(() => startEdit(row))}>{t.edit}</Btn>
+                <Btn kind="subtle" onClick={() => void showHistory(row)}>{t.history}</Btn>
+                <Btn kind="danger" onClick={() => void remove(row)}>{t.del}</Btn>
               </span>,
             ])}
           />
         ) : (
-          <EmptyState title="暂无文案" desc="当前筛选下没有已保存的文案。点“新增文案”按语言逐条添加，或导入 CSV。" action={<Btn onClick={() => setShowForm(true)}>+ 新增文案</Btn>} />
+          <EmptyState title={t.textsEmptyTitle} desc={t.textsEmptyDesc} action={<Btn onClick={() => setShowForm(true)}>{t.addText}</Btn>} />
         )}
       </Section>
       {data ? <Pager page={data.page} pages={data.pages} total={data.total} onPage={setPg} /> : null}
 
       {history ? (
-        <Section title={`版本历史：${history.key}`} desc="来自审计日志（改前/改后值）；回滚会保存为草稿，需再发布。">
+        <Section title={t.historyTitle(history.key)} desc={t.historyDesc}>
           {history.rows.length > 0 ? (
             <Table
-              headers={["时间", "操作人", "动作", "改前值", "改后值", "操作"]}
+              headers={[t.histColTime, t.histColActor, t.histColAction, t.histColBefore, t.histColAfter, t.colActions]}
               rows={history.rows.map((h) => {
                 let before = "—";
                 let after = "—";
-                try { before = String((JSON.parse(h.before_json) as { value?: string }).value ?? "（首次创建）"); } catch { before = h.before_json; }
+                try { before = String((JSON.parse(h.before_json) as { value?: string }).value ?? t.firstCreated); } catch { before = h.before_json; }
                 try { after = String((JSON.parse(h.after_json) as { value?: string }).value ?? "—"); } catch { after = h.after_json; }
                 return [
                   h.created_at.slice(0, 19).replace("T", " "),
                   h.actor_email, h.action,
                   <span key="b" className="block max-w-56 truncate" title={before}>{before}</span>,
                   <span key="a" className="block max-w-56 truncate" title={after}>{after}</span>,
-                  <Btn key="r" kind="subtle" onClick={() => void rollbackFrom(h)}>回滚到改前值</Btn>,
+                  <Btn key="r" kind="subtle" onClick={() => void rollbackFrom(h)}>{t.rollbackToBefore}</Btn>,
                 ];
               })}
             />
           ) : (
-            <EmptyState title="暂无历史" desc="该文案还没有审计记录。" />
+            <EmptyState title={t.historyEmptyTitle} desc={t.historyEmptyDesc} />
           )}
-          <div className="bg-[#111a30] px-4 py-3"><Btn kind="ghost" onClick={() => setHistory(null)}>关闭历史</Btn></div>
+          <div className="bg-[#111a30] px-4 py-3"><Btn kind="ghost" onClick={() => setHistory(null)}>{t.closeHistory}</Btn></div>
         </Section>
       ) : null}
     </div>
@@ -343,6 +342,7 @@ function TextsTab({ run, setErr, setOk, bindTabGuard, onTabChange }: { run: <T>(
 /* ---------------- 导航编辑 ---------------- */
 
 function NavTab({ run, setErr, setOk, bindTabGuard, onTabChange }: { run: <T>(fn: () => Promise<T>) => Promise<T | null>; setErr: (s: string) => void; setOk: (s: string) => void } & TabGuardProps) {
+  const t = getAdminDict(resolveAdminLocale()).content;
   const [items, setItems] = useState<NavItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadErr, setLoadErr] = useState("");
@@ -368,11 +368,11 @@ function NavTab({ run, setErr, setOk, bindTabGuard, onTabChange }: { run: <T>(fn
       const d = await api<{ items: NavItem[] }>("/api/admin/nav");
       setItems(d.items);
     } catch (e) {
-      setLoadErr(e instanceof Error ? e.message : "加载失败");
+      setLoadErr(e instanceof Error ? e.message : t.loadFailed);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     void run(load);
@@ -400,7 +400,7 @@ function NavTab({ run, setErr, setOk, bindTabGuard, onTabChange }: { run: <T>(fn
   async function save(e: React.FormEvent) {
     e.preventDefault();
     if (!labels["zh-CN"]?.trim() && !labels.en?.trim()) {
-      setErr("导航名称至少填写简体中文或英文。");
+      setErr(t.errNavNameRequired);
       return;
     }
     const payload = { labels, href, devices, auth_state: authState, visible };
@@ -410,7 +410,7 @@ function NavTab({ run, setErr, setOk, bindTabGuard, onTabChange }: { run: <T>(fn
         : api("/api/admin/nav", { method: "POST", body: JSON.stringify(payload) }),
     );
     if (!saved) return;
-    setOk(editing ? "导航项已更新。" : "导航项已新增。");
+    setOk(editing ? t.okNavUpdated : t.okNavAdded);
     setShowForm(false);
     setEditing(null);
     await load();
@@ -425,14 +425,14 @@ function NavTab({ run, setErr, setOk, bindTabGuard, onTabChange }: { run: <T>(fn
       await api(`/api/admin/nav/${other.id}`, { method: "PATCH", body: JSON.stringify({ sort_order: n.sort_order }) });
     });
     if (done === null) return;
-    setOk("导航顺序已更新。");
+    setOk(t.okNavMoved);
     await load();
   }
 
   async function toggleVisible(n: NavItem) {
     const done = await run(() => api(`/api/admin/nav/${n.id}`, { method: "PATCH", body: JSON.stringify({ visible: n.visible !== 1 }) }));
     if (!done) return;
-    setOk(`导航项「${n.labels["zh-CN"] ?? n.id}」已${n.visible === 1 ? "隐藏" : "显示"}。`);
+    setOk(t.okNavToggled(n.labels["zh-CN"] ?? n.id, n.visible !== 1));
     await load();
   }
 
@@ -442,78 +442,77 @@ function NavTab({ run, setErr, setOk, bindTabGuard, onTabChange }: { run: <T>(fn
     setConfirm(null);
     const done = await run(() => api(`/api/admin/nav/${c.id}`, { method: "DELETE" }));
     if (!done) return;
-    setOk("导航项已删除。");
+    setOk(t.okNavDeleted);
     await load();
   }
 
-  if (loading) return <div className="mt-6"><Section title="导航项"><Table headers={["名称", "链接", "顺序", "显示", "设备", "登录状态", "操作"]} rows={[]} loading /></Section></div>;
+  if (loading) return <div className="mt-6"><Section title={t.navListTitle}><Table headers={[t.navColName, t.colLink, t.colOrder, t.colVisible, t.colDevices, t.colAuth, t.colActions]} rows={[]} loading /></Section></div>;
   if (loadErr) return <div className="mt-6"><ErrorState text={loadErr} onRetry={load} /></div>;
 
   return (
     <div>
       {discardDialog}
       <div className="mt-6 flex flex-wrap gap-2">
-        <Btn onClick={startCreate}>+ 新增导航项</Btn>
-        <span className="self-center text-xs text-zinc-500">首页 / 趣社区 / Web3 App 为核心导航项，可改名、改链接、隐藏、排序，不可删除。</span>
+        <Btn onClick={startCreate}>{t.addNav}</Btn>
+        <span className="self-center text-xs text-zinc-500">{t.coreNavHint}</span>
       </div>
 
       {showForm ? (
         <form className="mt-6 grid gap-4 rounded-2xl border border-white/10 bg-[#0d1428] p-5 sm:grid-cols-2" onSubmit={save}>
           <div className="sm:col-span-2">
-            <p className="mb-2 text-sm font-medium text-zinc-200">名称（九种语言，至少填简体中文或英文）</p>
+            <p className="mb-2 text-sm font-medium text-zinc-200">{t.navNameLabel}</p>
             <div className="grid gap-3 sm:grid-cols-3">
               {LOCALES.map((l) => (
                 <Field key={l} label={l} value={labels[l] ?? ""} onChange={(v) => setLabels({ ...labels, [l]: v })} />
               ))}
             </div>
           </div>
-          <Field label="链接" value={href} onChange={setHref} placeholder="/apps 或 https://…" required hint="站内以 / 开头，或完整 http(s) URL" />
-          <SelectField label="按设备显示" value={devices} onChange={setDevices} options={[{ value: "all", label: "PC 与 H5" }, { value: "pc", label: "仅 PC" }, { value: "h5", label: "仅 H5" }]} />
-          <SelectField label="按登录状态显示" value={authState} onChange={setAuthState} options={[{ value: "all", label: "全部访客" }, { value: "guest", label: "仅未登录" }, { value: "authed", label: "仅已登录" }]} />
-          <div className="flex items-end pb-1"><Check label="前台显示" checked={visible} onChange={setVisible} /></div>
+          <Field label={t.linkLabel} value={href} onChange={setHref} placeholder={t.linkPlaceholder} required hint={t.linkHint} />
+          <SelectField label={t.devicesLabel} value={devices} onChange={setDevices} options={[{ value: "all", label: t.devicesAll }, { value: "pc", label: t.devicesPc }, { value: "h5", label: t.devicesH5 }]} />
+          <SelectField label={t.authLabel} value={authState} onChange={setAuthState} options={[{ value: "all", label: t.authAll }, { value: "guest", label: t.authGuest }, { value: "authed", label: t.authAuthed }]} />
+          <div className="flex items-end pb-1"><Check label={t.showOnSite} checked={visible} onChange={setVisible} /></div>
           <div className="flex gap-2 sm:col-span-2">
-            <Btn type="submit">{editing ? "保存修改" : "新增导航项"}</Btn>
-            <Btn kind="ghost" onClick={() => guard(() => { setShowForm(false); setEditing(null); })}>取消</Btn>
+            <Btn type="submit">{editing ? t.saveNavEdit : t.addNavSubmit}</Btn>
+            <Btn kind="ghost" onClick={() => guard(() => { setShowForm(false); setEditing(null); })}>{t.cancel}</Btn>
           </div>
         </form>
       ) : null}
 
-      <Section title={`导航项（共 ${items.length} 项）`} desc="顺序即前台顶部导航顺序；单行导航，当前项底线高亮。">
+      <Section title={t.navSectionTitle(items.length)} desc={t.navSectionDesc}>
         {items.length > 0 ? (
           <Table
-            headers={["名称（中 / 英）", "链接", "顺序", "显示", "设备", "登录状态", "操作"]}
+            headers={[t.navColName, t.colLink, t.colOrder, t.colVisible, t.colDevices, t.colAuth, t.colActions]}
             rows={items.map((n, i) => [
               <span key="n">{n.labels["zh-CN"] ?? "—"}{n.labels.en ? ` / ${n.labels.en}` : ""}</span>,
               <code key="h" className="text-xs text-sky-300">{n.href}</code>,
               String(n.sort_order),
-              <StatusPill key="v" text={n.visible === 1 ? "显示" : "隐藏"} />,
-              n.devices === "all" ? "PC 与 H5" : n.devices === "pc" ? "仅 PC" : "仅 H5",
-              n.auth_state === "all" ? "全部" : n.auth_state === "guest" ? "未登录" : "已登录",
+              <StatusPill key="v" text={n.visible === 1 ? t.visible : t.hidden} />,
+              n.devices === "all" ? t.devicesAll : n.devices === "pc" ? t.devicesPc : t.devicesH5,
+              n.auth_state === "all" ? t.authAllCell : n.auth_state === "guest" ? t.guestCell : t.authedCell,
               <span key="op" className="flex flex-wrap gap-2">
                 <Btn kind="subtle" onClick={() => void move(n, -1)} disabled={i === 0}>↑</Btn>
                 <Btn kind="subtle" onClick={() => void move(n, 1)} disabled={i === items.length - 1}>↓</Btn>
-                <Btn kind="subtle" onClick={() => startEdit(n)}>编辑</Btn>
-                <Btn kind="subtle" onClick={() => void toggleVisible(n)}>{n.visible === 1 ? "隐藏" : "显示"}</Btn>
-                <Btn kind="danger" onClick={() => setConfirm(n)} disabled={["home", "community", "apps"].includes(n.id)}>删除</Btn>
+                <Btn kind="subtle" onClick={() => startEdit(n)}>{t.edit}</Btn>
+                <Btn kind="subtle" onClick={() => void toggleVisible(n)}>{n.visible === 1 ? t.hide : t.show}</Btn>
+                <Btn kind="danger" onClick={() => setConfirm(n)} disabled={["home", "community", "apps"].includes(n.id)}>{t.del}</Btn>
               </span>,
             ])}
           />
         ) : (
-          <EmptyState title="暂无导航项" desc="导航为空时前台无导航可显示，请新增导航项。" action={<Btn onClick={startCreate}>+ 新增导航项</Btn>} />
+          <EmptyState title={t.navEmptyTitle} desc={t.navEmptyDesc} action={<Btn onClick={startCreate}>{t.addNav}</Btn>} />
         )}
       </Section>
 
-      <Section title="页脚导航">
+      <Section title={t.footerNavTitle}>
         <p className="bg-[#111a30] px-4 py-4 text-sm text-zinc-400">
-          页脚链接分组、版权与政策文案在「全站文案 → footer」中编辑（footer.copyright、footer.risk_notice）；页脚链接分组随导航项改动同步，前台页脚只显示已配置的链接。
+          {t.footerNavDesc}
         </p>
       </Section>
 
       <ConfirmDialog
         open={confirm !== null}
-        title={confirm ? `删除导航项「${confirm.labels["zh-CN"] ?? confirm.id}」？` : ""}
-        desc="删除后前台导航立即少一项，该操作记审计日志。"
-        confirmLabel="确认删除"
+        title={confirm ? t.confirmDeleteNavTitle(confirm.labels["zh-CN"] ?? confirm.id) : ""}
+        desc={t.confirmDeleteNavDesc}
         onConfirm={() => void doDelete()}
         onCancel={() => setConfirm(null)}
       />
@@ -524,6 +523,7 @@ function NavTab({ run, setErr, setOk, bindTabGuard, onTabChange }: { run: <T>(fn
 /* ---------------- 排布编辑 ---------------- */
 
 function LayoutsTab({ run, setOk, bindTabGuard, onTabChange }: { run: <T>(fn: () => Promise<T>) => Promise<T | null>; setOk: (s: string) => void } & TabGuardProps) {
+  const t = getAdminDict(resolveAdminLocale()).content;
   const [page, setPage] = useState<(typeof LAYOUT_PAGES)[number]>("home");
   const [data, setData] = useState<LayoutData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -550,11 +550,11 @@ function LayoutsTab({ run, setOk, bindTabGuard, onTabChange }: { run: <T>(fn: ()
       setData(d);
       setDraft(d.draft ?? d.modules);
     } catch (e) {
-      setLoadErr(e instanceof Error ? e.message : "加载失败");
+      setLoadErr(e instanceof Error ? e.message : t.loadFailed);
     } finally {
       setLoading(false);
     }
-  }, [page]);
+  }, [page, t]);
 
   useEffect(() => {
     void run(load);
@@ -594,57 +594,56 @@ function LayoutsTab({ run, setOk, bindTabGuard, onTabChange }: { run: <T>(fn: ()
   async function saveDraft() {
     const saved = await run(() => api<{ removed?: string[]; warning?: string | null }>(`/api/admin/layouts/${page}`, { method: "PUT", body: JSON.stringify({ modules: draft }) }));
     if (!saved) return;
-    setOk(`草稿已保存（未发布，前台不受影响）。${saved.warning ?? ""}`);
+    setOk(t.okLayoutDraft(saved.warning ?? ""));
     await load();
   }
   async function publish() {
     const saved = await run(() => api<{ removed?: string[]; warning?: string | null }>(`/api/admin/layouts/${page}`, { method: "POST", body: JSON.stringify({ action: "publish", modules: draft }) }));
     if (!saved) return;
-    setOk(`排布已发布，前台即时生效。${saved.warning ?? ""}`);
+    setOk(t.okLayoutPublished(saved.warning ?? ""));
     await load();
   }
   async function discard() {
-    if (!window.confirm("确定丢弃未发布的草稿吗？将恢复到已发布版本。")) return;
+    if (!window.confirm(t.confirmDiscardDraft)) return;
     const done = await run(() => api(`/api/admin/layouts/${page}`, { method: "POST", body: JSON.stringify({ action: "discard" }) }));
     if (!done) return;
-    setOk("草稿已丢弃。");
+    setOk(t.okLayoutDiscarded);
     await load();
   }
   async function rollback() {
-    if (!window.confirm("确定回滚到上一个已发布版本吗？当前已发布排布将被替换，该操作记审计。")) return;
+    if (!window.confirm(t.confirmRollbackLayout)) return;
     const done = await run(() => api(`/api/admin/layouts/${page}`, { method: "POST", body: JSON.stringify({ action: "rollback" }) }));
     if (!done) return;
-    setOk("已回滚到上一个已发布版本。");
+    setOk(t.okLayoutRolledBack);
     await load();
   }
 
-  if (loading) return <div className="mt-6"><Section title="排布编辑"><Table headers={["模块", "顺序", "操作"]} rows={[]} loading /></Section></div>;
+  if (loading) return <div className="mt-6"><Section title={t.layoutsListTitle}><Table headers={[t.layoutColModule, t.layoutColOrder, t.layoutColActions]} rows={[]} loading /></Section></div>;
   if (loadErr) return <div className="mt-6"><ErrorState text={loadErr} onRetry={load} /></div>;
-  if (!data) return <div className="mt-6"><EmptyState title="暂无数据" desc="该页面没有排布记录。" /></div>;
+  if (!data) return <div className="mt-6"><EmptyState title={t.layoutsEmptyTitle} desc={t.layoutsEmptyDesc} /></div>;
 
   return (
     <div>
       {discardDialog}
       <div className="mt-6 flex flex-wrap items-center gap-3">
         <Tabs<(typeof LAYOUT_PAGES)[number]>
-          tabs={LAYOUT_PAGES.map((p) => ({ value: p, label: p === "home" ? "首页" : p === "apps" ? "Web3 App" : p === "community" ? "趣社区" : "浏览器" }))}
+          tabs={LAYOUT_PAGES.map((p) => ({ value: p, label: t.pageLabels[p] ?? p }))}
           value={page}
           onChange={(v) => guard(() => setPage(v))}
         />
         <span className="text-xs text-zinc-500">
-          已发布版本更新于 {data.updated_at ? data.updated_at.slice(0, 19).replace("T", " ") : "—"} · {data.draft ? "有未发布草稿" : "无未发布草稿"}
-          {dirty ? " · 有未保存的改动" : ""}
+          {t.layoutMeta(data.updated_at ? data.updated_at.slice(0, 19).replace("T", " ") : "—", !!data.draft, dirty)}
         </span>
       </div>
 
       <div className="mt-6 grid gap-4 lg:grid-cols-2">
         <Card className="p-5">
-          <h3 className="font-semibold text-white">模块顺序（可拖动排序，也可用上移/下移；隐藏不会删除配置）</h3>
-          <p className="mt-0.5 text-xs text-zinc-500">顺序即前台自上而下的模块顺序；隐藏的模块不删除配置，可随时恢复显示。</p>
+          <h3 className="font-semibold text-white">{t.modulesTitle}</h3>
+          <p className="mt-0.5 text-xs text-zinc-500">{t.modulesDesc}</p>
           {unknownIds.length > 0 ? (
             <div role="alert" className="mt-3 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2.5 text-xs leading-relaxed text-amber-100">
-              <p className="font-semibold text-amber-200">发现 {unknownIds.length} 个未知模块（已下线，前台不渲染）：{unknownIds.join("、")}</p>
-              <p className="mt-1">点下方对应行的“一键隐藏”可立即从草稿里去掉；直接点“保存草稿 / 发布”时服务端也会自动剔除并提示，不会再报错。</p>
+              <p className="font-semibold text-amber-200">{t.unknownAlertTitle(unknownIds.length, unknownIds.join("、"))}</p>
+              <p className="mt-1">{t.unknownAlertDesc}</p>
             </div>
           ) : null}
           <ul className="mt-4 space-y-2">
@@ -682,21 +681,21 @@ function LayoutsTab({ run, setOk, bindTabGuard, onTabChange }: { run: <T>(fn: ()
                   unknownIds.includes(id) ? "border-amber-500/50 bg-amber-500/10" : "border-white/10 bg-[#050914]"
                 }`}
               >
-                <span className="flex h-7 w-7 shrink-0 cursor-grab items-center justify-center rounded-lg bg-white/[0.06] text-xs text-zinc-400" aria-label="拖动排序" title="拖动调整顺序">⠿</span>
+                <span className="flex h-7 w-7 shrink-0 cursor-grab items-center justify-center rounded-lg bg-white/[0.06] text-xs text-zinc-400" aria-label={t.dragHandleLabel} title={t.dragHandleTitle}>⠿</span>
                 <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#7C5CFF]/15 text-xs font-bold text-[#b7a6ff]">{i + 1}</span>
                 <span className="min-w-0 flex-1 text-sm text-zinc-100">{labelOf(id)} <code className="text-xs text-zinc-500">{id}</code>
-                  {unknownIds.includes(id) ? <span className="ml-2 rounded-md bg-amber-500/25 px-1.5 py-0.5 text-[11px] font-medium text-amber-200">未知模块（已下线）</span> : null}
+                  {unknownIds.includes(id) ? <span className="ml-2 rounded-md bg-amber-500/25 px-1.5 py-0.5 text-[11px] font-medium text-amber-200">{t.unknownBadge}</span> : null}
                 </span>
                 <Btn kind="subtle" onClick={() => move(id, -1)} disabled={i === 0}>↑</Btn>
                 <Btn kind="subtle" onClick={() => move(id, 1)} disabled={i === draft.length - 1}>↓</Btn>
-                <Btn kind="danger" onClick={() => setDraft(draft.filter((x) => x !== id))}>{unknownIds.includes(id) ? "一键隐藏" : "隐藏"}</Btn>
+                <Btn kind="danger" onClick={() => setDraft(draft.filter((x) => x !== id))}>{unknownIds.includes(id) ? t.hideOneClick : t.hide}</Btn>
               </li>
             ))}
-            {draft.length === 0 ? <li className="text-sm text-zinc-500">全部模块已隐藏：前台该页面将只显示空状态。</li> : null}
+            {draft.length === 0 ? <li className="text-sm text-zinc-500">{t.allHidden}</li> : null}
           </ul>
           {hidden.length > 0 ? (
             <div className="mt-4">
-              <p className="text-xs text-zinc-500">已隐藏模块（点恢复）：</p>
+              <p className="text-xs text-zinc-500">{t.hiddenModules}</p>
               <div className="mt-2 flex flex-wrap gap-2">
                 {hidden.map((m) => (
                   <Btn key={m.id} kind="subtle" onClick={() => setDraft([...draft, m.id])}>+ {m.label}</Btn>
@@ -705,36 +704,36 @@ function LayoutsTab({ run, setOk, bindTabGuard, onTabChange }: { run: <T>(fn: ()
             </div>
           ) : null}
           <div className="mt-5 flex flex-wrap gap-2">
-            <Btn onClick={() => void saveDraft()}>保存草稿</Btn>
-            <Btn kind="subtle" onClick={() => void publish()}>发布</Btn>
-            <Btn kind="ghost" onClick={() => void discard()}>丢弃草稿</Btn>
-            <Btn kind="ghost" onClick={() => void rollback()}>回滚到上一版本</Btn>
+            <Btn onClick={() => void saveDraft()}>{t.saveDraft}</Btn>
+            <Btn kind="subtle" onClick={() => void publish()}>{t.publishBtn}</Btn>
+            <Btn kind="ghost" onClick={() => void discard()}>{t.discardDraft}</Btn>
+            <Btn kind="ghost" onClick={() => void rollback()}>{t.rollbackPrev}</Btn>
           </div>
-          <p className="mt-3 text-xs text-zinc-500">三步走：保存草稿 → 预览确认 → 发布；发布前可随时回滚到上一个已发布版本。</p>
+          <p className="mt-3 text-xs text-zinc-500">{t.threeSteps}</p>
         </Card>
 
         <Card className="p-5">
           <div className="flex items-center justify-between">
-            <h3 className="font-semibold text-white">实时预览</h3>
+            <h3 className="font-semibold text-white">{t.previewTitle}</h3>
             <div className="flex gap-1 rounded-lg border border-white/10 p-1">
               <button onClick={() => setPreviewMode("pc")} className={`rounded-md px-3 py-1 text-xs ${previewMode === "pc" ? "bg-[#7C5CFF] text-white" : "text-zinc-400"}`}>PC</button>
               <button onClick={() => setPreviewMode("h5")} className={`rounded-md px-3 py-1 text-xs ${previewMode === "h5" ? "bg-[#7C5CFF] text-white" : "text-zinc-400"}`}>H5</button>
             </div>
           </div>
           <div className={`mt-4 overflow-hidden rounded-xl border border-white/10 bg-[#050914] ${previewMode === "h5" ? "mx-auto max-w-[360px]" : ""}`}>
-            <div className="border-b border-white/10 bg-[#0d1428] px-3 py-2 text-xs text-zinc-400">JB8.ai · {page} 页面预览（{previewMode === "pc" ? "桌面 1440" : "手机 360"}）</div>
+            <div className="border-b border-white/10 bg-[#0d1428] px-3 py-2 text-xs text-zinc-400">{t.previewHeader(page, previewMode === "pc" ? t.previewDevicePc : t.previewDeviceH5)}</div>
             {draft.length > 0 ? (
               draft.map((id, i) => (
                 <div key={id} className="border-b border-white/5 px-3 py-3 last:border-0">
-                  <p className="text-xs text-zinc-500">模块 {i + 1}</p>
+                  <p className="text-xs text-zinc-500">{t.previewModule(i + 1)}</p>
                   <p className="text-sm font-medium text-zinc-100">{labelOf(id)}</p>
                 </div>
               ))
             ) : (
-              <p className="px-3 py-6 text-center text-sm text-zinc-500">暂无模块（空状态）</p>
+              <p className="px-3 py-6 text-center text-sm text-zinc-500">{t.previewEmpty}</p>
             )}
           </div>
-          <p className="mt-3 text-xs text-zinc-500">预览只展示模块顺序与显示/隐藏；模块内部样式以前台实际渲染为准。</p>
+          <p className="mt-3 text-xs text-zinc-500">{t.previewNote}</p>
         </Card>
       </div>
 
@@ -762,6 +761,7 @@ const HOME_SCOPE_CATEGORIES = [
 const DEFAULT_HOME_SCOPE = ["cex", "dex", "casino"];
 
 function HomeScopeCard({ run, setOk, onDirtyChange }: { run: <T>(fn: () => Promise<T>) => Promise<T | null>; setOk: (s: string) => void; onDirtyChange?: (d: boolean) => void }) {
+  const t = getAdminDict(resolveAdminLocale()).content;
   const [carousel, setCarousel] = useState<string[]>(DEFAULT_HOME_SCOPE);
   const [featured, setFeatured] = useState<string[]>(DEFAULT_HOME_SCOPE);
   const [savedCarousel, setSavedCarousel] = useState(JSON.stringify(DEFAULT_HOME_SCOPE));
@@ -797,9 +797,9 @@ function HomeScopeCard({ run, setOk, onDirtyChange }: { run: <T>(fn: () => Promi
         setSavedFeatured(JSON.stringify(f));
         setLoaded(true);
       } catch (e) {
-        setLoadErr(e instanceof Error ? e.message : "加载失败");
+        setLoadErr(e instanceof Error ? e.message : t.loadFailed);
       }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     void run(load);
@@ -824,7 +824,7 @@ function HomeScopeCard({ run, setOk, onDirtyChange }: { run: <T>(fn: () => Promi
     if (!done) return;
     setSavedCarousel(JSON.stringify(carousel));
     setSavedFeatured(JSON.stringify(featured));
-    setOk("首页轮播与奖励精选范围已保存，前台即时生效（已记审计）。");
+    setOk(t.okScopeSaved);
   }
 
   if (loadErr) return <div className="mt-4"><ErrorState text={loadErr} onRetry={load} /></div>;
@@ -834,31 +834,31 @@ function HomeScopeCard({ run, setOk, onDirtyChange }: { run: <T>(fn: () => Promi
     <>
       {discardDialog}
       <Card className="mt-4 p-5">
-      <h3 className="font-semibold text-white">首页轮播与奖励精选范围</h3>
-      <p className="mt-0.5 text-xs text-zinc-500">默认只含 CEX / Chain DEX / Crypto Casino（43 家）；Fun Web 默认不进轮播与奖励精选。改完保存即前台生效，无需重新部署。轮播副标题为文案 home.partnersSub（{"{count}"} 模板，按实际在营轮播平台数动态填充，现为 43 家），改范围后副标题数字自动跟随；如需改副标题文案请到「全站文案 → home」编辑。</p>
+      <h3 className="font-semibold text-white">{t.scopeTitle}</h3>
+      <p className="mt-0.5 text-xs text-zinc-500">{t.scopeDesc}</p>
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
         <div>
-          <p className="mb-2 text-sm font-medium text-zinc-200">Partners 轮播包含的分类</p>
+          <p className="mb-2 text-sm font-medium text-zinc-200">{t.scopeCarouselLabel}</p>
           <div className="space-y-2">
             {HOME_SCOPE_CATEGORIES.map((c) => (
               <Check key={c.id} label={c.label} checked={carousel.includes(c.id)} onChange={() => toggle(carousel, setCarousel, c.id)} />
             ))}
           </div>
-          <p className="mt-2 text-xs text-zinc-500">当前轮播{carousel.length === 0 ? "不展示任何平台（轮播区隐藏）" : `包含 ${carousel.join("、")}`}。</p>
+          <p className="mt-2 text-xs text-zinc-500">{t.scopeCarouselSummary(carousel)}</p>
         </div>
         <div>
-          <p className="mb-2 text-sm font-medium text-zinc-200">奖励精选包含的分类</p>
+          <p className="mb-2 text-sm font-medium text-zinc-200">{t.scopeFeaturedLabel}</p>
           <div className="space-y-2">
             {HOME_SCOPE_CATEGORIES.map((c) => (
               <Check key={c.id} label={c.label} checked={featured.includes(c.id)} onChange={() => toggle(featured, setFeatured, c.id)} />
             ))}
           </div>
-          <p className="mt-2 text-xs text-zinc-500">Fun Web 各站详情页自己的奖励不受此开关影响；无有效奖励时精选区整区隐藏。</p>
+          <p className="mt-2 text-xs text-zinc-500">{t.scopeFeaturedNote}</p>
         </div>
       </div>
       <div className="mt-4 flex items-center gap-3">
-        <Btn onClick={() => void save()}>保存轮播与奖励范围</Btn>
-        {dirty ? <span className="text-xs text-amber-300">有未保存的改动。</span> : <span className="text-xs text-zinc-500">已保存。</span>}
+        <Btn onClick={() => void save()}>{t.saveScope}</Btn>
+        {dirty ? <span className="text-xs text-amber-300">{t.unsavedChanges}</span> : <span className="text-xs text-zinc-500">{t.saved}</span>}
       </div>
     </Card>
     </>
@@ -887,7 +887,7 @@ interface LangSettings {
 }
 
 const DEFAULT_THEME: BrandTheme = {
-  logo_url: "/brand/logo.svg",
+  logo_url: LUMINOUS_LOGO_URL,
   logo_dark_url: "",
   logo_icon_url: "",
   favicon_url: "",
@@ -901,6 +901,7 @@ const DEFAULT_THEME: BrandTheme = {
 const DEFAULT_LANG: LangSettings = { default_locale: "en", auto_adapt: true, fallback_locale: "en", enabled_locales: [...LOCALES] };
 
 function BrandTab({ run, setErr, setOk, bindTabGuard, onTabChange }: { run: <T>(fn: () => Promise<T>) => Promise<T | null>; setErr: (s: string) => void; setOk: (s: string) => void } & TabGuardProps) {
+  const t = getAdminDict(resolveAdminLocale()).content;
   const [theme, setTheme] = useState<BrandTheme>(DEFAULT_THEME);
   const [lang, setLang] = useState<LangSettings>(DEFAULT_LANG);
   const [loaded, setLoaded] = useState(false);
@@ -935,9 +936,9 @@ function BrandTab({ run, setErr, setOk, bindTabGuard, onTabChange }: { run: <T>(
         }
         setLoaded(true);
       } catch (e) {
-        setLoadErr(e instanceof Error ? e.message : "加载失败");
+        setLoadErr(e instanceof Error ? e.message : t.loadFailed);
       }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     void run(load);
@@ -945,17 +946,17 @@ function BrandTab({ run, setErr, setOk, bindTabGuard, onTabChange }: { run: <T>(
 
   async function save() {
     if (theme.animation_speed_s < 4 || theme.animation_speed_s > 30) {
-      setErr("Logo 动效速度须为 4–30 秒/圈。");
+      setErr(t.errAnimSpeed);
       return;
     }
     if (!/^#[0-9A-Fa-f]{6}$/.test(theme.primary_color)) {
-      setErr("品牌主色须为 #RRGGBB。");
+      setErr(t.errPrimaryColor);
       return;
     }
     // F2 G10：品牌 Logo 地址须为 http(s) URL 或 / 开头的站内路径，非法格式禁止保存。
-    for (const [label, v] of [["Logo 地址", theme.logo_url], ["深色 Logo 地址", theme.logo_dark_url], ["独立图标地址", theme.logo_icon_url], ["Favicon 地址", theme.favicon_url]] as const) {
+    for (const [label, v] of [[t.urlLabels.logo, theme.logo_url], [t.urlLabels.dark, theme.logo_dark_url], [t.urlLabels.icon, theme.logo_icon_url], [t.urlLabels.favicon, theme.favicon_url]] as const) {
       if (v && !isHttpUrl(v) && !v.startsWith("/")) {
-        setErr(`${label}须为 http(s) URL 或以 / 开头的站内路径。`);
+        setErr(t.errUrlFormat(label));
         return;
       }
     }
@@ -968,66 +969,66 @@ function BrandTab({ run, setErr, setOk, bindTabGuard, onTabChange }: { run: <T>(
     if (!done) return;
     setSavedTheme(JSON.stringify(theme));
     setSavedLang(JSON.stringify(lang));
-    setOk("品牌主题与语言设置已保存，全站统一生效（已记审计）。");
+    setOk(t.okBrandSaved);
   }
 
   if (loadErr) return <div className="mt-6"><ErrorState text={loadErr} onRetry={load} /></div>;
-  if (!loaded) return <div className="mt-6"><Section title="品牌主题"><Table headers={["配置", "值"]} rows={[]} loading /></Section></div>;
+  if (!loaded) return <div className="mt-6"><Section title={t.brandListTitle}><Table headers={[t.brandColSetting, t.brandColValue]} rows={[]} loading /></Section></div>;
 
   return (
     <div>
       {discardDialog}
       <div className="mt-6 grid gap-4 lg:grid-cols-2">
         <Card className="p-5">
-          <h3 className="font-semibold text-white">品牌与 Logo</h3>
-          <p className="mt-1 text-xs leading-relaxed text-amber-300/90">暂不支持直接上传：直传需开通 R2 对象存储。请先把文件放到 public/brand/ 或外部图床，再填写 http(s) 地址或站内路径；保存时会校验地址格式。</p>
+          <h3 className="font-semibold text-white">{t.brandTitle}</h3>
+          <p className="mt-1 text-xs leading-relaxed text-amber-300/90">{t.brandUploadNote}</p>
           <div className="mt-4 space-y-4">
-            <Field label="Logo 地址（留空用默认 Logo）" value={theme.logo_url} onChange={(v) => setTheme({ ...theme, logo_url: v })} placeholder="/brand/logo.svg" hint="Logo 文件请放 public/brand/ 后填相对路径，或填 https 外链；动效为星轨环绕，见 components/Logo.tsx" error={theme.logo_url && !isHttpUrl(theme.logo_url) && !theme.logo_url.startsWith("/") ? "须为 http(s) URL 或以 / 开头的站内路径。" : undefined} />
+            <Field label={t.logoUrlLabel} value={theme.logo_url} onChange={(v) => setTheme({ ...theme, logo_url: v })} placeholder="/brand/logo-luminous.png" hint={t.logoUrlHint} error={theme.logo_url && !isHttpUrl(theme.logo_url) && !theme.logo_url.startsWith("/") ? t.urlFormatError : undefined} />
             {theme.logo_url ? (
               <div className="flex items-center gap-3 rounded-xl border border-white/10 bg-[#050914] p-3">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={theme.logo_url} alt="Logo 预览" width={40} height={40} className="h-10 w-10 rounded-lg bg-white/5 object-contain" onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }} />
-                <span className="text-xs text-zinc-500">Logo 预览（加载失败时不显示图片，请检查地址）</span>
+                <img src={theme.logo_url} alt={t.logoPreviewAlt} width={40} height={40} className="h-10 w-10 rounded-lg bg-white/5 object-contain" onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }} />
+                <span className="text-xs text-zinc-500">{t.logoPreviewNote}</span>
               </div>
             ) : null}
-            <Field label="品牌页深色横版 Logo 地址（浅底用；留空用 /brand/logo-dark.svg）" value={theme.logo_dark_url} onChange={(v) => setTheme({ ...theme, logo_dark_url: v })} placeholder="/brand/logo-dark.svg" hint="品牌页第二张图；文件放 public/brand/ 后填相对路径，或填 https 外链" error={theme.logo_dark_url && !isHttpUrl(theme.logo_dark_url) && !theme.logo_dark_url.startsWith("/") ? "须为 http(s) URL 或以 / 开头的站内路径。" : undefined} />
-            <Field label="品牌页独立图标地址（留空用 /brand/logo-icon.svg）" value={theme.logo_icon_url} onChange={(v) => setTheme({ ...theme, logo_icon_url: v })} placeholder="/brand/logo-icon.svg" hint="品牌页第三张图" error={theme.logo_icon_url && !isHttpUrl(theme.logo_icon_url) && !theme.logo_icon_url.startsWith("/") ? "须为 http(s) URL 或以 / 开头的站内路径。" : undefined} />
-            <Field label="Favicon 地址（留空用 /brand/favicon.svg）" value={theme.favicon_url} onChange={(v) => setTheme({ ...theme, favicon_url: v })} placeholder="/brand/favicon.svg" hint="品牌页第四张图，同时也是浏览器标签页图标；本站无 public/favicon.ico，默认即用此值" error={theme.favicon_url && !isHttpUrl(theme.favicon_url) && !theme.favicon_url.startsWith("/") ? "须为 http(s) URL 或以 / 开头的站内路径。" : undefined} />
+            <Field label={t.logoDarkLabel} value={theme.logo_dark_url} onChange={(v) => setTheme({ ...theme, logo_dark_url: v })} placeholder="/brand/logo-dark.svg" hint={t.logoDarkHint} error={theme.logo_dark_url && !isHttpUrl(theme.logo_dark_url) && !theme.logo_dark_url.startsWith("/") ? t.urlFormatError : undefined} />
+            <Field label={t.logoIconLabel} value={theme.logo_icon_url} onChange={(v) => setTheme({ ...theme, logo_icon_url: v })} placeholder="/brand/logo-icon.svg" hint={t.logoIconHint} error={theme.logo_icon_url && !isHttpUrl(theme.logo_icon_url) && !theme.logo_icon_url.startsWith("/") ? t.urlFormatError : undefined} />
+            <Field label={t.faviconLabel} value={theme.favicon_url} onChange={(v) => setTheme({ ...theme, favicon_url: v })} placeholder="/brand/favicon.svg" hint={t.faviconHint} error={theme.favicon_url && !isHttpUrl(theme.favicon_url) && !theme.favicon_url.startsWith("/") ? t.urlFormatError : undefined} />
             {(theme.logo_dark_url || theme.logo_icon_url || theme.favicon_url) ? (
               <div className="flex items-center gap-3 rounded-xl border border-white/10 bg-[#050914] p-3">
                 {theme.logo_dark_url ? (
                   /* eslint-disable-next-line @next/next/no-img-element */
-                  <img src={theme.logo_dark_url} alt="深色 Logo 预览" width={40} height={40} className="h-10 w-10 rounded-lg bg-white object-contain" onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }} />
+                  <img src={theme.logo_dark_url} alt={t.logoDarkPreviewAlt} width={40} height={40} className="h-10 w-10 rounded-lg bg-white object-contain" onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }} />
                 ) : null}
                 {theme.logo_icon_url ? (
                   /* eslint-disable-next-line @next/next/no-img-element */
-                  <img src={theme.logo_icon_url} alt="图标预览" width={40} height={40} className="h-10 w-10 rounded-lg bg-white/5 object-contain" onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }} />
+                  <img src={theme.logo_icon_url} alt={t.logoIconPreviewAlt} width={40} height={40} className="h-10 w-10 rounded-lg bg-white/5 object-contain" onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }} />
                 ) : null}
                 {theme.favicon_url ? (
                   /* eslint-disable-next-line @next/next/no-img-element */
-                  <img src={theme.favicon_url} alt="Favicon 预览" width={40} height={40} className="h-10 w-10 rounded-lg bg-white/5 object-contain" onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }} />
+                  <img src={theme.favicon_url} alt={t.faviconPreviewAlt} width={40} height={40} className="h-10 w-10 rounded-lg bg-white/5 object-contain" onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }} />
                 ) : null}
-                <span className="text-xs text-zinc-500">品牌资产预览（加载失败时不显示图片，请检查地址）</span>
+                <span className="text-xs text-zinc-500">{t.brandPreviewNote}</span>
               </div>
             ) : null}
-            <Toggle label="Logo 动效" checked={theme.animation_enabled} onChange={(v) => setTheme({ ...theme, animation_enabled: v })} />
-            <Field label="动效速度（秒/圈，4–30）" value={String(theme.animation_speed_s)} onChange={(v) => setTheme({ ...theme, animation_speed_s: Number(v) || 10 })} type="number" hint="默认 10 秒一圈；尊重 prefers-reduced-motion，减弱动效时静止" />
-            <Field label="品牌主色" value={theme.primary_color} onChange={(v) => setTheme({ ...theme, primary_color: v })} hint="#RRGGBB；前台品牌紫默认为 #7C5CFF，冰蓝 #7CC4FF，金色点缀 #E8B64C" />
-            <SelectField label="按钮样式" value={theme.button_style} onChange={(v) => setTheme({ ...theme, button_style: v })} options={[{ value: "rounded", label: "圆角按钮" }, { value: "pill", label: "胶囊按钮" }, { value: "square", label: "直角按钮" }]} />
-            <Field label="圆角大小（px）" value={theme.radius} onChange={(v) => setTheme({ ...theme, radius: v })} type="number" />
-            <SelectField label="字体" value={theme.font} onChange={(v) => setTheme({ ...theme, font: v })} options={[{ value: "system", label: "系统字体" }, { value: "sans", label: "无衬线" }, { value: "serif", label: "衬线" }]} />
+            <Toggle label={t.animToggle} checked={theme.animation_enabled} onChange={(v) => setTheme({ ...theme, animation_enabled: v })} />
+            <Field label={t.animSpeedLabel} value={String(theme.animation_speed_s)} onChange={(v) => setTheme({ ...theme, animation_speed_s: Number(v) || 10 })} type="number" hint={t.animSpeedHint} />
+            <Field label={t.primaryColorLabel} value={theme.primary_color} onChange={(v) => setTheme({ ...theme, primary_color: v })} hint={t.primaryColorHint} />
+            <SelectField label={t.buttonStyleLabel} value={theme.button_style} onChange={(v) => setTheme({ ...theme, button_style: v })} options={[{ value: "rounded", label: t.buttonRounded }, { value: "pill", label: t.buttonPill }, { value: "square", label: t.buttonSquare }]} />
+            <Field label={t.radiusLabel} value={theme.radius} onChange={(v) => setTheme({ ...theme, radius: v })} type="number" />
+            <SelectField label={t.fontLabel} value={theme.font} onChange={(v) => setTheme({ ...theme, font: v })} options={[{ value: "system", label: t.fontSystem }, { value: "sans", label: t.fontSans }, { value: "serif", label: t.fontSerif }]} />
           </div>
         </Card>
 
         <Card className="p-5">
-          <h3 className="font-semibold text-white">语言自适应（V3.8 第 4 节）</h3>
-          <p className="mt-0.5 text-xs text-zinc-500">语言只按浏览器语言判定，不用 IP；用户手动切换后永久优先。以下四项现已生效（G2 统一）：自动适配关时根路径直接去默认语言；浏览器语言被停用时去回退语言；切换器只展示启用的语言；旧的独立键 default_locale / fallback_locale 已停用，不再读取。</p>
+          <h3 className="font-semibold text-white">{t.langTitle}</h3>
+          <p className="mt-0.5 text-xs text-zinc-500">{t.langDesc}</p>
           <div className="mt-4 space-y-4">
-            <SelectField label="默认语言（无任何依据时）" value={lang.default_locale} onChange={(v) => setLang({ ...lang, default_locale: v })} options={LOCALES.map((l) => ({ value: l, label: l }))} />
-            <Toggle label="自动适配开关" checked={lang.auto_adapt} onChange={(v) => setLang({ ...lang, auto_adapt: v })} />
-            <SelectField label="回退语言" value={lang.fallback_locale} onChange={(v) => setLang({ ...lang, fallback_locale: v })} options={LOCALES.map((l) => ({ value: l, label: l }))} />
+            <SelectField label={t.defaultLangLabel} value={lang.default_locale} onChange={(v) => setLang({ ...lang, default_locale: v })} options={LOCALES.map((l) => ({ value: l, label: l }))} />
+            <Toggle label={t.autoAdaptLabel} checked={lang.auto_adapt} onChange={(v) => setLang({ ...lang, auto_adapt: v })} />
+            <SelectField label={t.fallbackLangLabel} value={lang.fallback_locale} onChange={(v) => setLang({ ...lang, fallback_locale: v })} options={LOCALES.map((l) => ({ value: l, label: l }))} />
             <div>
-              <p className="mb-2 text-sm font-medium text-zinc-200">启用的语言（九种）</p>
+              <p className="mb-2 text-sm font-medium text-zinc-200">{t.enabledLangLabel}</p>
               <div className="flex flex-wrap gap-2">
                 {LOCALES.map((l) => (
                   <button
@@ -1040,17 +1041,17 @@ function BrandTab({ run, setErr, setOk, bindTabGuard, onTabChange }: { run: <T>(
                   </button>
                 ))}
               </div>
-              <p className="mt-2 text-xs text-zinc-500">趣社区只做 zh-CN 与 en，其他语言进入自动回退到 en 并提示一次。</p>
+              <p className="mt-2 text-xs text-zinc-500">{t.communityLangNote}</p>
             </div>
             <p className="text-xs text-zinc-500">
-              清除用户语言记忆（恢复自动判断）：用户手动切换记录在 Cookie（jb8-locale）与账号偏好里；全局清除会改动用户数据，需总协调人确认后由服务端执行，本页不提供一键清除，避免误删用户偏好。
+              {t.clearLangMemoryNote}
             </p>
           </div>
         </Card>
       </div>
       <div className="mt-4 flex items-center gap-3">
-        <Btn onClick={() => void save()}>保存品牌与语言设置</Btn>
-        {dirty ? <span className="text-xs text-amber-300">有未保存的改动（离开页面前会提醒）。</span> : <span className="text-xs text-zinc-500">已保存。</span>}
+        <Btn onClick={() => void save()}>{t.saveBrand}</Btn>
+        {dirty ? <span className="text-xs text-amber-300">{t.unsavedBrand}</span> : <span className="text-xs text-zinc-500">{t.saved}</span>}
       </div>
     </div>
   );

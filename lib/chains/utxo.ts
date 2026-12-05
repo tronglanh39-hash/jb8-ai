@@ -454,7 +454,7 @@ async function fetchBtcTxFromBlockchainInfo(txid: string, timeoutMs: number): Pr
 async function fetchBtcBlockFromBlockchair(
   height: number | string,
   timeoutMs: number,
-  coin: "bitcoin" | "dogecoin" = "bitcoin",
+  coin: "bitcoin" | "dogecoin" | "litecoin" = "bitcoin",
 ): Promise<BtcBlockData> {
   const url = blockchairUrl(`${BLOCKCHAIR_API}/${coin}/dashboards/block/${encodeURIComponent(String(height))}`);
   const res = await fetchJsonWithTimeout<{ data?: unknown }>(url, {
@@ -1043,17 +1043,30 @@ function mapBlockcypherTx(tx: BlockcypherTx): TxSummary {
   };
 }
 
+/**
+ * BlockCypher 适配器（DOGE 首选；LTC 作 Litecoinspace 的兜底复用）。
+ * baseOverride：LTC 兜底时传入 BlockCypher LTC 端点（Esplora 与 BlockCypher
+ * 形态不兼容，不能共用 config 的同一 urls 列表）。
+ */
 export function createBlockcypherAdapter(
-  chain: "dogecoin",
+  chain: "dogecoin" | "litecoin",
   source: string,
   symbol: string,
+  baseOverride?: string[],
 ): ChainAdapter20 {
   const PAGE_SIZE = 10;
+  /** Blockchair 币种口径：DOGE/LTC 各走自家 stats/dashboards 端点。 */
+  const blockchairCoin = chain === "litecoin" ? "litecoin" : "dogecoin";
+  /** 端点解析：有覆盖时只换 urls，超时仍取本链配置。 */
+  async function endpoints() {
+    const { urls: cfgUrls, timeoutMs } = await resolveEndpoints(chain);
+    return { urls: baseOverride ?? cfgUrls, timeoutMs };
+  }
 
   async function getAddress(address: string, opts?: { page?: number; pages?: number }): Promise<AddressInfo20> {
     const fetchedAt = new Date().toISOString();
     const page = Math.max(1, opts?.page ?? 1);
-    const { urls, timeoutMs } = await resolveEndpoints(chain);
+    const { urls, timeoutMs } = await endpoints();
     const httpOpts = { chain: chain as never, source, timeoutMs };
     // F1（N15）：单次 limit=50 为保守上限；扫描模式（pages）或深分页时用
     // before 游标（区块高度）逐页走回，直到凑够所需笔数或上游取尽。
@@ -1120,7 +1133,7 @@ export function createBlockcypherAdapter(
 
   async function getTx(hash: string): Promise<TxInfo20> {
     const fetchedAt = new Date().toISOString();
-    const { urls, timeoutMs } = await resolveEndpoints(chain);
+    const { urls, timeoutMs } = await endpoints();
     const { data: tx } = await fetchJsonFallback<BlockcypherTx>(
       urls,
       `/txs/${encodeURIComponent(hash)}`,
@@ -1148,7 +1161,7 @@ export function createBlockcypherAdapter(
   }
 
   async function getToken(): Promise<never> {
-    throw new ChainError("DOGE 不支持 Token 合约查询（UTXO 链）。", {
+    throw new ChainError(`${symbol} 不支持 Token 合约查询（UTXO 链）。`, {
       code: "NOT_SUPPORTED",
       status: 400,
       source,
@@ -1157,7 +1170,7 @@ export function createBlockcypherAdapter(
 
   async function getBlock(height: number | string, opts?: ChainFetchOptions): Promise<BlockInfo20> {
     const fetchedAt = new Date().toISOString();
-    const { urls, timeoutMs } = await resolveEndpoints(chain);
+    const { urls, timeoutMs } = await endpoints();
     // BlockCypher 按高度查区块：先取链信息确认高度有效，再按高度取区块。
     // 2026-11-30 第二轮修复：BlockCypher 单源，Workers 出口实测 429；
     // maxAttempts=1（首页预算模式）时不回退，maxAttempts=2 或用户主动
@@ -1183,9 +1196,9 @@ export function createBlockcypherAdapter(
         throw firstError;
       }
       console.warn(
-        `[jb8 chains] DOGE 区块查询 BlockCypher 失败：${firstError instanceof Error ? firstError.message : String(firstError)}；尝试 Blockchair。`,
+        `[jb8 chains] ${symbol} 区块查询 BlockCypher 失败：${firstError instanceof Error ? firstError.message : String(firstError)}；尝试 Blockchair。`,
       );
-      const d = await fetchBtcBlockFromBlockchair(height, timeoutMs, "dogecoin");
+      const d = await fetchBtcBlockFromBlockchair(height, timeoutMs, blockchairCoin);
       return {
         chain,
         height: d.height,
@@ -1201,7 +1214,7 @@ export function createBlockcypherAdapter(
   }
 
   async function getLatestHeight(opts?: ChainFetchOptions): Promise<number> {
-    const { urls, timeoutMs } = await resolveEndpoints(chain);
+    const { urls, timeoutMs } = await endpoints();
     // 2026-11-25 D 组修正：旧代码顺序尝试——BlockCypher 限流 429 时先耗
     // 掉 8s 超时，Blockchair 还没试就被首页 10s 竞速截断 → 显示“暂无”。
     // 改为两源并行竞速（每路单设 5s 上限），先成功者为准；全败时 1.2s
@@ -1222,7 +1235,7 @@ export function createBlockcypherAdapter(
         })(),
         (async () => {
           const stats = await fetchJsonWithTimeout<{ data?: { blocks?: number } }>(
-            blockchairUrl("https://api.blockchair.com/dogecoin/stats"),
+            blockchairUrl(`https://api.blockchair.com/${blockchairCoin}/stats`),
             { chain: chain as never, source: "Blockchair", timeoutMs: attemptTimeoutMs },
           );
           const n = stats.data?.blocks;
@@ -1241,14 +1254,14 @@ export function createBlockcypherAdapter(
         });
       }
       console.warn(
-        `[jb8 chains] DOGE 最新高度双源均失败（首次）：${firstError instanceof Error ? firstError.message : String(firstError)}；1.2s 后重试一次。`,
+        `[jb8 chains] ${symbol} 最新高度双源均失败（首次）：${firstError instanceof Error ? firstError.message : String(firstError)}；1.2s 后重试一次。`,
       );
       await new Promise((resolve) => setTimeout(resolve, 1200));
       try {
         return await raceOnce();
       } catch (error) {
         const msg = error instanceof Error ? error.message : String(error);
-        console.warn(`[jb8 chains] DOGE 最新高度重试仍失败：${msg}。`);
+        console.warn(`[jb8 chains] ${symbol} 最新高度重试仍失败：${msg}。`);
         throw new ChainError("上游未返回最新区块高度（BlockCypher 与 Blockchair 均失败）", {
           code: "UPSTREAM_ERROR",
           status: 502,
@@ -1259,6 +1272,218 @@ export function createBlockcypherAdapter(
   }
 
   return { chain, source, getAddress, getTx, getToken, getBlock, getLatestHeight };
+}
+
+/* ------------------------------------------------------------------ */
+/* DOGE 备用数据源：dogechain.info（免 Key）                            */
+/* ------------------------------------------------------------------ */
+
+/**
+ * dogechain.info 适配器（DOGE 的 BlockCypher 兜底，2026-12-02 实测）：
+ * - 余额 /api/v1/address/balance/{addr}：200，
+ *   {"balance":"130071.56629019","confirmed":...,"success":1}，与 BlockCypher
+ *   余额逐字一致。
+ * - 交易列表 /api/v1/address/transactions/{addr}/{offset}：200，每页 10 笔，
+ *   offset 步进 10；条目只有 block/hash/time/value，无对手方地址（from/to
+ *   置 null 并附注），无交易总数（txCount 为 null）。
+ * - 交易详情 /api/v1/transaction/{hash} 实测 404；区块详情未验证——
+ *   getTx/getBlock 明确抛 NOT_SUPPORTED，由复合适配器回落到主源错误，
+ *   绝不编造。最新高度走 Blockchair stats（与 BlockCypher 适配器同源）。
+ */
+const DOGECHAIN_API = "https://dogechain.info/api/v1";
+
+interface DogechainBalance {
+  balance?: string;
+  success?: number;
+}
+
+interface DogechainTx {
+  block?: number;
+  hash?: string;
+  time?: number;
+  value?: string;
+}
+
+/** DOGE 字符串金额 → 聪（sats，8 位精度），非法返回 null。 */
+function dogeToSats(value: string | undefined): bigint | null {
+  if (value === undefined) return null;
+  const n = Number(value);
+  if (!Number.isFinite(n)) return null;
+  return BigInt(Math.round(n * 100_000_000));
+}
+
+function mapDogechainTx(t: DogechainTx): TxSummary {
+  const sats = dogeToSats(t.value);
+  return {
+    hash: t.hash ?? "",
+    blockHeight: typeof t.block === "number" ? t.block : null,
+    timestamp: toIso(t.time),
+    from: null,
+    to: null,
+    amount: sats === null ? null : formatUnits(sats, 8),
+    amountRaw: sats === null ? null : sats.toString(),
+    fee: null,
+    status: typeof t.block === "number" ? "confirmed" : "pending",
+    isTokenTransfer: false,
+    tokenSymbol: null,
+  };
+}
+
+export function createDogechainAdapter(): ChainAdapter20 {
+  const chain = "dogecoin" as const;
+  const source = "dogechain.info";
+
+  async function getAddress(address: string, opts?: { page?: number; pages?: number }): Promise<AddressInfo20> {
+    const fetchedAt = new Date().toISOString();
+    const { timeoutMs } = await resolveEndpoints(chain);
+    const httpOpts = { chain: chain as never, source, timeoutMs };
+    const page = Math.max(1, opts?.page ?? 1);
+    const scanMode = (opts?.pages ?? 0) > 0;
+    const want = (scanMode ? (opts?.pages ?? 0) : page) * 10;
+    // 多取一页作 hasMore 探针（dogechain 无总数，探针是唯一判定）。
+    const offsets = Array.from({ length: Math.ceil(want / 10) + 1 }, (_, i) => i * 10);
+    const [balanceRes, ...txPages] = await Promise.all([
+      fetchJsonWithTimeout<DogechainBalance>(
+        `${DOGECHAIN_API}/address/balance/${encodeURIComponent(address)}`,
+        httpOpts,
+      ),
+      ...offsets.map((off) =>
+        fetchJsonWithTimeout<{ transactions?: DogechainTx[] }>(
+          `${DOGECHAIN_API}/address/transactions/${encodeURIComponent(address)}/${off}`,
+          httpOpts,
+        ).catch(() => ({ transactions: [] as DogechainTx[] })),
+      ),
+    ]);
+    const balanceSats = dogeToSats(balanceRes.balance);
+    if (balanceRes.success !== 1 || balanceSats === null) {
+      throw new ChainError("dogechain 未返回该 DOGE 地址余额", {
+        code: "UPSTREAM_ERROR",
+        status: 502,
+        source,
+      });
+    }
+    const all = txPages.flatMap((p) => (p.transactions ?? []).map(mapDogechainTx));
+    const txs = scanMode
+      ? all.slice(0, want)
+      : all.slice((page - 1) * 10, page * 10);
+    const txHasMore = all.length > want;
+    const base: AddressInfo20 = {
+      chain,
+      address,
+      balance: formatUnits(balanceSats, 8),
+      balanceRaw: balanceSats.toString(),
+      symbol: "DOGE",
+      txCount: null,
+      txs,
+      tokens: [],
+      totalValueUsd: null,
+      priceUsd: null,
+      priceSource: null,
+      txHasMore,
+      source,
+      fetchedAt,
+      notes: [
+        "主源 BlockCypher 不可用，已自动切换到备用数据源 dogechain.info。",
+        "交易对手方未由 dogechain 返回，仅展示金额与区块。",
+        "交易总数未由 dogechain 返回，暂不可用。",
+      ],
+    };
+    return attachPrices(chain, base);
+  }
+
+  async function getTx(hash: string): Promise<TxInfo20> {
+    throw new ChainError(`dogechain 未提供交易详情接口：${hash}`, {
+      code: "NOT_SUPPORTED",
+      status: 400,
+      source,
+    });
+  }
+
+  async function getToken(): Promise<never> {
+    throw new ChainError("DOGE 不支持 Token 合约查询（UTXO 链）。", {
+      code: "NOT_SUPPORTED",
+      status: 400,
+      source,
+    });
+  }
+
+  async function getBlock(height: number | string): Promise<BlockInfo20> {
+    throw new ChainError(`dogechain 未提供区块详情接口：${height}`, {
+      code: "NOT_SUPPORTED",
+      status: 400,
+      source,
+    });
+  }
+
+  async function getLatestHeight(): Promise<number> {
+    const { timeoutMs } = await resolveEndpoints(chain);
+    const stats = await fetchJsonWithTimeout<{ data?: { blocks?: number } }>(
+      blockchairUrl("https://api.blockchair.com/dogecoin/stats"),
+      { chain: chain as never, source: "Blockchair", timeoutMs },
+    );
+    const n = stats.data?.blocks;
+    if (typeof n !== "number") {
+      throw new ChainError("上游未返回最新区块高度", {
+        code: "UPSTREAM_ERROR",
+        status: 502,
+        source: "Blockchair",
+      });
+    }
+    return n;
+  }
+
+  return { chain, source, getAddress, getTx, getToken, getBlock, getLatestHeight };
+}
+
+/**
+ * 主备复合适配器：主源失败时试备用源；备用源也失败时：
+ * - 备用源明确 NOT_SUPPORTED（该方法无兜底）→ 抛主源错误（不掩盖真实失败原因）；
+ * - 否则抛备用源错误（最后一次尝试的结果）。
+ * getToken 直接走主源（UTXO 链两源均不支持）。
+ */
+function createFallbackAdapter(primary: ChainAdapter20, fallback: ChainAdapter20): ChainAdapter20 {
+  async function withFallback<T>(runPrimary: () => Promise<T>, runFallback: () => Promise<T>): Promise<T> {
+    try {
+      return await runPrimary();
+    } catch (primaryError) {
+      try {
+        return await runFallback();
+      } catch (fallbackError) {
+        if (fallbackError instanceof ChainError && fallbackError.code === "NOT_SUPPORTED") {
+          throw primaryError;
+        }
+        throw fallbackError;
+      }
+    }
+  }
+  return {
+    chain: primary.chain,
+    source: `${primary.source} + ${fallback.source}（备用）`,
+    getAddress: (address, opts) =>
+      withFallback(() => primary.getAddress(address, opts), () => fallback.getAddress(address, opts)),
+    getTx: (hash) => withFallback(() => primary.getTx(hash), () => fallback.getTx(hash)),
+    getToken: (address) => primary.getToken(address),
+    getBlock: (height, opts) =>
+      withFallback(() => primary.getBlock(height, opts), () => fallback.getBlock(height, opts)),
+    getLatestHeight: (opts) =>
+      withFallback(() => primary.getLatestHeight(opts), () => fallback.getLatestHeight(opts)),
+  };
+}
+
+/** LTC：Litecoinspace 首选 + BlockCypher 兜底（2026-12-02 实测 BlockCypher LTC 200）。 */
+export function createLitecoinAdapter(): ChainAdapter20 {
+  const primary = createMempoolAdapter("litecoin", "Litecoinspace", "LTC");
+  const fallback = createBlockcypherAdapter("litecoin", "BlockCypher", "LTC", [
+    "https://api.blockcypher.com/v1/ltc/main",
+  ]);
+  return createFallbackAdapter(primary, fallback);
+}
+
+/** DOGE：BlockCypher 首选 + dogechain.info 兜底（余额/列表实测 200，详情 404 不接）。 */
+export function createDogecoinAdapter(): ChainAdapter20 {
+  const primary = createBlockcypherAdapter("dogecoin", "BlockCypher", "DOGE");
+  const fallback = createDogechainAdapter();
+  return createFallbackAdapter(primary, fallback);
 }
 
 export type { BlockcypherBalance };

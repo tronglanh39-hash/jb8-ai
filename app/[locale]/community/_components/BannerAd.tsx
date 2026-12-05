@@ -6,6 +6,7 @@
  * 点击经 /api/community/banner 记录后跳转（广告统计口径：ad_events 去重）。
  */
 import { useEffect, useRef, useState } from "react";
+import { useParams } from "next/navigation";
 import {
   DEFAULT_COMMUNITY_LABELS_EN,
   type CommunityLabels,
@@ -30,6 +31,10 @@ export default function BannerAd({
   const ref = useRef<HTMLDivElement>(null);
   const [closed, setClosed] = useState(false);
   const reported = useRef(false);
+  /** 页面 locale（路由 [locale] 段）：事件上报时带上，与展示用 locale 一致，
+   *  服务端据此选活动，事件才归属到展示的活动；缺省时服务端回退浏览器语言。 */
+  const params = useParams();
+  const pageLocale = typeof params?.locale === "string" ? params.locale : undefined;
 
   useEffect(() => {
     const el = ref.current;
@@ -41,7 +46,7 @@ export default function BannerAd({
           void fetch("/api/community/banner", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ type: "impression" }),
+            body: JSON.stringify({ type: "impression", locale: pageLocale }),
           }).catch(() => undefined);
           obs.disconnect();
         }
@@ -50,7 +55,7 @@ export default function BannerAd({
     );
     obs.observe(el);
     return () => obs.disconnect();
-  }, []);
+  }, [pageLocale]);
 
   if (closed) return null;
   const inner = (
@@ -87,7 +92,7 @@ export default function BannerAd({
             void fetch("/api/community/banner", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ type: "click" }),
+              body: JSON.stringify({ type: "click", locale: pageLocale }),
               keepalive: true,
             }).catch(() => undefined);
           }}

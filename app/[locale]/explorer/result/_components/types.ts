@@ -45,6 +45,14 @@ export interface ResultLabels {
   spamWarningNote: string;
   spamTokenBadge: string;
   copyVerifyAddress: string;
+  /** 070：已知风险地址实体归属横幅（D1 explorer_risk_addresses 表）。 */
+  entityAttributionTitle: string;
+  entityHotWalletBody: string;
+  entityHackerBodyHeco: string;
+  entityHackerBodySep: string;
+  entityOperatorBody: string;
+  entityViewEvaluation: string;
+  entityListNote: string;
   /** P1 E-3：精度缺失（只显示原值）。 */
   precisionUnavailable: string;
   /** P1 E-5：统一后的“已显示”文案与加载更多、CSV 范围说明。 */

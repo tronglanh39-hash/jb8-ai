@@ -6,7 +6,7 @@ const STATUSES = ["draft", "active", "paused", "ended", "archived"];
 
 /** PATCH /api/admin/ads/campaigns/[id] — 编辑活动（含排期/定向/上下线）。 */
 export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }> }) {
-  const g = await guard("ads");
+  const g = await guard("ads", "write");
   if ("res" in g) return g.res;
   const { id } = await ctx.params;
   const { db, user } = g;
@@ -62,7 +62,7 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
 
 /** DELETE /api/admin/ads/campaigns/[id] — 删除活动（事件统计保留在 ad_events 中）。 */
 export async function DELETE(req: Request, ctx: { params: Promise<{ id: string }> }) {
-  const g = await guard("ads");
+  const g = await guard("ads", "write");
   if ("res" in g) return g.res;
   const { id } = await ctx.params;
   const { db, user } = g;

@@ -11,7 +11,7 @@ import { maxRisk, type SeoRiskLevel } from "@/lib/seo/types";
 export const dynamic = "force-dynamic";
 
 export async function POST(req: Request, ctx: { params: Promise<{ article_id: string }> }) {
-  const g = await guard("seo");
+  const g = await guard("seo", "write");
   if ("res" in g) return g.res;
   const { article_id: check_id } = await ctx.params;
   const { db, user } = g;

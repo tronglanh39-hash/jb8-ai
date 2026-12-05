@@ -602,7 +602,7 @@ interface FeaturedRewardRow {
 /**
  * 首页奖励精选：全部平台的已发布奖励（status='published'，即已核实且仍
  * 有效；无起止时间字段时 published 即有效态），每平台最多一条，
- * 请求语言优先、缺失先回退中文再回退英文，按更新时间倒序、取前 limit 条。
+ * 请求语言优先、缺失只回退英文，按更新时间倒序、取前 limit 条。
  * 无有效奖励时返回 []，调用方整区隐藏、不占位。
  *
  * 分类范围（A 组，2026-11-27，用户决定）：默认只含 cex / dex / casino
@@ -631,7 +631,7 @@ export async function getFeaturedRewards(
                 r.body AS body, r.terms AS terms, r.badge AS badge,
                 r.disclaimer AS disclaimer, r.updated_at AS updated_at
            FROM platform_rewards r JOIN platforms p ON p.id = r.platform_id
-          WHERE r.status = 'published' AND r.locale IN (?, 'zh-CN', 'en')
+          WHERE r.status = 'published' AND r.locale IN (?, 'en')
             AND p.category IN (${placeholders})
             AND p.active = 1 AND p.deleted_at IS NULL${withExpiry ? "\n            AND (r.expires_at IS NULL OR r.expires_at >= date('now'))" : ""}
           ORDER BY r.updated_at DESC`,
@@ -646,11 +646,11 @@ export async function getFeaturedRewards(
       ({ results } = await runQuery(false));
     }
     const bySlug = new Map<string, { item: FeaturedReward; locale: string }>();
-    const rank = (loc: string) => (loc === wanted ? 0 : loc === "zh-CN" ? 1 : 2);
+    const rank = (loc: string) => (loc === wanted ? 0 : 1);
     for (const row of results) {
       if (!row || !row.slug || !row.title.trim()) continue;
       const prev = bySlug.get(row.slug);
-      // 先按 updated_at 倒序遍历：同平台第一行即最新；取舍优先级 请求语言 > 中文 > 英文。
+      // 先按 updated_at 倒序遍历：同平台第一行即最新；取舍优先级 请求语言 > 英文。
       if (!prev || rank(row.locale) < rank(prev.locale)) {
         bySlug.set(row.slug, {
           locale: row.locale,

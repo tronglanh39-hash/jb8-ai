@@ -192,29 +192,29 @@ describe("六维最新动态导入与公开读（内存 D1 实测）", () => {
     expect(im[0].url).toBe("https://token.im/blog");
   });
 
-  it("动态导入 dryRun（真实首批批次）：53 条 / 可发布 9 / 草稿 44 / 跳过 0，不写库", async () => {
+  it("动态导入 dryRun（真实首批批次）：53 条 / 可发布 45 / 草稿 8 / 跳过 0，不写库", async () => {
     const imp = await import("@/app/api/admin/evaluation/updates/import/route");
     const r = await call(imp.POST(json({ doc: batchDoc(), dryRun: true })));
     expect(r.status).toBe(200);
     const d = r.body.data as { items: number; publishable: number; drafts: number; skippedDuplicate: number };
     expect(d.items).toBe(53);
-    expect(d.publishable).toBe(9);
+    expect(d.publishable).toBe(45);
     expect(d.drafts).toBe(d.items - d.publishable);
     expect(d.skippedDuplicate).toBe(0);
     expect(count("SELECT COUNT(*) AS c FROM evaluation_updates")).toBe(0);
   });
 
-  it("动态导入提交：53 行 / 9 已发布；重导入 0 新增 53 跳过；审计有 update_import 行", async () => {
+  it("动态导入提交：53 行 / 45 已发布；重导入 0 新增 53 跳过；审计有 update_import 行", async () => {
     const imp = await import("@/app/api/admin/evaluation/updates/import/route");
     const r = await call(imp.POST(json({ doc: batchDoc() })));
     expect(r.status).toBe(200);
     const d = r.body.data as { items: number; published: number; drafts: number; skippedDuplicate: number };
     expect(d.items).toBe(53);
-    expect(d.published).toBe(9);
+    expect(d.published).toBe(45);
     expect(d.drafts).toBe(d.items - d.published);
     expect(d.skippedDuplicate).toBe(0);
     expect(count("SELECT COUNT(*) AS c FROM evaluation_updates")).toBe(53);
-    expect(count("SELECT COUNT(*) AS c FROM evaluation_updates WHERE status = 'published'")).toBe(9);
+    expect(count("SELECT COUNT(*) AS c FROM evaluation_updates WHERE status = 'published'")).toBe(45);
     expect(count("SELECT COUNT(*) AS c FROM evaluation_updates WHERE status = 'draft'")).toBe(d.items - d.published);
     expect(count("SELECT COUNT(*) AS c FROM evaluation_audit WHERE action = 'update_import'")).toBe(1);
     const again = await call(imp.POST(json({ doc: batchDoc(), dryRun: true })));

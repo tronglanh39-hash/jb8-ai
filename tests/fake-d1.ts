@@ -1,14 +1,18 @@
+// eslint-disable-next-line @typescript-eslint/triple-slash-reference -- sqlite.d.ts 只含 ambient declare module，无导出可 import；须用三斜杠引用让定向 tsc 也能纳入声明
+/// <reference path="./sqlite.d.ts" />
 /** 内存 D1 替身（node:sqlite），供 tests/admin-api.test.ts 使用。 */
 import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import type { D1Like } from "../lib/d1";
 
 export const db = new DatabaseSync(":memory:");
 db.exec(fs.readFileSync(path.join(process.cwd(), "database/d1-schema.sql"), "utf8"));
 
 export const cookieJar = new Map<string, string>();
 
-export function makeD1(database: DatabaseSync) {
+/** 返回值显式标注 D1Like：假绑定与真实 D1 绑定类型一致，漂移时在定义处报错而非在使用处静默通过。 */
+export function makeD1(database: DatabaseSync): D1Like {
   const wrap = (sql: string) => {
     const stmt = database.prepare(sql);
     const bound = (args: unknown[]) => ({

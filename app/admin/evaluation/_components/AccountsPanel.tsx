@@ -13,6 +13,7 @@ import { api, Btn, Err, Ok, Field, SelectField, Check, Pager, SearchInput, useEr
 import { StatusPill, Table } from "../../ui";
 import type { AccountRow } from "./types";
 import { UPDATE_CHANNELS, UPDATE_MODULES } from "./types";
+import { getAdminDict, resolveAdminLocale } from "@/lib/admin-i18n";
 
 interface PageData {
   items: AccountRow[];
@@ -30,11 +31,10 @@ interface ImportStats {
   warnings: string[];
 }
 
-const CHANNEL_LABEL: Record<string, string> = Object.fromEntries(
-  UPDATE_CHANNELS.map((c) => [c.value, c.label]),
-);
+
 
 export function AccountsPanel({ onChanged }: { onChanged: () => void }) {
+  const t = getAdminDict(resolveAdminLocale()).evaluation;
   const [moduleFilter, setModuleFilter] = useState("");
   const [brandFilter, setBrandFilter] = useState("");
   const [channelFilter, setChannelFilter] = useState("");
@@ -122,13 +122,13 @@ export function AccountsPanel({ onChanged }: { onChanged: () => void }) {
           method: "POST",
           body: JSON.stringify({ ...payload, platformSlug: fSlug.trim(), module: fModule }),
         });
-        setOkMsg(`账号已新建（id=${r.id}）。${r.warnings.length > 0 ? `提醒：${r.warnings.join("；")}` : ""}`);
+        setOkMsg(t.accounts.created(r.id) + (r.warnings.length > 0 ? t.accounts.warningsNote(r.warnings.join(t.accounts.warningsSep)) : ""));
       } else if (editing) {
         const r = await api<{ changed: number; warnings: string[] }>(`/api/admin/evaluation/accounts/${editing.id}`, {
           method: "PUT",
           body: JSON.stringify(payload),
         });
-        setOkMsg(`账号已保存（改了 ${r.changed} 个字段）。${r.warnings.length > 0 ? `提醒：${r.warnings.join("；")}` : ""}`);
+        setOkMsg(t.accounts.saved(r.changed) + (r.warnings.length > 0 ? t.accounts.warningsNote(r.warnings.join(t.accounts.warningsSep)) : ""));
       }
       setEditing(null);
       await load();
@@ -137,10 +137,10 @@ export function AccountsPanel({ onChanged }: { onChanged: () => void }) {
   };
 
   const remove = async (row: AccountRow) => {
-    if (!window.confirm(`确定删除账号 ${row.platformSlug} / ${CHANNEL_LABEL[row.channel] ?? row.channel} / ${row.handle} 吗？该账号的历史动态保留，只断关联展示。`)) return;
+    if (!window.confirm(t.accounts.confirmDelete(row.platformSlug, t.channelLabels[row.channel] ?? row.channel, row.handle))) return;
     await run(async () => {
       await api(`/api/admin/evaluation/accounts/${row.id}`, { method: "DELETE" });
-      setOkMsg("账号已删除（历史动态保留）。");
+      setOkMsg(t.accounts.deleted);
       await load();
       onChanged();
     });
@@ -169,7 +169,7 @@ export function AccountsPanel({ onChanged }: { onChanged: () => void }) {
         body: JSON.stringify({ doc, dryRun: true }),
       });
       setSummary(r);
-      setOkMsg("校验通过：见下方统计，确认无误后再点“确认导入”。");
+      setOkMsg(t.validated);
     });
   };
 
@@ -181,7 +181,7 @@ export function AccountsPanel({ onChanged }: { onChanged: () => void }) {
         body: JSON.stringify({ doc }),
       });
       setSummary(r);
-      setOkMsg(`导入完成：${r.accounts} 个账号（新增 ${r.inserted} / 更新 ${r.updated}）。`);
+      setOkMsg(t.accounts.importDone(r.accounts, r.inserted, r.updated));
       await load();
       onChanged();
     });
@@ -197,76 +197,76 @@ export function AccountsPanel({ onChanged }: { onChanged: () => void }) {
           label=""
           value={moduleFilter}
           onChange={(v) => { setModuleFilter(v); setPage(1); }}
-          options={[{ value: "", label: "全部模块" }, ...UPDATE_MODULES.map((m) => ({ value: m.value, label: m.label }))]}
+          options={[{ value: "", label: t.allModules }, ...UPDATE_MODULES.map((m) => ({ value: m.value, label: t.moduleLabels[m.value] ?? m.label }))]}
         />
         <div className="min-w-44">
           <SearchInput
             value={brandFilter}
             onChange={(v) => { setBrandFilter(v); setPage(1); }}
-            placeholder="品牌 slug（如 stake）"
+            placeholder={t.brandSlugPlaceholder}
           />
         </div>
         <SelectField
           label=""
           value={channelFilter}
           onChange={(v) => { setChannelFilter(v); setPage(1); }}
-          options={[{ value: "", label: "全部渠道" }, ...UPDATE_CHANNELS.map((c) => ({ value: c.value, label: c.label }))]}
+          options={[{ value: "", label: t.allChannels }, ...UPDATE_CHANNELS.map((c) => ({ value: c.value, label: t.channelLabels[c.value] ?? c.label }))]}
         />
         <SelectField
           label=""
           value={statusFilter}
           onChange={(v) => { setStatusFilter(v); setPage(1); }}
           options={[
-            { value: "", label: "全部状态" },
-            { value: "active", label: "启用" },
-            { value: "paused", label: "已暂停" },
+            { value: "", label: t.allStatuses },
+            { value: "active", label: t.statusLabels.active },
+            { value: "paused", label: t.statusLabels.paused },
           ]}
         />
         <Btn kind="primary" onClick={openCreate}>
-          新建账号
+          {t.accounts.newAccount}
         </Btn>
       </div>
 
       {editing ? (
         <div className="mt-4 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
           <h4 className="text-sm font-semibold text-white">
-            {editing === "new" ? "新建官方账号" : `编辑账号 #${editing.id}（${editing.platformSlug} / ${editing.module}）`}
+            {editing === "new" ? t.accounts.newAccountForm : t.accounts.editAccount(editing.id, editing.platformSlug, editing.module)}
           </h4>
           {editing === "new" ? (
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
-              <Field label="品牌 slug（43 家注册品牌内）" value={fSlug} onChange={setFSlug} placeholder="如 stake" required />
-              <SelectField label="模块" value={fModule} onChange={setFModule} options={[...UPDATE_MODULES]} />
+              <Field label={t.brandSlugLabel} value={fSlug} onChange={setFSlug} placeholder={t.slugPlaceholder} required />
+              <SelectField label={t.moduleLabel} value={fModule} onChange={setFModule} options={UPDATE_MODULES.map((m) => ({ value: m.value, label: t.moduleLabels[m.value] ?? m.label }))} />
             </div>
           ) : (
             <p className="mt-2 text-xs text-zinc-500">
-              品牌与模块不可改（账号归属不变）；核实不了的账号请把“已核实官方”关掉，对应动态永不自动发布。
+              {t.accounts.editNote}
             </p>
           )}
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
-            <SelectField label="渠道" value={fChannel} onChange={setFChannel} options={[...UPDATE_CHANNELS]} />
-            <Field label="账号标识（如 @Stake）" value={fHandle} onChange={setFHandle} required />
-            <Field label="账号主页 URL" value={fUrl} onChange={setFUrl} required placeholder="https://…" />
-            <Field label="显示名（为空时用 handle）" value={fDisplayName} onChange={setFDisplayName} />
+            <SelectField label={t.channelLabel} value={fChannel} onChange={setFChannel} options={UPDATE_CHANNELS.map((c) => ({ value: c.value, label: t.channelLabels[c.value] ?? c.label }))} />
+            <Field label={t.accounts.handleLabel} value={fHandle} onChange={setFHandle} required />
+            <Field label={t.accounts.urlLabel} value={fUrl} onChange={setFUrl} required placeholder="https://…" />
+            <Field label={t.accounts.displayNameLabel} value={fDisplayName} onChange={setFDisplayName} />
             <SelectField
-              label="状态"
+              label={t.statusLabel}
               value={fStatus}
               onChange={setFStatus}
               options={[
-                { value: "active", label: "启用" },
-                { value: "paused", label: "已暂停" },
+                { value: "active", label: t.statusLabels.active },
+                { value: "paused", label: t.statusLabels.paused },
               ]}
             />
             <div className="flex flex-wrap items-center gap-4 pt-6">
-              <Check label="已核实为官方账号" checked={fIsOfficial} onChange={setFIsOfficial} />
-              <Check label="该账号来稿导入即发布" checked={fAutoPublish} onChange={setFAutoPublish} />
+              <Check label={t.accounts.verifiedOfficial} checked={fIsOfficial} onChange={setFIsOfficial} />
+              <Check label={t.accounts.autoPublish} checked={fAutoPublish} onChange={setFAutoPublish} />
             </div>
           </div>
           <div className="mt-4 flex gap-2">
             <Btn kind="primary" onClick={saveForm} disabled={!fHandle.trim() || !fUrl.trim() || (editing === "new" && !fSlug.trim())}>
-              保存
+              {t.save}
             </Btn>
             <Btn kind="ghost" onClick={() => setEditing(null)}>
-              取消
+              {t.cancel}
             </Btn>
           </div>
         </div>
@@ -274,22 +274,22 @@ export function AccountsPanel({ onChanged }: { onChanged: () => void }) {
 
       <div className="mt-4">
         <Table
-          headers={["品牌", "渠道", "账号", "官方", "自动发布", "状态", "操作"]}
+          headers={t.accounts.tableHeaders}
           rows={items.map((row) => [
             row.platformSlug,
-            CHANNEL_LABEL[row.channel] ?? row.channel,
+            t.channelLabels[row.channel] ?? row.channel,
             <span key="h">
               <a href={row.url} target="_blank" rel="noopener noreferrer" className="text-zinc-100 underline decoration-zinc-600 underline-offset-2 hover:text-white">
                 {row.handle}
               </a>
               {row.displayName ? <span className="block text-xs text-zinc-500">{row.displayName}</span> : null}
             </span>,
-            row.isOfficial === 1 ? "是" : "否",
-            row.autoPublish === 1 ? "开" : "关",
-            <StatusPill key="s" text={row.status === "active" ? "启用" : "已暂停"} />,
+            row.isOfficial === 1 ? t.accounts.yes : t.accounts.no,
+            row.autoPublish === 1 ? t.accounts.on : t.accounts.off,
+            <StatusPill key="s" text={row.status === "active" ? t.statusLabels.active : t.statusLabels.paused} />,
             <span key="a" className="flex flex-wrap gap-1">
-              <Btn kind="ghost" onClick={() => openEdit(row)}>编辑</Btn>
-              <Btn kind="ghost" onClick={() => remove(row)}>删除</Btn>
+              <Btn kind="ghost" onClick={() => openEdit(row)}>{t.edit}</Btn>
+              <Btn kind="ghost" onClick={() => remove(row)}>{t.del}</Btn>
             </span>,
           ])}
         />
@@ -297,10 +297,9 @@ export function AccountsPanel({ onChanged }: { onChanged: () => void }) {
       </div>
 
       <div className="mt-6 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
-        <h4 className="text-sm font-semibold text-white">批量导入官方账号（accounts.json）</h4>
+        <h4 className="text-sm font-semibold text-white">{t.accounts.importTitle}</h4>
         <p className="mt-1 text-xs text-zinc-500">
-          上传 §3.1 格式的 accounts.json。先校验（dryRun），确认统计无误后再确认导入；
-          重复（品牌，渠道，账号）时更新，不报错、不重复建行。v1 导 349 条那份，v1.1 补充批次随后同样走这里导入。
+          {t.accounts.importDesc}
         </p>
         <div className="mt-3 flex flex-wrap items-center gap-3">
           <input
@@ -311,23 +310,23 @@ export function AccountsPanel({ onChanged }: { onChanged: () => void }) {
             onChange={(e) => loadFile(e.target.files?.[0])}
           />
           <Btn kind="subtle" onClick={() => inputRef.current?.click()}>
-            选择 accounts.json
+            {t.accounts.chooseAccounts}
           </Btn>
-          <span className="text-sm text-zinc-400">{fileName || "未选择文件"}</span>
+          <span className="text-sm text-zinc-400">{fileName || t.noFileChosen}</span>
           <Btn kind="subtle" disabled={!doc} onClick={dryRun}>
-            校验（dryRun）
+            {t.validateDryRun}
           </Btn>
           <Btn kind="primary" disabled={!doc || !summary} onClick={commit}>
-            确认导入
+            {t.confirmImport}
           </Btn>
         </div>
         {summary ? (
           <dl className="mt-3 grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
             {[
-              ["账号", String(summary.accounts)],
-              ["新增", String(summary.inserted)],
-              ["更新", String(summary.updated)],
-              ["文档内重复", String(summary.duplicateInDoc)],
+              [t.accounts.statAccounts, String(summary.accounts)],
+              [t.accounts.statInserted, String(summary.inserted)],
+              [t.accounts.statUpdated, String(summary.updated)],
+              [t.accounts.statDupInDoc, String(summary.duplicateInDoc)],
             ].map(([k, v]) => (
               <div key={k} className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2">
                 <dt className="text-xs text-zinc-500">{k}</dt>
@@ -339,7 +338,7 @@ export function AccountsPanel({ onChanged }: { onChanged: () => void }) {
         {summary && summary.warnings.length > 0 ? (
           <ul className="mt-3 space-y-1 text-xs text-amber-300">
             {summary.warnings.map((w, i) => (
-              <li key={i}>提醒：{w}</li>
+              <li key={i}>{t.accounts.warningsItem(w)}</li>
             ))}
           </ul>
         ) : null}

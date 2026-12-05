@@ -1,22 +1,46 @@
 import { guard, ok, fail, parseBody, asStr, asInt, nowIso, audit } from '../_lib';
 import { CHAIN_IDS20, CHAIN_METAS, isChainId20 } from '@/lib/chains/types';
-import { RATE_LIMIT_PER_MIN } from '@/lib/chains/config';
+import type { D1Like } from '@/lib/d1';
+import {
+  RATE_LIMIT_PER_MIN,
+  CHAIN_DATA_SOURCE_MAX_LEN,
+  parseDataSourceValue,
+  parseRateLimitValue,
+  resolveDataSource,
+  resolveRateLimit,
+} from '@/lib/chains/config';
 
 export const dynamic = "force-dynamic";
+
+/** 067 未应用的旧库上新列查询会抛错，回退到旧列查询（新字段走代码默认）。 */
+async function selectChainRows(db: D1Like) {
+  try {
+    const { results } = await db
+      .prepare("SELECT chain, name, rpc_urls, api_key_name, status, timeout_ms, cache_ttl_s, data_source, rate_limit_per_min, updated_at FROM browser_chains ORDER BY chain")
+      .all<Record<string, unknown>>();
+    return results;
+  } catch {
+    const { results } = await db
+      .prepare("SELECT chain, name, rpc_urls, api_key_name, status, timeout_ms, cache_ttl_s, updated_at FROM browser_chains ORDER BY chain")
+      .all<Record<string, unknown>>();
+    return results.map((r) => ({ ...r, data_source: null, rate_limit_per_min: null }));
+  }
+}
 
 /**
  * GET /api/admin/chains — 21 链配置 + 近 7 天各链健康（查询数/错误数/错误率/
  * 平均延迟/最近成功时间）+ 最近查询日志 20 条。
  * 健康数据来自 browser_query_logs（真实查询记录）；无查询的链健康为“暂无数据”。
- * 速率限制与数据源名称来自代码配置（lib/chains/config.ts 与 CHAIN_METAS），
- * 因 D1 browser_chains 表无对应列。
+ * 数据源与限速来自 D1 browser_chains（迁移 067 的 data_source /
+ * rate_limit_per_min 列），NULL 时回落到代码配置（CHAIN_METAS.source /
+ * RATE_LIMIT_PER_MIN）；data_source / rate_limit_per_min 原值与
+ * dataSourceConfigured / rateLimitConfigured 一并返回，供后台区分“库里已配”
+ * 与“代码默认”。
  */
 export async function GET() {
   const g = await guard("chains");
   if ("res" in g) return g.res;
-  const { results: chains } = await g.db
-    .prepare("SELECT chain, name, rpc_urls, api_key_name, status, timeout_ms, cache_ttl_s, updated_at FROM browser_chains ORDER BY chain")
-    .all<Record<string, unknown>>();
+  const chains = await selectChainRows(g.db);
   const { results: stats } = await g.db
     .prepare(
       `SELECT chain,
@@ -49,11 +73,15 @@ export async function GET() {
       cache_ttl_s: row ? Number(row.cache_ttl_s) : 30,
       updated_at: row ? String(row.updated_at ?? "") : "",
       configured: Boolean(row),
-      source: meta.source,
+      source: row ? resolveDataSource(row.data_source, meta.source) : meta.source,
+      data_source: row && typeof row.data_source === "string" && row.data_source.trim() !== "" ? row.data_source.trim() : null,
+      dataSourceConfigured: Boolean(row && typeof row.data_source === "string" && row.data_source.trim() !== ""),
       batch: meta.batch,
       tokenSupport: meta.tokenSupport,
       tokenSupportNote: meta.tokenSupportNote,
-      rateLimitPerMin: RATE_LIMIT_PER_MIN[id],
+      rateLimitPerMin: row ? resolveRateLimit(row.rate_limit_per_min, RATE_LIMIT_PER_MIN[id]) : RATE_LIMIT_PER_MIN[id],
+      rate_limit_per_min: row && typeof row.rate_limit_per_min === "number" ? row.rate_limit_per_min : null,
+      rateLimitConfigured: Boolean(row && typeof row.rate_limit_per_min === "number"),
       queries7d: h?.total ?? 0,
       errors7d: h?.errors ?? 0,
       errorRate7d: h && h.total > 0 ? Number((h.errors / h.total).toFixed(4)) : null,
@@ -73,11 +101,13 @@ export async function GET() {
  * POST /api/admin/chains — 新增一条链配置（只插 browser_chains 行）。
  * 仅限 21 条已知链（CHAIN_IDS20）中尚未在 D1 配置的行；已配置的链请直接
  * 编辑该行（PATCH /api/admin/chains/[chain]）。校验与审计写法与 PATCH
- * 一致。数据源名称与限速仍由代码配置（CHAIN_METAS.source /
- * RATE_LIMIT_PER_MIN）决定，D1 browser_chains 表无对应列，本接口不收。
+ * 一致。可选 data_source（字符串，最长 120 字符，空串 = 用代码默认）与
+ * rate_limit_per_min（数字，钳制到 1–1000，null = 用代码默认）；不填时
+ * 存 NULL，即代码默认值。067 未应用的旧库上带这两字段的新增会报 503
+ *（迁移未应用），不带则与旧行为一致。
  */
 export async function POST(req: Request) {
-  const g = await guard("chains");
+  const g = await guard("chains", "write");
   if ("res" in g) return g.res;
   const { db, user } = g;
   const body = await parseBody(req);
@@ -102,12 +132,40 @@ export async function POST(req: Request) {
   const api_key_name = asStr(body.api_key_name);
   if (api_key_name && !/^[A-Z0-9_]+$/.test(api_key_name))
     return fail("VALIDATION", "api_key_name 须为大写字母/数字/下划线组成的 Secret 引用名（如 ETHERSCAN_API_KEY），不得填密钥值", 400);
-  await db
-    .prepare(
-      "INSERT INTO browser_chains (chain, name, rpc_urls, api_key_name, status, timeout_ms, cache_ttl_s, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-    )
-    .bind(chain, name, JSON.stringify(urls), api_key_name, status, timeout_ms, cache_ttl_s, nowIso())
-    .run();
+  let data_source: string | null = null;
+  if (body.data_source !== undefined && body.data_source !== null) {
+    const v = parseDataSourceValue(body.data_source);
+    if (v === undefined) return fail("VALIDATION", "data_source 须为字符串", 400);
+    if (v.length > CHAIN_DATA_SOURCE_MAX_LEN) return fail("VALIDATION", `data_source 最长 ${CHAIN_DATA_SOURCE_MAX_LEN} 字符`, 400);
+    data_source = v === "" ? null : v;
+  }
+  let rate_limit_per_min: number | null = null;
+  if (body.rate_limit_per_min !== undefined && body.rate_limit_per_min !== null) {
+    const v = parseRateLimitValue(body.rate_limit_per_min);
+    if (v === undefined) return fail("VALIDATION", "rate_limit_per_min 须为数字", 400);
+    rate_limit_per_min = v;
+  }
+  // 新列只在确实要写值时才进 INSERT：067 未应用的旧库上不带新字段的新增
+  // 与旧行为一致（不报 503）；带了新字段才需 067，缺列时报 503 明说。
+  const cols = ["chain", "name", "rpc_urls", "api_key_name", "status", "timeout_ms", "cache_ttl_s"];
+  const vals: unknown[] = [chain, name, JSON.stringify(urls), api_key_name, status, timeout_ms, cache_ttl_s];
+  if (data_source !== null || rate_limit_per_min !== null) {
+    cols.push("data_source", "rate_limit_per_min");
+    vals.push(data_source, rate_limit_per_min);
+  }
+  cols.push("updated_at");
+  vals.push(nowIso());
+  try {
+    await db
+      .prepare(`INSERT INTO browser_chains (${cols.join(", ")}) VALUES (${cols.map(() => "?").join(", ")})`)
+      .bind(...vals)
+      .run();
+  } catch (e) {
+    if (String(e).includes("no such column")) {
+      return fail("SERVER", "迁移 067 未应用：请先执行 database/migration-067-chain-data-source-rate-limit-20261201.sql 再新增数据源/限速", 503);
+    }
+    throw e;
+  }
   const after = await db
     .prepare("SELECT * FROM browser_chains WHERE chain = ?")
     .bind(chain)

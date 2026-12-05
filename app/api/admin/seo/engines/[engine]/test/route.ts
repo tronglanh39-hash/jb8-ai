@@ -16,7 +16,7 @@ import { guard, ok, fail, audit } from "../../../../_lib";
 export const dynamic = "force-dynamic";
 
 export async function POST(_req: Request, ctx: { params: Promise<{ engine: string }> }) {
-  const g = await guard("seo");
+  const g = await guard("seo", "write");
   if ("res" in g) return g.res;
   const { engine } = await ctx.params;
   const { db, user } = g;

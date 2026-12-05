@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { api, Btn, Err, Field, Ok, useDirtyGuard, useErr, type PageData } from "../client";
 import { EmptyState, ErrorState, PageHead, Section, Skeleton, Table } from "../ui";
 import { SEARCH_WEIGHT_SETTING_KEYS, DEFAULT_SEARCH_WEIGHTS } from "@/lib/search";
+import { getAdminDict, resolveAdminLocale } from "@/lib/admin-i18n";
 
 interface Setting { key: string; value: string; updated_at: string }
 
@@ -57,6 +58,7 @@ function linesToCoins(text: string): { coins: Array<{ id: string; symbol: string
 /** 系统设置：system_settings 键值真实读写（密钥仍只放服务端环境变量）。 */
 export default function AdminSettingsPage() {
   const router = useRouter();
+  const t = getAdminDict(resolveAdminLocale()).settings;
   const [items, setItems] = useState<Setting[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadErr, setLoadErr] = useState("");
@@ -76,11 +78,22 @@ export default function AdminSettingsPage() {
   const [mfaRecoveryCodes, setMfaRecoveryCodes] = useState<string[] | null>(null);
   const [mfaRegenCode, setMfaRegenCode] = useState("");
   const [mfaDisableCode, setMfaDisableCode] = useState("");
+  // 当前账号角色与 MFA 强制标记（super_admin 必须启用 MFA）。
+  const [meRole, setMeRole] = useState("");
+  const [mfaRequired, setMfaRequired] = useState(false);
   const loadMfa = async () => {
     try {
       setMfaStatus(await api<MfaStatus>("/api/admin/auth/mfa/status"));
     } catch {
       setMfaStatus(null); // 迁移未应用时本区显示提示，不阻塞设置页
+    }
+    try {
+      const me = await api<{ user: { role: string }; mfaSetupRequired?: boolean }>("/api/admin/auth/me");
+      setMeRole(me.user.role);
+      setMfaRequired(me.mfaSetupRequired === true);
+    } catch {
+      setMeRole("");
+      setMfaRequired(false);
     }
   };
   // 市场行情（G3）：首页币价清单与刷新间隔，后台可配（system_settings
@@ -148,7 +161,7 @@ export default function AdminSettingsPage() {
     try {
       d = await api<{ items: Setting[] }>("/api/admin/settings");
     } catch (e) {
-      setLoadErr(e instanceof Error ? e.message : "加载失败");
+      setLoadErr(e instanceof Error ? e.message : t.loadFailed);
       setLoading(false);
       return;
     }
@@ -159,7 +172,7 @@ export default function AdminSettingsPage() {
       setBackupsErr("");
     } catch (e) {
       setBackups([]);
-      setBackupsErr(e instanceof Error ? e.message : "加载失败");
+      setBackupsErr(e instanceof Error ? e.message : t.loadFailed);
     }
     const next = Object.fromEntries(d.items.map((s) => [s.key, s.value]));
     setDrafts(next);
@@ -231,7 +244,7 @@ export default function AdminSettingsPage() {
       setMfaSetup(d);
       setMfaSetupCode("");
       setMfaRecoveryCodes(null);
-      setOkMsg("已生成绑定二维码：请用 Authenticator App 扫码，输入 6 位验证码完成绑定。");
+      setOkMsg(t.okMfaSetupStarted);
     });
   }
 
@@ -245,7 +258,7 @@ export default function AdminSettingsPage() {
       setMfaRecoveryCodes(d.recoveryCodes);
       setMfaSetup(null);
       setMfaSetupCode("");
-      setOkMsg("MFA 已启用：请立即保存下方的 10 个恢复码（只显示一次），丢失手机时凭恢复码登录。");
+      setOkMsg(t.okMfaEnabled);
       await loadMfa();
     });
   }
@@ -259,24 +272,24 @@ export default function AdminSettingsPage() {
       });
       setMfaRecoveryCodes(d.recoveryCodes);
       setMfaRegenCode("");
-      setOkMsg("恢复码已重新生成，旧码全部作废：请立即保存下方的新恢复码（只显示一次）。");
+      setOkMsg(t.okMfaRegen);
       await loadMfa();
     });
   }
 
   async function disableMfa(e: React.FormEvent) {
     e.preventDefault();
-    if (!window.confirm("确定解绑 MFA 吗？解绑后该账号恢复仅密码登录。")) return;
+    if (!window.confirm(t.confirmDisableMfa)) return;
     await run(async () => {
       await api("/api/admin/auth/mfa/disable", { method: "POST", body: JSON.stringify({ code: mfaDisableCode }) });
       setMfaDisableCode("");
-      setOkMsg("MFA 已解绑，账号恢复仅密码登录。");
+      setOkMsg(t.okMfaDisabled);
       await loadMfa();
     });
   }
 
   async function revokeOwnSessions() {
-    if (!window.confirm("确定撤销自己账号的全部登录会话吗？撤销后须重新登录（含当前会话）。")) return;
+    if (!window.confirm(t.confirmRevokeSessions)) return;
     await run(async () => {
       await api("/api/admin/auth/sessions/revoke-all", { method: "POST" });
       router.replace("/admin/login");
@@ -288,17 +301,17 @@ export default function AdminSettingsPage() {
       const d = linesToCoins(marketDefault);
       const e = linesToCoins(marketExpanded);
       if (d.invalidLines.length > 0) {
-        throw new Error(`默认清单第 ${d.invalidLines.join("、")} 行格式错误（每行 id,symbol,name，如 bitcoin,BTC,Bitcoin）。`);
+        throw new Error(t.marketErrDefaultLines(d.invalidLines));
       }
       if (e.invalidLines.length > 0) {
-        throw new Error(`展开清单第 ${e.invalidLines.join("、")} 行格式错误（每行 id,symbol,name，如 bitcoin,BTC,Bitcoin）。`);
+        throw new Error(t.marketErrExpandedLines(e.invalidLines));
       }
       if (marketDefault.trim() !== "" && d.coins.length === 0) {
-        throw new Error("默认清单为空：至少填一个币种，或留空使用默认清单。");
+        throw new Error(t.marketErrDefaultEmpty);
       }
       const refresh = Number(marketRefresh);
       if (!Number.isFinite(refresh) || refresh < 10 || refresh > 300) {
-        throw new Error("刷新间隔须为 10–300 秒。");
+        throw new Error(t.marketErrRefresh);
       }
       await api("/api/admin/settings", {
         method: "PUT",
@@ -310,7 +323,7 @@ export default function AdminSettingsPage() {
           },
         }),
       });
-      setOkMsg("市场行情配置已保存：首页币价与 /api/market 下一请求即按新清单渲染（已记审计日志）。");
+      setOkMsg(t.okMarketSaved);
       await load();
     });
   }
@@ -320,20 +333,20 @@ export default function AdminSettingsPage() {
       const lp = Number(searchLimitP);
       const lc = Number(searchLimitC);
       if (!Number.isInteger(lp) || lp < 1 || lp > 50) {
-        throw new Error("平台结果上限须为 1–50 的整数。");
+        throw new Error(t.searchErrLimitPlatforms);
       }
       if (!Number.isInteger(lc) || lc < 1 || lc > 50) {
-        throw new Error("帖子结果上限须为 1–50 的整数。");
+        throw new Error(t.searchErrLimitCommunity);
       }
       if (!searchPlatforms && !searchCommunity) {
-        throw new Error("至少保留一个搜索范围（平台或帖子），否则站内搜索将无任何结果。");
+        throw new Error(t.searchErrNoScope);
       }
       // 权重逐项校验（与服务端 validateSearchWeightSetting 同口径）：非法值拒绝保存。
       const weightSettings: Record<string, string> = {};
       for (const k of SEARCH_WEIGHT_SETTING_KEYS) {
         const n = Number((searchWeights[k.field] ?? "").trim());
         if (!Number.isInteger(n) || n < k.min || n > k.max) {
-          throw new Error(`搜索权重「${k.label}」须为 ${k.min}–${k.max} 的整数（当前默认值 ${DEFAULT_SEARCH_WEIGHTS[k.field]}）。`);
+          throw new Error(t.searchErrWeight(t.weightLabels[k.field] ?? k.label, k.min, k.max, DEFAULT_SEARCH_WEIGHTS[k.field]));
         }
         weightSettings[k.setting] = String(n);
       }
@@ -349,7 +362,7 @@ export default function AdminSettingsPage() {
           },
         }),
       });
-      setOkMsg("站内搜索配置已保存：站内搜索页下一请求即按新范围、上限与权重渲染（已记审计日志）。");
+      setOkMsg(t.okSearchSaved);
       await load();
     });
   }
@@ -360,10 +373,10 @@ export default function AdminSettingsPage() {
       const max = Number(explorerMaxPages);
       const scan = Number(explorerScanPages);
       if (!Number.isInteger(max) || max < 1 || max > 50) {
-        throw new Error("交易分页上限须为 1–50 的整数。");
+        throw new Error(t.explorerErrMax);
       }
       if (!Number.isInteger(scan) || scan < 1 || scan > 50) {
-        throw new Error("筛选扫描页数须为 1–50 的整数。");
+        throw new Error(t.explorerErrScan);
       }
       await api("/api/admin/settings", {
         method: "PUT",
@@ -374,7 +387,7 @@ export default function AdminSettingsPage() {
           },
         }),
       });
-      setOkMsg("区块链浏览器配置已保存：浏览器结果页与导出接口下一请求即按新上限渲染（已记审计日志）。");
+      setOkMsg(t.okExplorerSaved);
       await load();
     });
   }
@@ -386,16 +399,16 @@ export default function AdminSettingsPage() {
       const hour = Number(uploadHour);
       const day = Number(uploadDay);
       if (!Number.isInteger(max) || max < 1 || max > 20) {
-        throw new Error("单文件上限须为 1–20MB 的整数。");
+        throw new Error(t.uploadErrMax);
       }
       if (!Number.isInteger(hour) || hour < 1 || hour > 1000) {
-        throw new Error("每小时上限须为 1–1000 的整数。");
+        throw new Error(t.uploadErrHour);
       }
       if (!Number.isInteger(day) || day < 1 || day > 10000) {
-        throw new Error("每日上限须为 1–10000 的整数。");
+        throw new Error(t.uploadErrDay);
       }
       if (uploadMimes.length === 0) {
-        throw new Error("至少允许一种图片类型。");
+        throw new Error(t.uploadErrNoMime);
       }
       await api("/api/admin/settings", {
         method: "PUT",
@@ -410,7 +423,7 @@ export default function AdminSettingsPage() {
           },
         }),
       });
-      setOkMsg("图片上传配置已保存：发帖/文章/广告上传下一请求即按新上限与类型校验（已记审计日志）。");
+      setOkMsg(t.okUploadSaved);
       await load();
     });
   }
@@ -420,7 +433,7 @@ export default function AdminSettingsPage() {
     await run(async () => {
       const res = await fetch(`/api/admin/backup/export?format=${format}`);
       if (!res.ok) {
-        let msg = `导出失败（HTTP ${res.status}）`;
+        let msg = t.exportFailed(res.status);
         try {
           const j = (await res.json()) as { error?: { message?: string } };
           if (j.error?.message) msg = j.error.message;
@@ -436,7 +449,7 @@ export default function AdminSettingsPage() {
       a.download = m?.[1] ?? `jb8-ai-backup.${format}`;
       a.click();
       URL.revokeObjectURL(url);
-      setOkMsg(`全库备份（${format.toUpperCase()}）已开始下载：请妥善保管文件，含管理员账号哈希等敏感字段，不得外传；恢复方法见 docs/BACKUP_RECOVERY.md。`);
+      setOkMsg(t.okBackupExported(format.toUpperCase()));
       await load();
     });
   }
@@ -463,7 +476,7 @@ export default function AdminSettingsPage() {
   async function saveAll() {
     await run(async () => {
       await api("/api/admin/settings", { method: "PUT", body: JSON.stringify({ settings: drafts }) });
-      setOkMsg("系统设置已保存（已记审计日志）。");
+      setOkMsg(t.okSettingsSaved);
       await load();
     });
   }
@@ -472,7 +485,7 @@ export default function AdminSettingsPage() {
     e.preventDefault();
     await run(async () => {
       await api("/api/admin/settings", { method: "PUT", body: JSON.stringify({ key: newKey.trim(), value: newValue }) });
-      setOkMsg(`配置项 ${newKey.trim()} 已保存。`);
+      setOkMsg(t.okSettingSaved(newKey.trim()));
       setNewKey("");
       setNewValue("");
       await load();
@@ -481,33 +494,33 @@ export default function AdminSettingsPage() {
 
   return (
     <div>
-      <PageHead title="系统设置" intro="站点与环境配置（system_settings）。保存后即时生效并记审计日志；密钥只放服务端环境变量，绝不在此填写。" />
-      <div className="mt-5 grid gap-3 sm:grid-cols-3">
+      <PageHead title={t.title} intro={t.intro} />
+      <div className="mt-5 grid items-start gap-3 sm:grid-cols-3">
         <Link href="/admin/content" className="rounded-2xl border border-white/10 bg-[#0d1428] px-4 py-3 transition-colors hover:border-[#7C5CFF]/50">
-          <span className="block text-sm font-medium text-white">品牌主题与语言 →</span>
-          <span className="block text-xs text-zinc-400">Logo、动效、品牌主色、语言自适应在内容编辑页配置</span>
+          <span className="block text-sm font-medium text-white">{t.brandCardTitle}</span>
+          <span className="block text-xs text-zinc-400">{t.brandCardDesc}</span>
         </Link>
         <Link href="/admin/audit" className="rounded-2xl border border-white/10 bg-[#0d1428] px-4 py-3 transition-colors hover:border-[#7C5CFF]/50">
-          <span className="block text-sm font-medium text-white">权限日志 →</span>
-          <span className="block text-xs text-zinc-400">角色权限矩阵、管理员、操作审计</span>
+          <span className="block text-sm font-medium text-white">{t.auditCardTitle}</span>
+          <span className="block text-xs text-zinc-400">{t.auditCardDesc}</span>
         </Link>
         <div className="rounded-2xl border border-white/10 bg-[#0d1428] px-4 py-3">
-          <span className="block text-sm font-medium text-white">备份与监控</span>
-          <span className="block text-xs text-zinc-400">全库备份导出（F3 N14）：一键下载 D1 全库 SQL 或 JSON，恢复方法见 docs/BACKUP_RECOVERY.md。没有全自动定时备份——定时导出需另行接入 Cloudflare Cron Trigger + R2（未立项），不要把手动导出当成自动备份。恢复演练尚未执行，演练前不要把备份当作已验证。</span>
+          <span className="block text-sm font-medium text-white">{t.backupTitle}</span>
+          <span className="block text-xs leading-relaxed text-zinc-400">{t.backupDesc}</span>
           <div className="mt-2 flex flex-wrap gap-2">
             <button
               type="button"
               onClick={() => void exportBackup("sql")}
               className="rounded-xl border border-[#7C5CFF]/50 bg-[#7C5CFF]/15 px-3 py-1.5 text-xs font-medium text-white hover:bg-[#7C5CFF]/25"
             >
-              导出全库备份 SQL ↓（仅超级管理员）
+              {t.exportSql}
             </button>
             <button
               type="button"
               onClick={() => void exportBackup("json")}
               className="rounded-xl border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-zinc-200 hover:bg-white/[0.08]"
             >
-              导出全库备份 JSON ↓（仅超级管理员）
+              {t.exportJson}
             </button>
             <button
               type="button"
@@ -519,68 +532,73 @@ export default function AdminSettingsPage() {
                 a.download = `jb8-system-settings-${new Date().toISOString().slice(0, 10)}.json`;
                 a.click();
                 URL.revokeObjectURL(url);
-                setOkMsg(`已导出当前 ${(items ?? []).length} 项系统设置 JSON（仅配置项快照，不是 D1 全库备份）。`);
+                setOkMsg(t.okSettingsExported((items ?? []).length));
               }}
               className="rounded-xl border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-zinc-200 hover:bg-white/[0.08]"
             >
-              导出系统设置 JSON ↓
+              {t.exportSettingsJson}
             </button>
           </div>
           {loading ? (
             <Skeleton className="mt-2 h-10" />
           ) : backupsErr ? (
-            <p role="alert" className="mt-2 rounded-xl border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-red-200">备份记录加载失败：{backupsErr}（请重试导出或检查接口）。</p>
+            <p role="alert" className="mt-2 rounded-xl border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-red-200">{t.backupsLoadFailed(backupsErr)}</p>
           ) : backups.length > 0 ? (
             <ul className="mt-2 space-y-1 text-xs text-zinc-400">
               {backups.map((b) => (
                 <li key={b.id}>
-                  {b.created_at.slice(0, 19).replace("T", " ")} · {b.format.toUpperCase()} · {b.table_count} 表 / {b.row_count} 行 / {(b.byte_size / 1024).toFixed(1)} KB
+                  {t.backupRecordLine(b.created_at.slice(0, 19).replace("T", " "), b.format.toUpperCase(), b.table_count, b.row_count, (b.byte_size / 1024).toFixed(1))}
                 </li>
               ))}
             </ul>
           ) : (
-            <EmptyState title="暂无备份导出记录" desc="应用 migration-029 后首次导出即产生记录。" />
+            <EmptyState title={t.noBackupsTitle} desc={t.noBackupsDesc} />
           )}
         </div>
       </div>
       <Err text={err} />
       <Ok text={okMsg} />
-      <Section title="账号安全（MFA 两步验证）" desc="自愿启用，默认关闭；未绑定的账号登录流程不变。TOTP 密钥经服务端密钥 AES-GCM 加密后存库，恢复码只存哈希、明文只显示一次。">
+      <Section title={t.mfaTitle} desc={meRole === "super_admin" ? t.mfaDescSuperAdmin : t.mfaDescOther}>
+        {mfaRequired ? (
+          <p role="alert" className="mb-3 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-200">
+            {t.mfaRequiredAlert}
+          </p>
+        ) : null}
         {mfaStatus === null ? (
-          <p className="bg-[#111a30] px-4 py-4 text-sm text-zinc-400">MFA 状态暂不可读（可能尚未应用 migration-043）：请先应用迁移再绑定；未绑定前登录不受影响。</p>
+          <p className="bg-[#111a30] px-4 py-4 text-sm text-zinc-400">{t.mfaUnavailable}</p>
         ) : (
           <>
             <p className="text-sm text-zinc-300">
-              当前状态：{mfaStatus.enabled ? `已启用${mfaStatus.enabledAt ? `（${mfaStatus.enabledAt.slice(0, 19).replace("T", " ")}）` : ""}，剩余恢复码 ${mfaStatus.recoveryCodesRemaining} 个` : "未启用"}
+              {t.mfaStatusPrefix}{mfaStatus.enabled ? t.mfaEnabled(mfaStatus.enabledAt ? mfaStatus.enabledAt.slice(0, 19).replace("T", " ") : null, mfaStatus.recoveryCodesRemaining) : t.mfaDisabled}
             </p>
             {!mfaStatus.enabled && !mfaSetup ? (
               <div className="mt-3">
-                <Btn onClick={() => void startMfaSetup()}>开始绑定 MFA</Btn>
-                <p className="mt-2 text-xs text-zinc-500">绑定后登录需密码 + Authenticator App 6 位验证码；请先确认服务端已配置 MFA_ENCRYPTION_KEY，否则会返回 503 配置缺失提示。</p>
+                <Btn onClick={() => void startMfaSetup()}>{t.mfaStartBtn}</Btn>
+                <p className="mt-2 text-xs text-zinc-500">{t.mfaStartHint}</p>
               </div>
             ) : null}
             {mfaSetup ? (
               <div className="mt-4 grid gap-4 rounded-xl border border-zinc-800 bg-[#0d1428] p-4 sm:grid-cols-2">
                 <div>
-                  <p className="text-sm font-medium text-zinc-200">1. 用 Authenticator App（Google / Microsoft Authenticator 等）扫码</p>
+                  <p className="text-sm font-medium text-zinc-200">{t.mfaStep1}</p>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={mfaSetup.qrDataUrl} alt="MFA 绑定二维码" width={240} height={240} className="mt-2 rounded-lg bg-white p-2" />
-                  <p className="mt-2 text-xs break-all text-zinc-500">无法扫码时手动添加：密钥 <code className="text-sky-300">{mfaSetup.secret}</code>（账号 {mfaSetup.account}，发行方 JB8.ai）</p>
+                  <img src={mfaSetup.qrDataUrl} alt={t.mfaQrAlt} width={240} height={240} className="mt-2 rounded-lg bg-white p-2" />
+                  <p className="mt-2 text-xs break-all text-zinc-500">{t.mfaManualBefore}<code className="text-sky-300">{mfaSetup.secret}</code>{t.mfaManualAfter(mfaSetup.account)}</p>
                 </div>
                 <form onSubmit={confirmMfaSetup} className="space-y-3">
-                  <p className="text-sm font-medium text-zinc-200">2. 输入 App 中的 6 位验证码完成绑定</p>
-                  <Field label="6 位验证码" value={mfaSetupCode} onChange={setMfaSetupCode} placeholder="123456" required autoComplete="one-time-code" />
+                  <p className="text-sm font-medium text-zinc-200">{t.mfaStep2}</p>
+                  <Field label={t.mfaCodeLabel} value={mfaSetupCode} onChange={setMfaSetupCode} placeholder="123456" required autoComplete="one-time-code" />
                   <div className="flex gap-2">
-                    <Btn type="submit">验证并启用 MFA</Btn>
-                    <Btn kind="ghost" onClick={() => { setMfaSetup(null); setMfaSetupCode(""); }}>取消</Btn>
+                    <Btn type="submit">{t.mfaVerifyBtn}</Btn>
+                    <Btn kind="ghost" onClick={() => { setMfaSetup(null); setMfaSetupCode(""); }}>{t.cancel}</Btn>
                   </div>
-                  <p className="text-xs text-zinc-500">绑定二维码 10 分钟内有效；验证通过才算绑定成功。</p>
+                  <p className="text-xs text-zinc-500">{t.mfaQrExpiry}</p>
                 </form>
               </div>
             ) : null}
             {mfaRecoveryCodes ? (
               <div className="mt-4 rounded-xl border border-amber-500/40 bg-amber-500/10 p-4">
-                <p className="text-sm font-medium text-amber-200">恢复码（只显示一次，请立即复制保存到安全位置；每个恢复码只能用一次）</p>
+                <p className="text-sm font-medium text-amber-200">{t.recoveryTitle}</p>
                 <ul className="mt-2 grid gap-1 font-mono text-sm text-zinc-100 sm:grid-cols-2">
                   {mfaRecoveryCodes.map((c) => <li key={c}>{c}</li>)}
                 </ul>
@@ -589,10 +607,10 @@ export default function AdminSettingsPage() {
                     kind="subtle"
                     onClick={() => {
                       void navigator.clipboard?.writeText(mfaRecoveryCodes.join("\n"));
-                      setOkMsg("恢复码已复制到剪贴板，请保存到安全位置后关闭本提示。");
+                      setOkMsg(t.okRecoveryCopied);
                     }}
                   >
-                    复制全部恢复码
+                    {t.copyRecoveryCodes}
                   </Btn>
                 </div>
               </div>
@@ -600,89 +618,100 @@ export default function AdminSettingsPage() {
             {mfaStatus.enabled ? (
               <div className="mt-4 grid gap-4 lg:grid-cols-2">
                 <form onSubmit={regenMfaCodes} className="space-y-3 rounded-xl border border-zinc-800 bg-[#0d1428] p-4">
-                  <p className="text-sm font-medium text-zinc-200">重新生成恢复码（旧码立即作废）</p>
-                  <Field label="当前 6 位验证码（确认身份）" value={mfaRegenCode} onChange={setMfaRegenCode} placeholder="123456" required autoComplete="one-time-code" />
-                  <Btn type="submit">重新生成恢复码</Btn>
+                  <p className="text-sm font-medium text-zinc-200">{t.regenTitle}</p>
+                  <Field label={t.regenCodeLabel} value={mfaRegenCode} onChange={setMfaRegenCode} placeholder="123456" required autoComplete="one-time-code" />
+                  <Btn type="submit">{t.regenBtn}</Btn>
                 </form>
-                <form onSubmit={disableMfa} className="space-y-3 rounded-xl border border-zinc-800 bg-[#0d1428] p-4">
-                  <p className="text-sm font-medium text-zinc-200">解绑 MFA（恢复仅密码登录）</p>
-                  <Field label="当前 6 位验证码或恢复码" value={mfaDisableCode} onChange={setMfaDisableCode} placeholder="123456 或 XXXXX-XXXXX" required autoComplete="one-time-code" />
-                  <Btn kind="danger" type="submit">解绑 MFA</Btn>
-                </form>
+                {meRole === "super_admin" ? (
+                  <div className="space-y-3 rounded-xl border border-zinc-800 bg-[#0d1428] p-4">
+                    <p className="text-sm font-medium text-zinc-200">{t.disableTitleSuperAdmin}</p>
+                    <p className="text-sm text-zinc-400">{t.disableNoteSuperAdmin}</p>
+                  </div>
+                ) : (
+                  <form onSubmit={disableMfa} className="space-y-3 rounded-xl border border-zinc-800 bg-[#0d1428] p-4">
+                    <p className="text-sm font-medium text-zinc-200">{t.disableTitle}</p>
+                    <Field label={t.disableCodeLabel} value={mfaDisableCode} onChange={setMfaDisableCode} placeholder={t.disableCodePlaceholder} required autoComplete="one-time-code" />
+                    <Btn kind="danger" type="submit">{t.disableBtn}</Btn>
+                  </form>
+                )}
               </div>
             ) : null}
             <div className="mt-4">
-              <Btn kind="subtle" onClick={() => void revokeOwnSessions()}>撤销自己账号的全部会话</Btn>
-              <p className="mt-2 text-xs text-zinc-500">撤销后所有设备（含当前会话）须重新登录；超级管理员可在“用户与登录”页撤销任一账号的全部会话或 MFA。</p>
+              <Btn kind="subtle" onClick={() => void revokeOwnSessions()}>{t.revokeSessionsBtn}</Btn>
+              <p className="mt-2 text-xs text-zinc-500">{t.revokeSessionsNote}</p>
             </div>
           </>
         )}
       </Section>
-      <Section title="市场行情（首页币价）">
-        <p className="text-xs text-zinc-400">
-          首页币价币种清单与刷新间隔。币种 id 须为 CoinGecko id（如 bitcoin、the-open-network）；未知 id 的币种只会显示“暂无报价”，不会编造价格。
-          清单留空时使用内置默认清单（默认 6 币：BTC / ETH / SOL / TRX / BNB / TON；展开 20 币，见 lib/market.ts）。保存后下一请求即生效。
+      <Section title={t.marketTitle}>
+        <div className="p-4">
+          <p className="text-xs leading-relaxed text-zinc-400">
+          {t.marketDesc}
         </p>
         <div className="mt-3 grid gap-4 lg:grid-cols-2">
           <div>
-            <label className="mb-1.5 block text-sm font-medium text-zinc-200">默认清单（首页默认显示，每行 id,symbol,name）</label>
+            <label className="mb-1.5 block text-sm font-medium text-zinc-200">{t.marketDefaultLabel}</label>
             <textarea
               rows={8}
               value={marketDefault}
               onChange={(e) => setMarketDefault(e.target.value)}
-              placeholder={"bitcoin,BTC,Bitcoin\nethereum,ETH,Ethereum\nsolana,SOL,Solana\n…（留空使用默认清单）"}
+              placeholder="bitcoin,BTC,Bitcoin"
               className="w-full rounded-lg border border-zinc-700 bg-[#0d1428] px-2 py-1.5 font-mono text-sm text-zinc-100 outline-none focus:border-sky-500"
             />
+            <p className="mt-1 font-mono text-xs leading-relaxed text-zinc-500">{t.marketExamplePrefix}<br />bitcoin,BTC,Bitcoin<br />ethereum,ETH,Ethereum<br />solana,SOL,Solana<br />{t.marketExampleDefaultSuffix}</p>
           </div>
           <div>
-            <label className="mb-1.5 block text-sm font-medium text-zinc-200">展开清单（点“展开”后显示，每行 id,symbol,name）</label>
+            <label className="mb-1.5 block text-sm font-medium text-zinc-200">{t.marketExpandedLabel}</label>
             <textarea
               rows={8}
               value={marketExpanded}
               onChange={(e) => setMarketExpanded(e.target.value)}
-              placeholder={"bitcoin,BTC,Bitcoin\n…\ntether,USDT,Tether\nusd-coin,USDC,USD Coin\n…（留空使用默认展开清单）"}
+              placeholder="bitcoin,BTC,Bitcoin"
               className="w-full rounded-lg border border-zinc-700 bg-[#0d1428] px-2 py-1.5 font-mono text-sm text-zinc-100 outline-none focus:border-sky-500"
             />
+            <p className="mt-1 font-mono text-xs leading-relaxed text-zinc-500">{t.marketExamplePrefix}<br />bitcoin,BTC,Bitcoin<br />…<br />tether,USDT,Tether<br />usd-coin,USDC,USD Coin<br />{t.marketExampleExpandedSuffix}</p>
           </div>
         </div>
         <div className="mt-3 flex flex-wrap items-end gap-3">
           <div className="w-48">
-            <Field label="刷新间隔（秒，10–300）" value={marketRefresh} onChange={setMarketRefresh} type="number" />
+            <Field label={t.marketRefreshLabel} value={marketRefresh} onChange={setMarketRefresh} type="number" />
           </div>
-          <Btn disabled={!marketDirty} onClick={saveMarket}>保存市场行情配置{marketDirty ? "（有改动）" : ""}</Btn>
-          {marketDirty ? <span className="text-xs text-amber-300">有未保存的改动（离开页面前会提醒）。</span> : null}
+          <Btn disabled={!marketDirty} onClick={saveMarket}>{t.saveMarketBtn}{marketDirty ? t.dirtySuffix : ""}</Btn>
+          {marketDirty ? <span className="text-xs text-amber-300">{t.dirtyNote}</span> : null}
+        </div>
         </div>
       </Section>
-      <Section title="站内搜索（搜索范围、结果上限与匹配权重）">
-        <p className="text-xs text-zinc-400">
-          站内搜索页（/[locale]/search）搜哪些内容、每组最多返回多少条，以及各匹配项的排序权重（数值越大越优先；匹配规则：精确 &gt; 前缀 &gt; 子串 &gt; 别名 &gt; 子序列 &gt; 容错，权重默认值见各字段括号）。保存后下一请求即生效；非法值拒绝保存并回默认。
+      <Section title={t.searchTitle}>
+        <div className="p-4">
+          <p className="text-xs leading-relaxed text-zinc-400">
+          {t.searchDesc}
         </p>
         <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-3">
           <label className="flex cursor-pointer items-center gap-2 text-sm text-zinc-200">
             <input type="checkbox" checked={searchPlatforms} onChange={(e) => setSearchPlatforms(e.target.checked)} className="h-4 w-4 accent-[#7C5CFF]" />
-            搜平台（Web3 App）
+            {t.searchPlatformsLabel}
           </label>
           <label className="flex cursor-pointer items-center gap-2 text-sm text-zinc-200">
             <input type="checkbox" checked={searchCommunity} onChange={(e) => setSearchCommunity(e.target.checked)} className="h-4 w-4 accent-[#7C5CFF]" />
-            搜趣社区帖子
+            {t.searchCommunityLabel}
           </label>
           <div className="w-40">
-            <Field label="平台结果上限（1–50）" value={searchLimitP} onChange={setSearchLimitP} type="number" />
+            <Field label={t.searchLimitPlatformsLabel} value={searchLimitP} onChange={setSearchLimitP} type="number" />
           </div>
           <div className="w-40">
-            <Field label="帖子结果上限（1–50）" value={searchLimitC} onChange={setSearchLimitC} type="number" />
+            <Field label={t.searchLimitCommunityLabel} value={searchLimitC} onChange={setSearchLimitC} type="number" />
           </div>
-          <Btn disabled={!searchDirty} onClick={saveSearch}>保存搜索配置{searchDirty ? "（有改动）" : ""}</Btn>
-          {searchDirty ? <span className="text-xs text-amber-300">有未保存的改动（离开页面前会提醒）。</span> : null}
+          <Btn disabled={!searchDirty} onClick={saveSearch}>{t.saveSearchBtn}{searchDirty ? t.dirtySuffix : ""}</Btn>
+          {searchDirty ? <span className="text-xs text-amber-300">{t.dirtyNote}</span> : null}
         </div>
         <div className="mt-4 rounded-xl border border-zinc-800 bg-[#0d1428] p-3">
-          <p className="text-sm font-medium text-zinc-200">搜索权重（F3 N12）</p>
-          <p className="mt-1 text-xs text-zinc-400">匹配项权重 0–1000、整串加分 0–10000；数值越大该匹配越靠前。留空或非法值保存时拒绝（不静默回默认）；删除某键可恢复默认值（见括号）。</p>
+          <p className="text-sm font-medium text-zinc-200">{t.weightsTitle}</p>
+          <p className="mt-1 text-xs text-zinc-400">{t.weightsDesc}</p>
           <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {SEARCH_WEIGHT_SETTING_KEYS.map((k) => (
               <Field
                 key={k.field}
-                label={`${k.label}（${k.min}–${k.max}，默认 ${DEFAULT_SEARCH_WEIGHTS[k.field]}）`}
+                label={t.weightField(t.weightLabels[k.field] ?? k.label, k.min, k.max, DEFAULT_SEARCH_WEIGHTS[k.field])}
                 value={searchWeights[k.field] ?? String(DEFAULT_SEARCH_WEIGHTS[k.field])}
                 onChange={(v) => setSearchWeights((x) => ({ ...x, [k.field]: v }))}
                 type="number"
@@ -690,42 +719,41 @@ export default function AdminSettingsPage() {
             ))}
           </div>
         </div>
-      </Section>
-      <Section title="区块链浏览器（交易分页与筛选扫描）">
-        <p className="text-xs text-zinc-400">
-          地址交易列表每页 10 笔。分页上限：结果页与导出接口最多可翻到第几页（默认 10 页，即最新 100 笔；旧上限为 3 页）。
-          筛选扫描页数：带筛选（发送方/接收方/金额/状态/日期）或币种筛选时，服务端一次扫描的页数（默认 10 页，即最新 100 笔），筛选在扫描到的窗口内全量生效，超出窗口的更早历史不在筛选范围内、结果页如实标注。
-          EVM / TON / NEAR / SUI / Aptos / Cosmos / Stellar / Polkadot 适配器暂只返回单页，其扫描窗口为最新 10 笔，范围说明以实际扫描量为准。保存后下一请求即生效。
-        </p>
-        <div className="mt-3 flex flex-wrap items-end gap-3">
-          <div className="w-40">
-            <Field label="交易分页上限（页，1–50）" value={explorerMaxPages} onChange={setExplorerMaxPages} type="number" />
-          </div>
-          <div className="w-40">
-            <Field label="筛选扫描页数（页，1–50）" value={explorerScanPages} onChange={setExplorerScanPages} type="number" />
-          </div>
-          <Btn disabled={!explorerDirty} onClick={saveExplorer}>保存浏览器配置{explorerDirty ? "（有改动）" : ""}</Btn>
-          {explorerDirty ? <span className="text-xs text-amber-300">有未保存的改动（离开页面前会提醒）。</span> : null}
         </div>
       </Section>
-      <Section title="图片上传（R2 对象存储）">
-        <p className="text-xs text-zinc-400">
-          帖子、文章封面与广告素材的本地直传配置：文件存 R2 桶 jb8-ai-uploads（绑定 UPLOADS），元数据存 D1 uploads 表（migration-042）。
-          桶须先在 Cloudflare Dashboard 启用 R2 后创建，未建桶时上传接口报 503；单文件上限与类型以后台此处为准，服务端按文件头魔数校验、不只看扩展名。
-          上传限流按用户计数（每小时/每日），不存原始 IP。保存后下一请求即生效。
+      <Section title={t.explorerTitle}>
+        <div className="p-4">
+          <p className="text-xs leading-relaxed text-zinc-400">
+          {t.explorerDesc}
         </p>
         <div className="mt-3 flex flex-wrap items-end gap-3">
           <div className="w-40">
-            <Field label="单文件上限（MB，1–20）" value={uploadMaxMB} onChange={setUploadMaxMB} type="number" />
+            <Field label={t.explorerMaxLabel} value={explorerMaxPages} onChange={setExplorerMaxPages} type="number" />
           </div>
           <div className="w-40">
-            <Field label="每小时上限（次，1–1000）" value={uploadHour} onChange={setUploadHour} type="number" />
+            <Field label={t.explorerScanLabel} value={explorerScanPages} onChange={setExplorerScanPages} type="number" />
+          </div>
+          <Btn disabled={!explorerDirty} onClick={saveExplorer}>{t.saveExplorerBtn}{explorerDirty ? t.dirtySuffix : ""}</Btn>
+          {explorerDirty ? <span className="text-xs text-amber-300">{t.dirtyNote}</span> : null}
+        </div>
+        </div>
+      </Section>
+      <Section title={t.uploadTitle}>
+        <p className="text-xs text-zinc-400">
+          {t.uploadDesc}
+        </p>
+        <div className="mt-3 flex flex-wrap items-end gap-3">
+          <div className="w-40">
+            <Field label={t.uploadMaxLabel} value={uploadMaxMB} onChange={setUploadMaxMB} type="number" />
           </div>
           <div className="w-40">
-            <Field label="每日上限（次，1–10000）" value={uploadDay} onChange={setUploadDay} type="number" />
+            <Field label={t.uploadHourLabel} value={uploadHour} onChange={setUploadHour} type="number" />
           </div>
-          <Btn disabled={!uploadDirty} onClick={saveUpload}>保存上传配置{uploadDirty ? "（有改动）" : ""}</Btn>
-          {uploadDirty ? <span className="text-xs text-amber-300">有未保存的改动（离开页面前会提醒）。</span> : null}
+          <div className="w-40">
+            <Field label={t.uploadDayLabel} value={uploadDay} onChange={setUploadDay} type="number" />
+          </div>
+          <Btn disabled={!uploadDirty} onClick={saveUpload}>{t.saveUploadBtn}{uploadDirty ? t.dirtySuffix : ""}</Btn>
+          {uploadDirty ? <span className="text-xs text-amber-300">{t.dirtyNote}</span> : null}
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-3">
           {UPLOAD_MIME_OPTIONS.map((o) => (
@@ -741,39 +769,39 @@ export default function AdminSettingsPage() {
           ))}
         </div>
         <p className="mt-3 text-xs text-zinc-400">
-          存储用量：
+          {t.storageUsagePrefix}
           {uploadStats
-            ? `共 ${uploadStats.totalCount} 个文件、${(uploadStats.totalBytes / 1024).toFixed(1)} KB` +
+            ? t.storageUsage(uploadStats.totalCount, (uploadStats.totalBytes / 1024).toFixed(1)) +
               (uploadStats.byPurpose.length > 0
-                ? `（${uploadStats.byPurpose.map((p) => `${p.purpose} ${p.count} 个/${(p.bytes / 1024).toFixed(1)} KB`).join("、")}）`
+                ? t.storageUsagePurposes(uploadStats.byPurpose.map((p) => t.storageUsagePurposeItem(p.purpose, p.count, (p.bytes / 1024).toFixed(1))))
                 : "")
-            : "暂不可用（请先应用 migration-042，或检查 /api/admin/uploads/stats）。"}
+            : t.storageUnavailable}
         </p>
       </Section>
-      <Section title="底部浮条（关闭记忆与每日上限）">
+      <Section title={t.floatingTitle}>
         <p className="text-xs text-zinc-400">
-          关闭浮条后多少天内不再出现、同一用户每天最多看到浮条几次；留空按默认值（关闭记忆 7 天、每天 3 次），非法值同样回落默认值，不报错。
+          {t.floatingDesc}
         </p>
         <p className="mt-2 text-xs text-amber-300/90">
-          注意：下方按钮保存的是本页全部未保存的配置（通用配置项与市场、搜索、浏览器、上传各分区），不只保存浮条两项；各分区也可点各自的保存按钮单独保存。
+          {t.floatingNote}
         </p>
         <div className="mt-3 flex flex-wrap items-end gap-3">
           <div className="w-56">
-            <Field label="底部浮条关闭记忆天数（1–30，默认 7）" value={drafts["floating_ad_dismiss_days"] ?? ""} onChange={(v) => setDrafts((x) => ({ ...x, floating_ad_dismiss_days: v }))} type="number" hint="关闭浮条后多少天内不再出现；留空/非法值按 7 天" />
+            <Field label={t.floatingDismissLabel} value={drafts["floating_ad_dismiss_days"] ?? ""} onChange={(v) => setDrafts((x) => ({ ...x, floating_ad_dismiss_days: v }))} type="number" hint={t.floatingDismissHint} />
           </div>
           <div className="w-56">
-            <Field label="底部浮条每日每用户上限（≥1，默认 3）" value={drafts["floating_ad_freq_cap_per_day"] ?? ""} onChange={(v) => setDrafts((x) => ({ ...x, floating_ad_freq_cap_per_day: v }))} type="number" hint="同一用户每天最多看到浮条的次数；留空按 3 次" />
+            <Field label={t.floatingFreqLabel} value={drafts["floating_ad_freq_cap_per_day"] ?? ""} onChange={(v) => setDrafts((x) => ({ ...x, floating_ad_freq_cap_per_day: v }))} type="number" hint={t.floatingFreqHint} />
           </div>
-          <Btn disabled={!dirty} onClick={saveAll}>保存全部配置{dirty ? "（有改动）" : ""}</Btn>
+          <Btn disabled={!dirty} onClick={saveAll}>{t.saveAllConfigBtn}{dirty ? t.dirtySuffix : ""}</Btn>
         </div>
       </Section>
-      <Section title="配置项">
+      <Section title={t.configTitle}>
         {loadErr ? (
           <ErrorState text={loadErr} onRetry={load} />
         ) : (
           <Table
             loading={loading}
-            headers={["配置项", "当前值", "更新时间"]}
+            headers={[t.configHeaderKey, t.configHeaderValue, t.configHeaderUpdated]}
             rows={(items ?? []).map((s) => [
             <code key="k" className="text-xs text-sky-300">{s.key}</code>,
             <input
@@ -788,19 +816,19 @@ export default function AdminSettingsPage() {
         )}
       </Section>
       <div className="mt-4 flex flex-wrap items-center gap-2">
-        <Btn disabled={!dirty} onClick={saveAll}>保存全部修改{dirty ? "（有改动）" : ""}</Btn>
+        <Btn disabled={!dirty} onClick={saveAll}>{t.saveAllChangesBtn}{dirty ? t.dirtySuffix : ""}</Btn>
         {dirty ? (
-          <Btn kind="ghost" onClick={discardAll}>放弃更改</Btn>
+          <Btn kind="ghost" onClick={discardAll}>{t.discardChanges}</Btn>
         ) : null}
-        {dirty ? <span className="text-xs text-amber-300">有未保存的改动（离开页面前会提醒）。</span> : null}
+        {dirty ? <span className="text-xs text-amber-300">{t.dirtyNote}</span> : null}
       </div>
       <form onSubmit={addKey} className="mt-8 grid gap-3 rounded-xl border border-zinc-800 bg-[#111a30] p-4 sm:grid-cols-3">
-        <Field label="新增配置键（小写字母/数字/下划线）" value={newKey} onChange={setNewKey} required />
-        <Field label="值" value={newValue} onChange={setNewValue} />
-        <div className="flex items-end"><Btn type="submit">新增配置项</Btn></div>
+        <Field label={t.addKeyLabel} value={newKey} onChange={setNewKey} required />
+        <Field label={t.addValueLabel} value={newValue} onChange={setNewValue} />
+        <div className="flex items-end"><Btn type="submit">{t.addBtn}</Btn></div>
       </form>
       <p className="mt-4 text-sm text-zinc-400">
-        密钥只放服务端环境变量：SUPABASE_SERVICE_ROLE_KEY、各类 API Key 与 OAuth Secret 绝不写入前端代码或提交到仓库，见 .env.example。
+        {t.secretsNote}
       </p>
     </div>
   );

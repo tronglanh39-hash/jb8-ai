@@ -22,15 +22,22 @@ export default function CheckinCard({
   locale,
   loadingText,
   labels,
+  initialAuthed,
 }: {
   locale: string;
   loadingText?: string;
   /** 服务端父级从字典 community 组取词后传入；未传时用英文兜底。 */
   labels?: Partial<CommunityLabels>;
+  /**
+   * 服务端已知的登录态（2026-12-01 走查修复⑤）：父级用 getSessionUser
+   * 读会话后传入；false 时首屏直接渲染登录链接，不先闪“加载中…”；
+   * 未传时默认 true（旧行为，仍等 /api/community/checkin 的 401 回包）。
+   */
+  initialAuthed?: boolean;
 }) {
   const L = { ...DEFAULT_COMMUNITY_LABELS_EN, ...labels };
   const [status, setStatus] = useState<Status | null>(null);
-  const [authed, setAuthed] = useState(true);
+  const [authed, setAuthed] = useState(initialAuthed ?? true);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   // 登录回跳（P1 C-1 同款）：未登录点签到登录后回到当前社区页。

@@ -10,7 +10,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it, vi, afterEach, beforeAll } from "vitest";
 import { getOAuthProviderStatus } from "@/lib/oauth-providers";
-import { getAccountPointsSummary, todayStr } from "@/lib/community";
+import { getAccountPointsSummary, todayStr } from "@/lib/user-points";
 import {
   parseLocalizedText,
   encodeLocalizedText,
@@ -92,16 +92,29 @@ describe("N01 OAuth 配置状态（只读布尔，绝不暴露密钥）", () => 
     expect(readLocale("zh-CN").login?.oauthNotConfigured).toBe("未配置");
   });
 
-  it("登录页接线：按钮状态走 getOAuthProviderStatus，未配置标注 oauth_not_configured", () => {
-    const src = readSource("app/[locale]/login/page.tsx");
-    expect(src).toContain("getOAuthProviderStatus");
-    expect(src).toContain('ov("auth", "oauth_not_configured"');
-    // 已配置时渲染为真实 OAuth 跳转链接（next/link；目标为授权发起接口，
-    // 非页面路由，Link 会作整页导航到提供商授权页）。
-    expect(src).toContain('href="/api/auth/google"');
-    expect(src).toContain('href="/api/auth/telegram"');
-    expect(src).toContain("oauth.google ?");
-    expect(src).toContain("oauth.telegram ?");
+  it("登录页接线：按钮状态走 getOAuthLoginStatus（配置 AND 回调就绪），回调 501 时入口下线", () => {
+    // 2026-12-02 前端 P1：回调返回 501，登录入口已下线。旧断言按按钮在
+    // page.tsx 内联渲染时写的，现按钮在 AuthForms（account/client.tsx）
+    // 内、page.tsx 只传就绪状态，故按新接线断言。
+    const loginSrc = readSource("app/[locale]/login/page.tsx");
+    expect(loginSrc).toContain("getOAuthLoginStatus");
+    expect(loginSrc).not.toContain("getOAuthProviderStatus");
+    expect(loginSrc).toContain("oauth={oauth}");
+    // 门：配置 AND 回调就绪才为 true；回调未实现时恒 false。
+    const providersSrc = readSource("lib/oauth-providers.ts");
+    expect(providersSrc).toContain("OAUTH_CALLBACK_READY = false");
+    expect(providersSrc).toContain("getOAuthLoginStatus");
+    // AuthForms：就绪时才渲染授权入口，未就绪时整块不渲染、只留说明文案。
+    const formsSrc = readSource("app/[locale]/account/client.tsx");
+    expect(formsSrc).toContain('href="/api/auth/google"');
+    expect(formsSrc).toContain('href="/api/auth/telegram"');
+    expect(formsSrc).toContain("oauth.google || oauth.telegram");
+    // 账号安全区绑定入口同样只在就绪时给链接，未就绪时给“暂不可用/未配置”。
+    const accountSrc = readSource("app/[locale]/account/page.tsx");
+    expect(accountSrc).toContain("oauthLogin.google ?");
+    expect(accountSrc).toContain("oauthLogin.telegram ?");
+    expect(accountSrc).toContain("googleUnavailable");
+    expect(accountSrc).toContain("telegramUnavailable");
   });
   it("用户中心接线：绑定入口与配置状态文案齐全", () => {
     const src = readSource("app/[locale]/account/page.tsx");

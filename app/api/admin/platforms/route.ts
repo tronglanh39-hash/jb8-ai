@@ -80,7 +80,7 @@ function validate(body: Record<string, unknown>): string | null {
 
 /** POST /api/admin/platforms — 新增平台（排序冲突自动顺移同分类其他项）。 */
 export async function POST(req: Request) {
-  const g = await guard("platforms");
+  const g = await guard("platforms", "write");
   if ("res" in g) return g.res;
   const body = await parseBody(req);
   if (!body) return fail("VALIDATION", "请求体须为 JSON 对象", 400);

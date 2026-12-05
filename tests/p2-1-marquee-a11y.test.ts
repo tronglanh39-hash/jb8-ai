@@ -3,25 +3,27 @@ import fs from "node:fs";
 import path from "node:path";
 
 /**
- * P2-1 跑马灯无障碍化回归测试（2026-11-30）：
- *  1) 复制列表仅视觉存在：aria-hidden="true" + 复制卡片链接 tabIndex={-1}，
- *     读屏与键盘都只遇到一份平台链接；
- *  2) 悬停暂停动画（:hover），键盘 Tab 进轨道时同样暂停（:focus-within）；
- *  3) prefers-reduced-motion 下动画停止、静态展示，且轨道可横向滚动、
- *     去掉淡出遮罩——全部平台仍可触达，不消失、不错位。
- * 本文件只做静态断言；真实浏览器行为见 docs/screenshots-p2/p2-1/*-probe.json。
+ * 静态轨道回归测试（2026-12-01 首页卡顿修复 home-lag，取代跑马灯 P2-1）：
+ *  1) 单份列表：不再渲染复制列表，读屏与键盘只遇到一份平台链接；
+ *  2) 默认静止：globals.css / rtl.css 里不再有 marquee 动画，卡片点按时
+ *     位置稳定，不点错（此前跑马灯在点击瞬间把卡片移出指针下方，
+ *     mousedown 与 mouseup 落在两张不同卡片上，点击丢失/点错）；
+ *  3) 手动滚动：轨道全端 overflow-x-auto + 两侧箭头按钮（scrollBy），
+ *     滚动贴合卡片边界；
+ *  4) prefers-reduced-motion 下箭头/滑动不做平滑滚动。
+ * 本文件只做静态断言；真实浏览器行为由主会话做云端浏览器复测。
  */
 const root = process.cwd();
 const read = (p: string) => fs.readFileSync(path.join(root, p), "utf8");
 
-describe("跑马灯复制列表只读一份（P2-1）", () => {
-  it("复制列表容器有 aria-hidden，复制卡片链接移出 Tab 顺序", () => {
+describe("静态轨道：单份列表（home-lag）", () => {
+  it("LogoTrack 只渲染一次 platforms.map，无复制列表、无 decorative 副本", () => {
     const track = read("components/LogoTrack.tsx");
-    expect(track).toContain('aria-hidden="true"');
-    expect(track).toContain("tabIndex={decorative ? -1 : undefined}");
-    expect(track).toContain("decorative");
-    // 复制列表渲染时传 decorative，第一份列表不传。
-    expect(track).toMatch(/aria-hidden="true"[\s\S]*?decorative\n/);
+    expect(track.match(/platforms\.map\(/g) ?? []).toHaveLength(1);
+    expect(track).not.toContain("decorative");
+    // aria-hidden 只剩两处：两个箭头按钮里的装饰性箭头字形；不再有
+    // 屏蔽读屏的复制列表容器。
+    expect(track.match(/aria-hidden="true"/g) ?? []).toHaveLength(2);
   });
 
   it("LogoTrack 只在首页使用，九语言 / RTL 共用同一组件", () => {
@@ -30,31 +32,45 @@ describe("跑马灯复制列表只读一份（P2-1）", () => {
   });
 });
 
-describe("跑马灯悬停与键盘暂停（P2-1）", () => {
-  it("globals.css 里 :hover 与 :focus-within 都暂停 marquee 动画", () => {
+describe("静态轨道：默认静止，无 marquee 动画（home-lag）", () => {
+  it("globals.css 与 rtl.css 不再含 marquee 动画", () => {
+    expect(read("app/globals.css")).not.toContain("marquee");
+    expect(read("app/[locale]/rtl.css")).not.toContain("marquee");
+    expect(read("app/globals.css")).not.toContain("@keyframes marquee");
+    expect(read("app/globals.css")).not.toContain("animation: marquee");
+  });
+
+  it("滚动贴合卡片边界：.logo-track 有 scroll-snap-type", () => {
     const css = read("app/globals.css");
-    expect(css).toContain(".logo-track:hover .track-inner");
-    expect(css).toContain(".logo-track:focus-within .track-inner");
-    expect(css).toContain("animation-play-state: paused");
-    expect(css).toContain("animation: marquee 60s linear infinite");
+    expect(css).toContain(".logo-track {");
+    expect(css).toContain("scroll-snap-type: x proximity");
   });
 });
 
-describe("跑马灯 prefers-reduced-motion 静态展示（P2-1）", () => {
-  it("减动效下 marquee 动画关闭", () => {
-    const css = read("app/globals.css");
-    expect(css).toContain("@media (prefers-reduced-motion: reduce)");
-    expect(css).toMatch(
-      /@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.logo-track \.track-inner \{\s*animation: none;/,
-    );
+describe("静态轨道：手动滚动 + 箭头（home-lag）", () => {
+  it("轨道全端 overflow-x-auto，箭头用 scrollBy 滚动一屏、到头禁用", () => {
+    const track = read("components/LogoTrack.tsx");
+    expect(track).toContain("overflow-x-auto");
+    expect(track).toContain("scrollBy");
+    expect(track).toContain('aria-label="Scroll partners backward"');
+    expect(track).toContain('aria-label="Scroll partners forward"');
+    expect(track).toContain("disabled={!canPrev}");
+    expect(track).toContain("disabled={!canNext}");
   });
 
-  it("减动效下桌面 LTR 轨道可横向滚动、去掉淡出遮罩，内容不被裁掉", () => {
+  it("桌面 LTR 下轨道可横向滚动、两侧淡出遮罩保留", () => {
+    const css = read("app/[locale]/rtl.css");
+    expect(css).toContain('[dir="ltr"] .logo-track.h-scroll');
+    expect(css).toContain("overflow-x: auto");
+    expect(css).toContain("mask-image: linear-gradient(");
+  });
+});
+
+describe("静态轨道 prefers-reduced-motion（home-lag）", () => {
+  it("减动效下箭头/滑动不做平滑滚动", () => {
     const css = read("app/[locale]/rtl.css");
     const reduced = css.slice(css.indexOf("@media (prefers-reduced-motion: reduce)"));
-    expect(reduced).toContain('[dir="ltr"] .logo-track.h-scroll');
-    expect(reduced).toContain("overflow-x: auto");
-    expect(reduced).toContain("-webkit-mask-image: none");
-    expect(reduced).toContain("mask-image: none");
+    expect(reduced).toContain(".h-scroll");
+    expect(reduced).toContain("scroll-behavior: auto");
   });
 });

@@ -265,7 +265,7 @@ function validateInput(b: Record<string, unknown>): TextInput | { error: string 
  * 关键文案（footer.risk_notice、footer.copyright）发布须超级管理员确认：非 super_admin 只能存草稿。
  */
 export async function POST(req: Request) {
-  const g = await guard("translations");
+  const g = await guard("translations", "write");
   if ("res" in g) return g.res;
   const body = await parseBody(req);
   if (!body) return fail("VALIDATION", "请求体须为 JSON 对象", 400);
@@ -310,7 +310,7 @@ export async function POST(req: Request) {
 
 /** DELETE /api/admin/texts?page&key&locale — 删除一条文案（记审计）。 */
 export async function DELETE(req: Request) {
-  const g = await guard("translations");
+  const g = await guard("translations", "write");
   if ("res" in g) return g.res;
   const sp = new URL(req.url).searchParams;
   const page = asStr(sp.get("page"));

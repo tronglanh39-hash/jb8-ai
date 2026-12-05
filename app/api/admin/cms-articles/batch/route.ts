@@ -26,7 +26,7 @@ async function hasPublishedTranslation(db: D1Like, id: string): Promise<boolean>
 
 /** POST /api/admin/cms-articles/batch — 批量发布/归档/转草稿，返回逐条结果。 */
 export async function POST(req: Request) {
-  const g = await guard("articles");
+  const g = await guard("articles", "write");
   if ("res" in g) return g.res;
   const body = await parseBody(req);
   if (!body) return fail("VALIDATION", "请求体须为 JSON 对象", 400);

@@ -17,15 +17,19 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   detectQuery20,
+  isChainId20,
   knownTokenContract,
   matchChainsForQuery,
   resolveKnownToken,
   type ChainId20,
   type QueryType20,
 } from "@/lib/chains/types";
+import { cleanExplorerInput, validCandidateChains } from "@/lib/chains/validate";
 
 export const HISTORY_STORAGE_KEY = "jb8-explorer-search-history-v1";
 export const MAX_HISTORY_ITEMS = 10;
+/** 上次所选链（区块高度默认用它；只存本设备，不上传）。 */
+export const LAST_CHAIN_STORAGE_KEY = "jb8-explorer-last-chain-v1";
 /** 移动端联想建议先给条数（OKLink/E-2 验收：3–4 条），多余的可展开。 */
 export const SUGGESTION_LIMIT = 4;
 /** 提交后导航未完成的超时提示阈值（与首页单链 12s 查询预算一致）。 */
@@ -85,6 +89,14 @@ export interface SearchSuggestionsLabels {
   removeItem: string;
   supportedChains: string;
   clearFilters: string;
+  /** 自动识别新增文案（可选：首页未传时用英文默认值，不改首页文件）。 */
+  advancedOptions?: string;
+  /** 含 {count} 占位符，如 "Checking {count} chains…"。 */
+  checkingChains?: string;
+  probeNotFound?: string;
+  probeManualHint?: string;
+  probeTimedOut?: string;
+  probeFoundOn?: string;
 }
 
 export interface SearchSuggestionsProps {
@@ -232,6 +244,43 @@ function writeHistory(entries: SearchHistoryEntry[]): void {
   }
 }
 
+/** 上次所选链（区块高度默认用它；非法值忽略）。 */
+export function readLastChain(): string {
+  if (typeof window === "undefined") return "";
+  try {
+    const v = window.localStorage.getItem(LAST_CHAIN_STORAGE_KEY) ?? "";
+    return isChainId20(v) ? v : "";
+  } catch {
+    return "";
+  }
+}
+
+function writeLastChain(chain: string): void {
+  if (typeof window === "undefined" || !isChainId20(chain)) return;
+  try {
+    window.localStorage.setItem(LAST_CHAIN_STORAGE_KEY, chain);
+  } catch {
+    // 忽略存储异常。
+  }
+}
+
+/** 多链探测面板状态（先返回的先展示）。 */
+export interface ProbeChainState {
+  chain: ChainId20;
+  status: string;
+}
+
+export interface ProbePanelState {
+  q: string;
+  type: QueryType20;
+  candidates: ChainId20[];
+  total: number;
+  done: boolean;
+  results: ProbeChainState[];
+  found: ChainId20[];
+  timedOut: string[];
+}
+
 export function SearchSuggestions({ locale, chains, preselectedChain, labels }: SearchSuggestionsProps) {
   const router = useRouter();
   const [query, setQuery] = useState("");
@@ -242,14 +291,25 @@ export function SearchSuggestions({ locale, chains, preselectedChain, labels }: 
   const [searching, setSearching] = useState(false);
   const [timedOut, setTimedOut] = useState(false);
   const [expanded, setExpanded] = useState(false);
+  const [probe, setProbe] = useState<ProbePanelState | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const timerRef = useRef<number | null>(null);
   const pendingHrefRef = useRef<string | null>(null);
+  const probeAbortRef = useRef<AbortController | null>(null);
+
+  // 自动识别新增文案：首页未传时用英文默认值（不改首页文件）。
+  const advancedOptionsLabel = labels.advancedOptions ?? "Advanced options";
+  const checkingChainsLabel = labels.checkingChains ?? "Checking {count} chains…";
+  const probeNotFoundLabel = labels.probeNotFound ?? "No results found on the checked chains.";
+  const probeManualHintLabel = labels.probeManualHint ?? "Choose a chain to try manually:";
+  const probeTimedOutLabel = labels.probeTimedOut ?? "Some chains timed out and were skipped.";
+  const probeFoundOnLabel = labels.probeFoundOn ?? "Found on:";
 
   useEffect(() => {
     return () => {
       if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+      probeAbortRef.current?.abort();
     };
   }, []);
 
@@ -275,17 +335,28 @@ export function SearchSuggestions({ locale, chains, preselectedChain, labels }: 
     [labels.typeAddress, labels.typeTx, labels.typeBlock, labels.typeToken],
   );
 
+  // 建议下拉按清洗后的输入算（粘贴带空格/换行时与提交行为一致）。
+  const cleanedInput = cleanExplorerInput(query);
   const trimmed = query.trim();
   const group = useMemo(
-    () => (trimmed ? buildExplorerSuggestions(trimmed, locale, chains) : null),
-    [trimmed, locale, chains],
+    () => (cleanedInput ? buildExplorerSuggestions(cleanedInput, locale, chains) : null),
+    [cleanedInput, locale, chains],
   );
-  const isTokenName = useMemo(() => resolveKnownToken(trimmed) !== null, [trimmed]);
+  const isTokenName = useMemo(() => resolveKnownToken(cleanedInput) !== null, [cleanedInput]);
+  // 校验和失败（如 EIP-55 大小写不符、base58check 错）：格式正则能过、
+  // 但没有一条链校验通过——按格式错误提示，不给建议卡片。
+  const checksumFailed = useMemo(() => {
+    if (!cleanedInput || !group) return false;
+    const detected = detectQuery20(cleanedInput);
+    if (!detected || (detected.type !== "address" && detected.type !== "token")) return false;
+    if (detected.type === "token" && resolveKnownToken(cleanedInput)) return false;
+    return validCandidateChains(cleanedInput, detected.type, chains.map((c) => c.id)).length === 0;
+  }, [cleanedInput, group, chains]);
   const visibleSuggestions = useMemo(() => {
     if (!group) return [];
     return expanded ? group.suggestions : group.suggestions.slice(0, SUGGESTION_LIMIT);
   }, [group, expanded]);
-  const invalid = trimmed.length > 0 && group === null;
+  const invalid = trimmed.length > 0 && (group === null || checksumFailed);
   const chainChips = useMemo(() => {
     const names: string[] = [];
     for (const s of visibleSuggestions) {
@@ -310,6 +381,7 @@ export function SearchSuggestions({ locale, chains, preselectedChain, labels }: 
     if (timerRef.current !== null) window.clearTimeout(timerRef.current);
     pendingHrefRef.current = href;
     saveHistory({ ...entry, ts: Date.now() });
+    if (entry.chain) writeLastChain(entry.chain);
     setSearching(true);
     setTimedOut(false);
     setOpen(false);
@@ -344,8 +416,109 @@ export function SearchSuggestions({ locale, chains, preselectedChain, labels }: 
     setTimedOut(false);
   };
 
+  /**
+   * 多候选链并行探测：调 /api/blockchain/probe（SSE 流），每条链出结果
+   * 即在面板里展示；只有一条有数据就直接跳转，多条有数据就留面板让
+   * 用户选链，都没有就提示未找到并给手动选链入口。探测失败/限流时
+   * 回落到手动选链面板，不阻塞用户。
+   */
+  const runProbe = async (q: string, type: QueryType20, candidates: ChainId20[]): Promise<void> => {
+    probeAbortRef.current?.abort();
+    const controller = new AbortController();
+    probeAbortRef.current = controller;
+    setProbe({ q, type, candidates, total: candidates.length, done: false, results: [], found: [], timedOut: [] });
+    setOpen(true);
+    setExpanded(false);
+    setActiveIndex(-1);
+    setSearching(true);
+    setTimedOut(false);
+    try {
+      const res = await fetch("/api/blockchain/probe", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ q, type, chains: candidates }),
+        signal: controller.signal,
+      });
+      if (!res.ok) {
+        // 400（格式无效）/ 429（限流）：回落手动选链面板。
+        setProbe(null);
+        setSearching(false);
+        setOpen(true);
+        return;
+      }
+      const contentType = res.headers.get("content-type") ?? "";
+      if (contentType.includes("application/json")) {
+        const data = (await res.json()) as { single?: ChainId20 };
+        if (data.single) {
+          navigate(buildResultHref(locale, { q, chain: data.single, type }), { q, chain: data.single, type });
+        } else {
+          setProbe(null);
+          setSearching(false);
+        }
+        return;
+      }
+      const reader = res.body?.getReader();
+      if (!reader) {
+        setProbe(null);
+        setSearching(false);
+        return;
+      }
+      const decoder = new TextDecoder();
+      let buffer = "";
+      let finished = false;
+      while (!finished) {
+        const { value, done: streamDone } = await reader.read();
+        if (streamDone) break;
+        buffer += decoder.decode(value, { stream: true });
+        const parts = buffer.split("\n\n");
+        buffer = parts.pop() ?? "";
+        for (const part of parts) {
+          const line = part.trim();
+          if (!line.startsWith("data:")) continue;
+          let evt: unknown;
+          try {
+            evt = JSON.parse(line.slice(5).trim());
+          } catch {
+            continue;
+          }
+          const e = evt as {
+            event?: string;
+            chain?: ChainId20;
+            status?: string;
+            found?: ChainId20[];
+            timedOut?: string[];
+          };
+          if (e.event === "chain" && e.chain) {
+            const next: ProbeChainState = { chain: e.chain, status: e.status ?? "" };
+            setProbe((prev) =>
+              prev
+                ? { ...prev, results: [...prev.results.filter((r) => r.chain !== next.chain), next] }
+                : prev,
+            );
+          } else if (e.event === "done") {
+            finished = true;
+            const found = (e.found ?? []) as ChainId20[];
+            const timedOutChains = (e.timedOut ?? []) as string[];
+            setProbe((prev) => (prev ? { ...prev, done: true, found, timedOut: timedOutChains } : prev));
+            setSearching(false);
+            if (found.length === 1) {
+              navigate(buildResultHref(locale, { q, chain: found[0], type }), { q, chain: found[0], type });
+            }
+            // 0 条或多条：留在面板里展示（多条给选链列表，0 条给未找到 + 手动选链）。
+          }
+        }
+      }
+    } catch {
+      if (!controller.signal.aborted) {
+        setProbe(null);
+        setSearching(false);
+      }
+    }
+  };
+
   const submitQuery = (rawQ: string, selectedChain: string): void => {
-    const q = normalizeExplorerQuery(rawQ);
+    // 先清洗（去全部空格/换行），再去区块高度的千分位分隔符。
+    const q = normalizeExplorerQuery(cleanExplorerInput(rawQ));
     if (!q) {
       setOpen(true);
       inputRef.current?.focus();
@@ -382,15 +555,44 @@ export function SearchSuggestions({ locale, chains, preselectedChain, labels }: 
       }
       return;
     }
-    const targetChain = selectedChain || detected.chain || "";
-    navigate(
-      buildResultHref(locale, {
-        q,
-        chain: (targetChain || null) as ChainId20 | null,
-        type: detected.type,
-      }),
-      { q, chain: targetChain, type: detected.type },
-    );
+    // 纯数字（区块高度）：默认用上次所选链；没有则不猜链，结果页给选链入口。
+    if (detected.type === "block") {
+      const targetChain = selectedChain || readLastChain();
+      navigate(
+        buildResultHref(locale, {
+          q,
+          chain: (targetChain || null) as ChainId20 | null,
+          type: "block",
+        }),
+        { q, chain: targetChain, type: "block" },
+      );
+      return;
+    }
+    // 手动选了链：直接按所选链走，不探测。
+    if (selectedChain) {
+      navigate(
+        buildResultHref(locale, { q, chain: selectedChain as ChainId20, type: detected.type }),
+        { q, chain: selectedChain, type: detected.type },
+      );
+      return;
+    }
+    // 自动识别：按格式 + 校验和收窄候选链。
+    const candidates = validCandidateChains(q, detected.type, chains.map((c) => c.id));
+    if (candidates.length === 0) {
+      // 格式正则能过但校验和全灭（如 EIP-55 大小写不符）：显示格式错误提示。
+      setProbe(null);
+      setOpen(true);
+      return;
+    }
+    if (candidates.length === 1) {
+      navigate(
+        buildResultHref(locale, { q, chain: candidates[0], type: detected.type }),
+        { q, chain: candidates[0], type: detected.type },
+      );
+      return;
+    }
+    // 多候选链：并行探测，哪条有数据去哪条。
+    void runProbe(q, detected.type, candidates);
   };
 
   const onSubmit = (e: React.FormEvent<HTMLFormElement>): void => {
@@ -399,7 +601,7 @@ export function SearchSuggestions({ locale, chains, preselectedChain, labels }: 
   };
 
   const activateSuggestion = (s: ExplorerSuggestion): void => {
-    navigate(s.href, { q: trimmed, chain: s.chain ?? "", type: s.type });
+    navigate(s.href, { q: s.value, chain: s.chain ?? "", type: s.type });
   };
 
   const onInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>): void => {
@@ -464,29 +666,18 @@ export function SearchSuggestions({ locale, chains, preselectedChain, labels }: 
 
   return (
     <div ref={containerRef} className="relative">
-      <form action={`/${locale}/explorer/result`} method="get" onSubmit={onSubmit} className="mt-4 flex flex-wrap gap-2" role="search">
-        <label htmlFor="explorer-chain" className="sr-only">
-          {labels.chainLabel}
-        </label>
-        <select
-          id="explorer-chain"
-          name="chain"
-          value={chain}
-          onChange={(e) => setChain(e.target.value)}
-          className="rounded-full border border-white/15 bg-white/[0.04] px-4 py-3 text-sm text-slate-100 outline-none focus:border-violet-400"
-          aria-label={labels.chainLabel}
-        >
-          <option value="">{labels.autoLabel}</option>
-          {chains.map((meta) => (
-            <option key={meta.id} value={meta.id}>
-              {meta.name} ({meta.symbol})
-            </option>
-          ))}
-        </select>
+      <form action={`/${locale}/explorer/result`} method="get" onSubmit={onSubmit} className="mt-6 flex flex-wrap items-stretch gap-3" role="search">
         <div className="relative min-w-0 flex-1">
           <label htmlFor="explorer-q" className="sr-only">
             {labels.searchLabel}
           </label>
+          {/* 2026-12-02 搜索条上移：装饰性放大镜图标（aria-hidden，不参与交互逻辑）。 */}
+          <span aria-hidden="true" className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-violet-300">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="11" cy="11" r="7" />
+              <line x1="21" y1="21" x2="16.5" y2="16.5" />
+            </svg>
+          </span>
           <input
             ref={inputRef}
             id="explorer-q"
@@ -513,7 +704,7 @@ export function SearchSuggestions({ locale, chains, preselectedChain, labels }: 
             aria-controls="explorer-search-panel"
             aria-activedescendant={activeId}
             aria-invalid={invalid}
-            className="ltr-field w-full min-w-0 rounded-full border border-white/15 bg-white/[0.04] px-4 py-3 pr-11 text-base text-slate-100 outline-none placeholder:text-slate-500 focus:border-violet-400"
+            className="ltr-field w-full min-w-0 rounded-full border border-violet-400/50 bg-white/[0.04] px-4 py-3.5 pr-11 pl-12 text-base font-medium text-slate-100 shadow-[0_0_0_1px_rgba(139,92,246,0.15),0_8px_30px_rgba(139,92,246,0.12)] outline-none placeholder:text-slate-500 focus:border-violet-400 focus:ring-2 focus:ring-violet-500/40 sm:py-4 sm:text-lg"
           />
           {query && (
             <button
@@ -535,10 +726,44 @@ export function SearchSuggestions({ locale, chains, preselectedChain, labels }: 
         <button
           type="submit"
           disabled={searching}
-          className="rounded-full bg-violet-500/90 px-5 py-3 text-sm font-semibold text-white transition hover:bg-violet-400 disabled:opacity-60 max-sm:w-full"
+          className="rounded-full bg-violet-500/90 px-6 py-3.5 text-base font-bold text-white shadow-lg shadow-violet-500/30 transition hover:bg-violet-400 disabled:opacity-60 max-sm:w-full sm:px-8 sm:py-4"
         >
           {searching ? labels.searching : labels.buttonLabel}
         </button>
+        {/* 链选择器默认折叠在“高级选项”里：默认 Auto-detect，自动识别；
+            手动选链只在需要时展开（select 仍在 form 内，无 JS 时 GET 提交
+            仍带 chain 参数）。 */}
+        <details className="w-full">
+          <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1 text-sm text-slate-400 transition hover:text-slate-200 [&::-webkit-details-marker]:hidden">
+            {advancedOptionsLabel}
+            {chain && (
+              <span className="text-sky-300">
+                · {chains.find((c) => c.id === chain)?.name ?? chain}
+              </span>
+            )}
+            <span aria-hidden="true">▸</span>
+          </summary>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <label htmlFor="explorer-chain" className="text-sm text-slate-400">
+              {labels.chainLabel}
+            </label>
+            <select
+              id="explorer-chain"
+              name="chain"
+              value={chain}
+              onChange={(e) => setChain(e.target.value)}
+              className="rounded-full border border-white/15 bg-white/[0.04] px-4 py-3 text-sm text-slate-100 outline-none focus:border-violet-400"
+              aria-label={labels.chainLabel}
+            >
+              <option value="">{labels.autoLabel}</option>
+              {chains.map((meta) => (
+                <option key={meta.id} value={meta.id}>
+                  {meta.name} ({meta.symbol})
+                </option>
+              ))}
+            </select>
+          </div>
+        </details>
       </form>
 
       {open && (
@@ -548,7 +773,115 @@ export function SearchSuggestions({ locale, chains, preselectedChain, labels }: 
           aria-label={labels.searchLabel}
           className="absolute inset-x-0 z-20 mt-2 max-h-[70vh] overflow-y-auto rounded-2xl border border-white/10 bg-[#0e1730] p-3 shadow-xl"
         >
-          {trimmed.length === 0 ? (
+          {probe ? (
+            <>
+              <div className="flex items-center justify-between gap-2 px-1">
+                <p className="text-sm font-semibold text-slate-100">
+                  {probe.done
+                    ? probe.found.length > 1
+                      ? probeFoundOnLabel
+                      : probe.found.length === 0
+                        ? probeNotFoundLabel
+                        : checkingChainsLabel.replace("{count}", String(probe.total))
+                    : checkingChainsLabel.replace("{count}", String(probe.total))}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    probeAbortRef.current?.abort();
+                    setProbe(null);
+                    setOpen(false);
+                  }}
+                  className="min-h-11 shrink-0 rounded-full px-4 text-sm text-slate-300 transition hover:bg-white/5"
+                >
+                  {labels.cancel}
+                </button>
+              </div>
+              {/* 逐条结果：先返回的先展示；未返回的链显示“检查中”。 */}
+              <ul className="mt-2 space-y-1">
+                {probe.candidates.map((c) => {
+                  const r = probe.results.find((x) => x.chain === c);
+                  const meta = chains.find((m) => m.id === c);
+                  const statusText = !r
+                    ? "Checking…"
+                    : r.status === "found"
+                      ? "Found"
+                      : r.status === "not_found"
+                        ? "No data"
+                        : r.status === "timeout"
+                          ? "Timed out"
+                          : r.status === "disabled"
+                            ? "Unavailable"
+                            : r.status === "skipped"
+                              ? "Skipped"
+                              : "Error";
+                  return (
+                    <li
+                      key={c}
+                      className="flex min-h-11 items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm"
+                    >
+                      <span className="text-slate-200">
+                        {meta?.name ?? c} {meta ? `(${meta.symbol})` : ""}
+                      </span>
+                      <span className={r?.status === "found" ? "font-semibold text-emerald-300" : "text-slate-400"}>
+                        {r?.status === "found" ? "✓ " : ""}
+                        {statusText}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+              {probe.done && probe.found.length > 1 && (
+                <ul className="mt-2 space-y-1">
+                  {probe.found.map((c) => (
+                    <li key={c}>
+                      <button
+                        type="button"
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() =>
+                          navigate(buildResultHref(locale, { q: probe.q, chain: c, type: probe.type }), {
+                            q: probe.q,
+                            chain: c,
+                            type: probe.type,
+                          })
+                        }
+                        className="flex min-h-11 w-full items-center rounded-xl px-3 py-2.5 text-left text-sm text-sky-300 transition hover:bg-white/5"
+                      >
+                        {chains.find((m) => m.id === c)?.name ?? c}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {probe.done && probe.found.length === 0 && (
+                <>
+                  {probe.timedOut.length > 0 && (
+                    <p className="mt-2 px-1 text-sm text-amber-200">{probeTimedOutLabel}</p>
+                  )}
+                  <p className="mt-2 px-1 text-sm font-semibold text-slate-100">{probeManualHintLabel}</p>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {probe.candidates.map((c) => (
+                      <button
+                        key={c}
+                        type="button"
+                        onClick={() => {
+                          setChain(c);
+                          navigate(buildResultHref(locale, { q: probe.q, chain: c, type: probe.type }), {
+                            q: probe.q,
+                            chain: c,
+                            type: probe.type,
+                          });
+                        }}
+                        className="chip transition hover:border-white/30 hover:bg-white/10"
+                      >
+                        {chains.find((m) => m.id === c)?.name ?? c}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+            </>
+          ) : trimmed.length === 0 ? (
             <>
               {historyEntries.length > 0 && (
                 <div>

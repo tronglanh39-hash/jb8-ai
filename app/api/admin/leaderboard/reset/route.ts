@@ -10,7 +10,7 @@ import { rangeStartDay, type LeaderboardRange } from "@/lib/leaderboard";
 export const dynamic = "force-dynamic";
 
 export async function POST(req: Request) {
-  const g = await guard("ads");
+  const g = await guard("ads", "write");
   if ("res" in g) return g.res;
   const body = await parseBody(req);
   if (!body) return fail("VALIDATION", "请求体须为 JSON 对象", 400);

@@ -27,6 +27,30 @@
  * 内存 Map 在进程重启后丢失、多实例间不共享，仅用于本地演示。
  */
 
+// ---------------------------------------------------------------------------
+// 广告总开关（2026-12-03，用户令：全站广告全部关掉）
+// 关掉 ≠ 删除：广告数据（D1 ad_* 表）、后台管理入口、曝光/点击上报与
+// 结算口径全部保留，只是不再向前台投放；恢复时把下面的默认值改回
+// true 即可。默认 false：serveAd 一律返回 null（含无 D1 时的 SAMPLE_ADS
+// 演示回落），弹窗 resolveServe 同样经 isAdsEnabled() 拦截。
+// ---------------------------------------------------------------------------
+
+/** 广告总开关：false = 全站停投（默认，2026-12-03 用户令）。 */
+let adsEnabled = false;
+
+/** 总开关读数（供 lib/popup.ts 与测试用）。 */
+export function isAdsEnabled(): boolean {
+  return adsEnabled;
+}
+
+/**
+ * 总开关设置（仅供测试用：投放逻辑测试在 beforeEach 开、afterEach 关；
+ * 生产代码任何地方不调用；恢复投放时改上面的默认值）。
+ */
+export function setAdsEnabled(enabled: boolean): void {
+  adsEnabled = enabled;
+}
+
 export type AdSlotId = "A" | "B" | "C" | "D" | "E" | "F";
 
 export type AdFormat = "image" | "text" | "banner" | "native" | "html";
@@ -416,6 +440,9 @@ export async function serveAd(
   slotCode: string,
   opts: { locale?: string; device?: string; excludeCreativeIds?: string[] } = {},
 ): Promise<ServedAd | null> {
+  // 广告总开关关闭时一律不投放（含无 D1 时的 SAMPLE_ADS 演示回落）；
+  // 调用方（AdSlot / /api/ads/serve / 曝光点击校验）隐藏容器、不留空白。
+  if (!adsEnabled) return null;
   const locale = (opts.locale ?? "").trim();
   const device = (opts.device ?? "").trim().toLowerCase();
   const deviceFilter =

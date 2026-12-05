@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { IS_STAGING_BUILD } from "@/lib/staging";
+import { getAdminSharedDict } from "@/lib/admin-i18n";
 import { ConfirmDialog, INPUT } from "./ui";
 
 /** 后台共用的 API 调用与表单组件（真实 CRUD 界面用）。视觉已统一为后台设计系统。 */
@@ -16,7 +17,7 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
     ["POST", "PATCH", "PUT", "DELETE"].includes(method) &&
     path !== "/api/admin/auth/login"
   ) {
-    throw new Error("测试环境只读：写操作已禁用，不会写入生产数据。");
+    throw new Error(getAdminSharedDict().shared.stagingReadOnly);
   }
   const res = await fetch(path, {
     ...init,
@@ -26,10 +27,10 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   try {
     body = (await res.json()) as typeof body;
   } catch {
-    throw new Error(`请求失败（HTTP ${res.status}）`);
+    throw new Error(getAdminSharedDict().shared.requestFailed(res.status));
   }
   if (!res.ok || body.ok === false) {
-    throw new Error(body.error?.message ?? `请求失败（HTTP ${res.status}）`);
+    throw new Error(body.error?.message ?? getAdminSharedDict().shared.requestFailed(res.status));
   }
   return body.data as T;
 }
@@ -49,7 +50,7 @@ export function useErr() {
     try {
       return await fn();
     } catch (e) {
-      setErr(e instanceof Error ? e.message : "操作失败");
+      setErr(e instanceof Error ? e.message : getAdminSharedDict().shared.operationFailed);
       return null;
     }
   }, []);
@@ -70,7 +71,7 @@ const BTN =
   "inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-medium transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7C5CFF]/60 disabled:cursor-not-allowed disabled:opacity-50 active:scale-[0.97]";
 
 export function Btn({
-  children, onClick, kind = "primary", disabled, type = "button", className = "",
+  children, onClick, kind = "primary", disabled, type = "button", className = "", title,
 }: {
   children: ReactNode;
   onClick?: () => void;
@@ -78,6 +79,7 @@ export function Btn({
   disabled?: boolean;
   type?: "button" | "submit";
   className?: string;
+  title?: string;
 }) {
   const cls =
     kind === "primary"
@@ -88,7 +90,7 @@ export function Btn({
           ? "border border-white/10 bg-white/[0.04] text-zinc-200 hover:bg-white/[0.08]"
           : "border border-white/10 text-zinc-200 hover:bg-white/5";
   return (
-    <button type={type} disabled={disabled} onClick={onClick} className={`${BTN} ${cls}${className ? ` ${className}` : ""}`}>
+    <button type={type} disabled={disabled} title={title} onClick={onClick} className={`${BTN} ${cls}${className ? ` ${className}` : ""}`}>
       {children}
     </button>
   );
@@ -226,7 +228,7 @@ export function Check({
   );
 }
 
-/** 启停开关（带文字状态）。 */
+/** 启停开关（带文字状态）。无 label 时 aria-label 取词典；开/关后缀取词典（含冒号）。 */
 export function Toggle({
   label, checked, onChange, disabled,
 }: {
@@ -235,12 +237,13 @@ export function Toggle({
   onChange: (v: boolean) => void;
   disabled?: boolean;
 }) {
+  const t = getAdminSharedDict().shared;
   return (
     <button
       type="button"
       role="switch"
       aria-checked={checked}
-      aria-label={label ?? "启用开关"}
+      aria-label={label ?? t.toggleSwitch}
       disabled={disabled}
       onClick={() => onChange(!checked)}
       className="inline-flex shrink-0 items-center gap-2 disabled:opacity-50"
@@ -256,33 +259,35 @@ export function Toggle({
           }`}
         />
       </span>
-      {label ? <span className="text-sm text-zinc-300">{checked ? `${label}：开` : `${label}：关`}</span> : null}
+      {label ? <span className="text-sm text-zinc-300">{checked ? t.toggleOn(label) : t.toggleOff(label)}</span> : null}
     </button>
   );
 }
 
-/** 列表搜索框（带清除按钮）。 */
+/** 列表搜索框（带清除按钮）。placeholder 不传时取词典默认值。 */
 export function SearchInput({
-  value, onChange, placeholder = "搜索…",
+  value, onChange, placeholder,
 }: {
   value: string;
   onChange: (v: string) => void;
   placeholder?: string;
 }) {
+  const t = getAdminSharedDict().shared;
+  const displayPlaceholder = placeholder ?? t.searchPlaceholder;
   return (
     <div className="relative">
       <span aria-hidden className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-zinc-500">⌕</span>
       <input
         type="search"
         value={value}
-        placeholder={placeholder}
+        placeholder={displayPlaceholder}
         onChange={(e) => onChange(e.target.value)}
         className={`${INPUT} pr-8 pl-9`}
       />
       {value ? (
         <button
           type="button"
-          aria-label="清除搜索"
+          aria-label={t.clearSearch}
           onClick={() => onChange("")}
           className="absolute top-1/2 right-2 -translate-y-1/2 rounded-full px-1.5 text-zinc-400 hover:bg-white/10 hover:text-white"
         >
@@ -302,16 +307,17 @@ export function Pager({
   onPage: (p: number) => void;
 }) {
   const safePages = Math.max(pages, 1);
+  const t = getAdminSharedDict().shared;
   return (
     <div className="mt-4 flex flex-wrap items-center gap-3 text-sm text-zinc-400">
       <Btn kind="ghost" disabled={page <= 1} onClick={() => onPage(page - 1)}>
-        ← 上一页
+        ← {t.prevPage}
       </Btn>
       <span>
-        第 {page} / {safePages} 页，共 {total} 条
+        {t.pageInfo(page, safePages, total)}
       </span>
       <Btn kind="ghost" disabled={page >= safePages} onClick={() => onPage(page + 1)}>
-        下一页 →
+        {t.nextPage} →
       </Btn>
     </div>
   );
@@ -346,12 +352,13 @@ export function useDirtyGuard(dirty: boolean) {
     [dirty],
   );
 
+  const t = getAdminSharedDict().shared;
   const discardDialog = (
     <ConfirmDialog
       open={pending !== null}
-      title="有未保存的改动"
-      desc="离开将丢弃未保存的改动，是否继续？"
-      confirmLabel="放弃改动"
+      title={t.unsavedTitle}
+      desc={t.unsavedDesc}
+      confirmLabel={t.discardChanges}
       onConfirm={() => {
         const action = pending;
         setPending(null);

@@ -62,7 +62,7 @@
 
 **仍需开发（不在本轮）：**
 1. 导航入口：~~AdminShell 侧栏补“文章 CMS”入口（1 行改动，须由集成轮次做，本轮禁改现有页面故未做）~~**已完成（2026-11-28 合并）：** AdminShell 增加顶层菜单“文章 CMS”（`/admin/articles`），`lib/admin.ts` 的 ADMIN_MENU 同步增加该项；`/admin/sites` 的“资讯公告”子链接已删除。
-2. 定时发布 cron：`publish-due` 只是接口，需在部署后配 Cloudflare Cron Trigger（或外部 cron 调 `POST /api/admin/cms-articles/publish-due`，须带管理员会话——生产上建议改为带签名的内部触发或 Workers Cron 直调逻辑；未定方案前不要把该接口公开无鉴权调用）。
+2. 定时发布 cron：~~`publish-due` 只是接口，需在部署后配 Cloudflare Cron Trigger（或外部 cron 调 `POST /api/admin/cms-articles/publish-due`，须带管理员会话——生产上建议改为带签名的内部触发或 Workers Cron 直调逻辑；未定方案前不要把该接口公开无鉴权调用）。~~**已定论（2026-12-05，决策包第 2 项，鉴权方案 C：站内定时任务内部直调）：** 发布逻辑抽为 `lib/cms-publish-due.ts`（`publishDueArticles`），`lib/worker-scheduled.ts` 的 `*/30 * * * *` 触发器内直调（与 originality-scan 同触发器、独立 try/catch），不走 HTTP、不拼 Bearer；`POST /api/admin/cms-articles/publish-due` 保留管理员会话手动补发（`guard("articles")`）。auto-post webhook 不存在（全树 grep `auto-post|auto_post|AUTO_POST|autopost|webhook` 零命中，仓库内无占位符密钥），永不引入；`/api/cron/*` 的 Bearer CRON_SECRET 不变，Phase B 定时发布任务保持停用，不新建 cron。
 3. 失效提醒通道：`expires_at`/`last_verified_at` 已有字段与列表标红，但“到期自动站内通知管理员”未建，需复用 cron + `notifyUser`（见 §2 #11）。
 4. ~~旧 `articles`（资讯公告）与新 `cms_articles` 并存：是否迁移旧公告进新 CMS、是否下线旧接口，由总协调人定夺；本轮不迁移、不下线。~~**已定夺并实施（2026-11-28 合并）：** 用户点选“合并成一套”；迁移 `database/migration-030-articles-merge.sql` 已本地验证，旧路由与旧标签页已删除。旧表 DROP 须满足合并方案 §6 的 6 项前置条件且经用户书面确认后才执行（部署顺序：核查轮先部署 → 备份 → 冻结后台文章写入 → 应用 migration-030 并计数核对 → 部署合并代码 → 回归 F1–F12 → 观察期后处置旧表）。
 5. 前台文章列表/详情页未进 sitemap（`app/sitemap.ts` 未改——改动现有文件，留待集成轮次）；未接首页模块（首页不展示文章流，如需展示走 `page_layouts` 另议）。
@@ -70,10 +70,10 @@
 
 **需要人工审核：**
 - 样稿内容本身（`database/cms/sample-drafts.json` 两篇样稿为格式验证用，奖励数字与描述须内容组按“奖励信息以 Affiliate 站版本为准、单行官方免责”口径复核后才能发布；本轮样稿状态均为 `draft`，未发布）。
-- 审核流程的权限：目前复用 `articles` 权限（editor 即可新建/编辑/审核）；是否要求“审核人不得是作者本人”、是否仅 super_admin/operator 可审核，由运营定夺后再收紧（代码里 `review` 接口已留 `reviewer` 字段，规则可加）。
+- 审核流程的权限：目前复用 `articles` 权限（editor 即可新建/编辑/审核）；~~是否要求“审核人不得是作者本人”、是否仅 super_admin/operator 可审核，由运营定夺后再收紧（代码里 `review` 接口已留 `reviewer` 字段，规则可加）。~~**已定论（2026-12-05，决策包第 5 项，分级审核）：** 常规类（news/tutorial/community-feature，DB 频道 community 为 community-feature 后继）提交审核时服务端同步自动批准（与手动审核同门禁，抽查 10% 确定性取模）；评测类、公告仍人工审；法律页审核人不得为作者本人（`[id]/review` 校验 `created_by` 与会话 `user.id`，违规 400 并记审计）。是否仅 super_admin/operator 可审核，仍由运营定夺后再收紧。
 - 九语言翻译质量：导入与接口只做格式校验，不做翻译质量校验；`th`/`fr` 两组目前无内容生产计划，翻译行缺失时前台回退 zh-CN（与现有 `article_translations` 回退口径一致）。
 
 **部署前置条件：**
 1. 并行“全盘前后台对应核查”轮次先部署完成；再按顺序应用 `database/cms/migration-001-articles.sql`（`wrangler d1 execute jb8-ai --remote --file=database/cms/migration-001-articles.sql`；本轮**未部署、未写线上 D1**，仅本地 `--local` 验证建表与导入），**然后应用合并迁移 `database/migration-030-articles-merge.sql`（同上 --file 方式；应用后逐表计数核对，见 `docs/ARTICLE_MERGE_PLAN.md` §6 与 `tests/cms-articles.test.ts`“文章合并 migration-030”）**。
 2. 应用迁移后，本地 `npm run build`（或 `cf:build`）已通过的前提下再部署 Workers；部署后验证：`/api/cms-articles` 返回空列表 200、后台 `/admin/articles` 可打开、导入 1 篇样稿为草稿、审核→排期→`publish-due` 发布全流程走通。
-3. `publish-due` 的 cron 接入与调用鉴权方案确定前，不要对外暴露该接口的调用方式。
+3. ~~`publish-due` 的 cron 接入与调用鉴权方案确定前，不要对外暴露该接口的调用方式。~~**已定论（2026-12-05）：** `publish-due` 的 cron 接入为站内定时任务内部直调（鉴权方案 C，见上第 2 条）；该接口不对外公开调用方式，手动补发只走管理员会话。

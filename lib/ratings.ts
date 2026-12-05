@@ -357,49 +357,58 @@ export async function getEffectiveRatings(
   // 后台默认值（无列的旧库按 5.0 / 10 条；无行（未知 slug）也按全局默认）。
   // 评分、条数、显式星数分开查：旧库缺其中一列时其余列仍生效；三列汇总后
   // 走同一 resolvePlatformDefaults 解析（显式星数优先推导评分/条数）。
-  let defaultRatings = new Map<string, number>();
-  let defaultCounts = new Map<string, number>();
-  let defaultStars = new Map<
-    string,
-    { stars5: number; stars4: number; stars3: number; stars2: number; stars1: number } | null
-  >();
-  try {
-    const { results } = await db
-      .prepare(`SELECT slug, default_rating FROM platforms WHERE slug IN (${placeholders}) AND deleted_at IS NULL`)
-      .bind(...slugs)
-      .all<{ slug: string; default_rating: number | null }>();
-    defaultRatings = new Map(
-      results.map((r) => [r.slug, r.default_rating === null || r.default_rating === undefined ? DEFAULT_RATING : clampDefault(r.default_rating)]),
-    );
-  } catch {
-    defaultRatings = new Map(slugs.map((s) => [s, DEFAULT_RATING]));
-  }
-  try {
-    const { results } = await db
-      .prepare(`SELECT slug, default_review_count FROM platforms WHERE slug IN (${placeholders}) AND deleted_at IS NULL`)
-      .bind(...slugs)
-      .all<{ slug: string; default_review_count: number | null }>();
-    defaultCounts = new Map(
-      results.map((r) => [r.slug, r.default_review_count === null || r.default_review_count === undefined ? DEFAULT_REVIEW_COUNT : clampDefaultReviewCount(r.default_review_count)]),
-    );
-  } catch {
-    defaultCounts = new Map(slugs.map((s) => [s, DEFAULT_REVIEW_COUNT]));
-  }
-  try {
-    const { results } = await db
-      .prepare(`SELECT slug, default_stars_5, default_stars_4, default_stars_3, default_stars_2, default_stars_1 FROM platforms WHERE slug IN (${placeholders}) AND deleted_at IS NULL`)
-      .bind(...slugs)
-      .all<{ slug: string; default_stars_5: number | null; default_stars_4: number | null; default_stars_3: number | null; default_stars_2: number | null; default_stars_1: number | null }>();
-    defaultStars = new Map(
-      results.map((r) => [
-        r.slug,
-        explicitStars(r.default_stars_5, r.default_stars_4, r.default_stars_3, r.default_stars_2, r.default_stars_1),
-      ]),
-    );
-  } catch {
-    // 未应用 migration-040/050 的旧库：无显式星数，走（评分，条数）解析。
-    defaultStars = new Map(slugs.map((s) => [s, null]));
-  }
+  // 三路查询互不依赖，并行取（2026-12-01 首页卡顿修复 home-lag：
+  // 此前串行 await，每路一次 D1 往返）。
+  const [defaultRatings, defaultCounts, defaultStars] = await Promise.all([
+    (async (): Promise<Map<string, number>> => {
+      try {
+        const { results } = await db
+          .prepare(`SELECT slug, default_rating FROM platforms WHERE slug IN (${placeholders}) AND deleted_at IS NULL`)
+          .bind(...slugs)
+          .all<{ slug: string; default_rating: number | null }>();
+        return new Map(
+          results.map((r) => [r.slug, r.default_rating === null || r.default_rating === undefined ? DEFAULT_RATING : clampDefault(r.default_rating)]),
+        );
+      } catch {
+        return new Map(slugs.map((s) => [s, DEFAULT_RATING]));
+      }
+    })(),
+    (async (): Promise<Map<string, number>> => {
+      try {
+        const { results } = await db
+          .prepare(`SELECT slug, default_review_count FROM platforms WHERE slug IN (${placeholders}) AND deleted_at IS NULL`)
+          .bind(...slugs)
+          .all<{ slug: string; default_review_count: number | null }>();
+        return new Map(
+          results.map((r) => [r.slug, r.default_review_count === null || r.default_review_count === undefined ? DEFAULT_REVIEW_COUNT : clampDefaultReviewCount(r.default_review_count)]),
+        );
+      } catch {
+        return new Map(slugs.map((s) => [s, DEFAULT_REVIEW_COUNT]));
+      }
+    })(),
+    (async (): Promise<
+      Map<
+        string,
+        { stars5: number; stars4: number; stars3: number; stars2: number; stars1: number } | null
+      >
+    > => {
+      try {
+        const { results } = await db
+          .prepare(`SELECT slug, default_stars_5, default_stars_4, default_stars_3, default_stars_2, default_stars_1 FROM platforms WHERE slug IN (${placeholders}) AND deleted_at IS NULL`)
+          .bind(...slugs)
+          .all<{ slug: string; default_stars_5: number | null; default_stars_4: number | null; default_stars_3: number | null; default_stars_2: number | null; default_stars_1: number | null }>();
+        return new Map(
+          results.map((r) => [
+            r.slug,
+            explicitStars(r.default_stars_5, r.default_stars_4, r.default_stars_3, r.default_stars_2, r.default_stars_1),
+          ]),
+        );
+      } catch {
+        // 未应用 migration-040/050 的旧库：无显式星数，走（评分，条数）解析。
+        return new Map(slugs.map((s) => [s, null]));
+      }
+    })(),
+  ]);
   /** 某 slug 解析后的后台默认值（与 getPlatformDefaults 同一解析；手动锁定时作评价数回退、<5 条时作模拟默认用）。 */
   const defaultsFor = (slug: string): PlatformDefaults => {
     const stars = defaultStars.get(slug);

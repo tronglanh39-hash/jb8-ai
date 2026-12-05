@@ -4,6 +4,7 @@
  * 文章 CMS — 后台文章列表 /admin/articles（合并后唯一文章管理页，2026-11-28）。
  * 筛选：分类 / 状态 / 语言 / 作者 / 仅看已删除；每行可进编辑与审核；含定时发布检查入口。
  * 导航入口在 AdminShell（文章 CMS）；相关页：/admin/articles/new、/topics、/keywords、/stats。
+ * UI 文案走词典 lib/admin-i18n.ts 的 articles 分区（wave ⑤ D）。
  */
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
@@ -11,21 +12,11 @@ import {
   api, Btn, Err, Field, Ok, Pager, SelectField, useErr, type PageData,
 } from "../client";
 import { ErrorState, PageHead, Section, StatusPill, Table } from "../ui";
-import { CMS_CATEGORY_OPTIONS } from "./ArticleForm";
+import { useCategoryOptions } from "./ArticleForm";
+import { getAdminDict, resolveAdminLocale } from "@/lib/admin-i18n";
 
-const STATUS_OPTIONS = [
-  { value: "", label: "全部状态" },
-  { value: "draft", label: "草稿" },
-  { value: "in_review", label: "待审" },
-  { value: "scheduled", label: "已排期" },
-  { value: "published", label: "已发布" },
-  { value: "withdrawn", label: "已撤回" },
-  { value: "rejected", label: "已退回" },
-];
-
-const STATUS_LABEL: Record<string, string> = {
-  draft: "草稿", in_review: "待审", scheduled: "已排期", published: "已发布", withdrawn: "已撤回", rejected: "已退回",
-};
+/** 文章状态值（数据，不进词典）；显示名走 t.statusLabels。 */
+const STATUS_VALUES = ["draft", "in_review", "scheduled", "published", "withdrawn", "rejected"];
 
 interface ArticleRow {
   id: string; slug: string; category: string; status: string; author: string;
@@ -34,6 +25,7 @@ interface ArticleRow {
 }
 
 export default function AdminCmsArticlesPage() {
+  const t = getAdminDict(resolveAdminLocale()).articles;
   const { err, run } = useErr();
   const [okMsg, setOkMsg] = useState("");
   const [data, setData] = useState<PageData<ArticleRow> | null>(null);
@@ -47,6 +39,9 @@ export default function AdminCmsArticlesPage() {
   const [pg, setPg] = useState(1);
   const [showDeleted, setShowDeleted] = useState(false);
   const [nowMs] = useState(() => Date.now());
+  // 分类下拉与行标签：读后台频道（失败回退旧分类），与 ArticleForm 共用同一 hook。
+  const { options: categoryOptions, labels: categoryLabels } = useCategoryOptions();
+  const statusOptions = [{ value: "", label: t.allStatuses }, ...STATUS_VALUES.map((v) => ({ value: v, label: t.statusLabels[v] ?? v }))];
 
   const load = useCallback(async () => {
     setLoadErr("");
@@ -61,11 +56,11 @@ export default function AdminCmsArticlesPage() {
       const res = await api<PageData<ArticleRow>>(`/api/admin/cms-articles?${sp}`);
       setData(res);
     } catch (e) {
-      setLoadErr(e instanceof Error ? e.message : "加载失败");
+      setLoadErr(e instanceof Error ? e.message : t.loadFailed);
     } finally {
       setLoading(false);
     }
-  }, [pg, category, status, locale, author, q, showDeleted]);
+  }, [pg, category, status, locale, author, q, showDeleted, t.loadFailed]);
 
   useEffect(() => {
     run(load);
@@ -73,89 +68,90 @@ export default function AdminCmsArticlesPage() {
 
   const submitForReview = async (id: string) => {
     const res = await run(() => api(`/api/admin/cms-articles/${id}`, { method: "PATCH", body: JSON.stringify({ status: "in_review" }) }));
-    if (res) { setOkMsg("已提交审核。"); await load(); }
+    if (res) { setOkMsg(t.submitted); await load(); }
   };
 
   const publishDue = async () => {
     const res = await run(() => api<{ published: Array<{ slug: string }>; skipped: Array<{ slug: string; reason: string }> }>("/api/admin/cms-articles/publish-due", { method: "POST" }));
     if (res) {
-      setOkMsg(`定时发布检查完成：发布 ${res.published.length} 篇，跳过 ${res.skipped.length} 篇。`);
+      setOkMsg(t.publishDueDone(res.published.length, res.skipped.length));
       await load();
     }
   };
 
   const deleteArticle = async (id: string, slug: string) => {
-    if (!window.confirm(`确定删除文章「${slug}」吗？删除后可在“仅看已删除”中恢复。`)) return;
+    if (!window.confirm(t.confirmDelete(slug))) return;
     const res = await run(() => api(`/api/admin/cms-articles/${id}`, { method: "DELETE" }));
-    if (res) { setOkMsg(`已删除文章「${slug}」。`); await load(); }
+    if (res) { setOkMsg(t.deleted(slug)); await load(); }
   };
 
   const restoreArticle = async (id: string, slug: string) => {
     const res = await run(() => api(`/api/admin/cms-articles/${id}/restore`, { method: "POST" }));
-    if (res) { setOkMsg(`已恢复文章「${slug}」。`); await load(); }
+    if (res) { setOkMsg(t.restored(slug)); await load(); }
   };
 
   return (
     <div>
       <PageHead
-        title="文章 CMS"
-        intro="全站唯一文章库（含并入的旧站内公告与法律页）：草稿 → 审核 → 定时发布 → 发布 → 撤回。删除为软删除，可在“仅看已删除”中恢复。"
+        title={t.title}
+        intro={t.intro}
         source="D1 · cms_articles / cms_article_translations / cms_article_topics / cms_article_keywords / cms_article_reviews / cms_article_stats"
       />
       <div className="mt-4 flex flex-wrap gap-2">
-        <Link href="/admin/articles/new"><Btn>新建文章</Btn></Link>
-        <Link href="/admin/articles/topics"><Btn kind="subtle">选题库</Btn></Link>
-        <Link href="/admin/articles/keywords"><Btn kind="subtle">关键词库</Btn></Link>
-        <Link href="/admin/articles/stats"><Btn kind="subtle">发布记录与统计</Btn></Link>
-        <Btn kind="subtle" onClick={() => void publishDue()}>检查并发布到期排期</Btn>
+        <Link href="/admin/articles/new"><Btn>{t.newArticle}</Btn></Link>
+        <Link href="/admin/articles/topics"><Btn kind="subtle">{t.topics}</Btn></Link>
+        <Link href="/admin/articles/keywords"><Btn kind="subtle">{t.keywords}</Btn></Link>
+        <Link href="/admin/articles/stats"><Btn kind="subtle">{t.stats}</Btn></Link>
+        <Btn kind="subtle" onClick={() => void publishDue()}>{t.checkPublishDue}</Btn>
       </div>
       <Err text={err} />
       <Ok text={okMsg} />
       <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
-        <SelectField label="分类" value={category} onChange={(v) => { setCategory(v); setPg(1); }} options={[{ value: "", label: "全部分类" }, ...CMS_CATEGORY_OPTIONS]} />
-        <SelectField label="状态" value={status} onChange={(v) => { setStatus(v); setPg(1); }} options={STATUS_OPTIONS} />
-        <SelectField label="语言（有该语言翻译行）" value={locale} onChange={(v) => { setLocale(v); setPg(1); }} options={[{ value: "", label: "全部语言" }, ...["zh-CN", "zh-TW", "en", "ja", "ko", "es", "ar", "th", "fr", "ru"].map((l) => ({ value: l, label: l }))]} />
-        <Field label="作者" value={author} onChange={(v) => { setAuthor(v); setPg(1); }} placeholder="作者名" />
-        <Field label="搜索 slug / 作者" value={q} onChange={(v) => { setQ(v); setPg(1); }} placeholder="slug 或作者" />
-        <SelectField label="删除状态" value={showDeleted ? "1" : ""} onChange={(v) => { setShowDeleted(v === "1"); setPg(1); }} options={[{ value: "", label: "仅看在用" }, { value: "1", label: "仅看已删除" }]} />
+        <SelectField label={t.filterCategory} value={category} onChange={(v) => { setCategory(v); setPg(1); }} options={[{ value: "", label: t.allCategories }, ...categoryOptions]} />
+        <SelectField label={t.filterStatus} value={status} onChange={(v) => { setStatus(v); setPg(1); }} options={statusOptions} />
+        <SelectField label={t.filterLanguage} value={locale} onChange={(v) => { setLocale(v); setPg(1); }} options={[{ value: "", label: t.allLanguages }, ...["zh-CN", "zh-TW", "en", "ja", "ko", "es", "ar", "th", "fr", "ru"].map((l) => ({ value: l, label: l }))]} />
+        <Field label={t.filterAuthor} value={author} onChange={(v) => { setAuthor(v); setPg(1); }} placeholder={t.authorPlaceholder} />
+        <Field label={t.searchLabel} value={q} onChange={(v) => { setQ(v); setPg(1); }} placeholder={t.searchPlaceholder} />
+        <SelectField label={t.deleteStatus} value={showDeleted ? "1" : ""} onChange={(v) => { setShowDeleted(v === "1"); setPg(1); }} options={[{ value: "", label: t.onlyActive }, { value: "1", label: t.onlyDeleted }]} />
       </div>
       <div className="mt-4 rounded-xl border border-sky-400/30 bg-sky-400/10 px-4 py-3 text-sm text-sky-200">
-        法律页数据驱动（F2 N13）：新建分类为 <code>legal</code> 的文章并发布翻译，即新增法律页（前台 <code>/legal/&lt;slug&gt;</code>，页脚自动收录），无需改代码；内置 7 页（about / terms / privacy / risk / cookies / affiliate-disclosure / disclaimer）的已发布译文会覆盖内置九语言全文，未发布语言继续显示内置全文。
+        {t.legalNoteA} <code>legal</code> {t.legalNoteB} <code>/legal/&lt;slug&gt;</code>{t.legalNoteC}
       </div>
-      <Section title={loading ? "文章" : `文章（共 ${data?.total ?? 0} 篇）`} desc="状态流转：草稿 → 待审 → 已排期/已发布 → 已撤回；退回后回草稿重走。">
+      <Section title={loading ? t.listTitleLoading : t.listTitle(data?.total ?? 0)} desc={t.listDesc}>
         {loadErr ? (
           <ErrorState text={loadErr} onRetry={load} />
         ) : (
           <Table
-            headers={["Slug", "分类", "状态", "作者", "排期 / 发布", "浏览", "操作"]}
+            headers={["Slug", t.colCategory, t.colStatus, t.colAuthor, t.colSchedule, t.colViews, t.colActions]}
             loading={loading}
             rows={(data?.items ?? []).map((a) => [
             <span key="s" className="font-mono text-xs">{a.slug}</span>,
-            <span key="c">{CMS_CATEGORY_OPTIONS.find((x) => x.value === a.category)?.label ?? a.category}</span>,
-            <StatusPill key="st" text={STATUS_LABEL[a.status] ?? a.status} />,
+            <span key="c">{categoryLabels[a.category] ?? a.category}</span>,
+            <StatusPill key="st" text={t.statusLabels[a.status] ?? a.status} />,
             <span key="a">{a.author || "—"}</span>,
-            <span key="p" className="text-xs">{a.publish_at ? `发布 ${a.publish_at.slice(0, 10)}` : a.scheduled_at ? `排期 ${a.scheduled_at.slice(0, 16).replace("T", " ")}` : "—"}</span>,
+            // 排期/发布日期只按当前状态显示：草稿、待审、退回、撤回的行不显示旧的发布/排期时间，避免与状态矛盾。
+            <span key="p" className="text-xs">{a.status === "published" && a.publish_at ? t.publishedOn(a.publish_at.slice(0, 10)) : a.status === "scheduled" && a.scheduled_at ? t.scheduledOn(a.scheduled_at.slice(0, 16).replace("T", " ")) : "—"}</span>,
             <span key="v">{a.view_count}</span>,
             <span key="op" className="flex flex-wrap gap-2">
               {!a.deleted_at ? (
                 <>
-                  <Link href={`/admin/articles/${a.id}`} className="text-[#7cc4ff] hover:underline">编辑</Link>
-                  <Link href={`/admin/articles/${a.id}/review`} className="text-[#7cc4ff] hover:underline">审核</Link>
+                  <Link href={`/admin/articles/${a.id}`} className="text-[#7cc4ff] hover:underline">{t.edit}</Link>
+                  <Link href={`/admin/articles/${a.id}/review`} className="text-[#7cc4ff] hover:underline">{t.review}</Link>
                   {a.status === "draft" ? (
-                    <button type="button" className="text-[#7cc4ff] hover:underline" onClick={() => void submitForReview(a.id)}>提交审核</button>
+                    <button type="button" className="text-[#7cc4ff] hover:underline" onClick={() => void submitForReview(a.id)}>{t.submitReview}</button>
                   ) : null}
                   {a.status === "published" ? (
-                    <a href={`/zh-CN/articles/${a.slug}`} target="_blank" rel="noreferrer" className="text-[#7cc4ff] hover:underline">前台 ↗</a>
+                    <a href={`/zh-CN/articles/${a.slug}`} target="_blank" rel="noreferrer" className="text-[#7cc4ff] hover:underline">{t.viewFrontend}</a>
                   ) : null}
                 </>
               ) : null}
               {a.status === "published" && a.expires_at && Date.parse(a.expires_at) <= nowMs ? (
-                <span className="text-red-300">已过期待复核</span>
+                <span className="text-red-300">{t.expiredReview}</span>
               ) : null}
               {a.deleted_at ? (
-                <button type="button" className="text-[#7cc4ff] hover:underline" onClick={() => void restoreArticle(a.id, a.slug)}>恢复</button>
+                <button type="button" className="text-[#7cc4ff] hover:underline" onClick={() => void restoreArticle(a.id, a.slug)}>{t.restore}</button>
               ) : (
-                <button type="button" className="text-red-300 hover:underline" onClick={() => void deleteArticle(a.id, a.slug)}>删除</button>
+                <button type="button" className="text-red-300 hover:underline" onClick={() => void deleteArticle(a.id, a.slug)}>{t.del}</button>
               )}
             </span>,
           ])}
@@ -163,7 +159,7 @@ export default function AdminCmsArticlesPage() {
         )}
       </Section>
       {data ? <Pager page={data.page} pages={data.pages} total={data.total} onPage={setPg} /> : null}
-      {err ? <p className="mt-2 text-xs text-zinc-500">若提示表不存在，说明迁移 database/cms/migration-001-articles.sql 尚未应用到当前库（见 docs/CMS_GAP_ASSESSMENT.md §4）。</p> : null}
+      {err ? <p className="mt-2 text-xs text-zinc-500">{t.migrationHint}</p> : null}
     </div>
   );
 }

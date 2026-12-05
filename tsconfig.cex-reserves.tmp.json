@@ -1,0 +1,19 @@
+{
+  "extends": "./tsconfig.json",
+  "include": [
+    "next-env.d.ts",
+    "components/explorer/CexReserves.tsx",
+    "app/[locale]/explorer/page.tsx",
+    "components/explorer/HomeModules.tsx",
+    "lib/cex-reserves.ts",
+    "app/api/explorer/cex-reserves/route.ts",
+    "tests/cex-reserves-chart.test.ts",
+    "tests/cex-reserves.test.ts",
+    "tests/cex-reserves-render.test.ts",
+    "tests/p2-c-home-modules.test.ts"
+  ],
+  "compilerOptions": {
+    "incremental": true,
+    "tsBuildInfoFile": "./tsconfig.cex-reserves.tmp.tsbuildinfo"
+  }
+}

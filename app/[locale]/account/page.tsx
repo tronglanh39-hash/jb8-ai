@@ -9,8 +9,8 @@ import { getSiteTexts } from "@/lib/site-config";
 import { getDictionary, type Dictionary } from "@/lib/i18n";
 import { brandTitle, pageSeo, pickSeoCopy, seoDict } from "@/lib/seo";
 import { getAccountLabels } from "@/lib/account-strings";
-import { getOAuthProviderStatus } from "@/lib/oauth-providers";
-import { getAccountPointsSummary } from "@/lib/community";
+import { getOAuthLoginStatus, getOAuthProviderStatus } from "@/lib/oauth-providers";
+import { getAccountPointsSummary } from "@/lib/user-points";
 import { fmt } from "@/lib/apps-strings";
 import {
   NOTIF_PREFS_COOKIE, getCurrentUser, getMyContent, listNotifications,
@@ -24,11 +24,14 @@ import {
 // 用户中心（V3.8 P0-8，E 组）：真实数据，不再是静态占位。
 // 我的帖子 / 评论 / 点赞过的帖子（收藏）/ 评分来自 D1；
 // 浏览历史读浏览器本地记录（服务端无历史表，不编造）；
-// F1（N01）：Google / Telegram 登录与绑定入口按服务端环境变量
-// 实时判断——已配置时按钮可用（跳转真实授权地址），未配置时禁用并
-// 诚实标注“未配置”；回调仍待实现（见 docs/OAUTH.md，目前返回 501）。
+// F1（N01）：Google / Telegram 登录与绑定入口按“配置 AND 回调已实现”
+// 实时判断——2026-12-02 前端 P1：回调仍返回 501（见 docs/OAUTH.md），
+// 登录/绑定入口已下线，回调接通前不渲染授权链接，只诚实标注状态
+//（已配置但回调未实现 →“暂不可用”；未配置 →“未配置”）。
 // F1（N02）：积分 / 等级 / 签到区读现有 user_points / user_levels /
-// checkins 表与接口（lib/community.ts getAccountPointsSummary）。
+// checkins 表与接口（lib/user-points.ts getAccountPointsSummary）。
+// 2026-12-05 趣社区下架阶段 1：我的帖子/评论/收藏三区已移除（D-20），
+// “去签到”链向 /community 的入口已移除；积分/等级/签到读数本身保留。
 // 文案（B 组 B-01/B-02）：全部走字典 account 组 + site_texts 已发布行
 // 覆盖（后台「内容编辑 → 全站文案 → account」，键与字典同名），
 // 经 getAccountLabels 组装后以 props 传给客户端组件；标题与错误重试
@@ -115,7 +118,7 @@ export default async function AccountPage({
           </Link>
         </div>
         <div className="mt-6">
-          <AuthForms labels={labels} loginTitle={loginTitle} registerTitle={registerTitle} oauth={getOAuthProviderStatus()} />
+          <AuthForms labels={labels} loginTitle={loginTitle} registerTitle={registerTitle} oauth={getOAuthLoginStatus()} />
         </div>
       </div>
     );
@@ -125,6 +128,7 @@ export default async function AccountPage({
   const content = await getMyContent(db, user.id, user.display_name);
   const pointsSummary = await getAccountPointsSummary(db, user.id);
   const oauth = getOAuthProviderStatus();
+  const oauthLogin = getOAuthLoginStatus();
   const store = await cookies();
   const prefs = parseNotifPrefs(store.get(NOTIF_PREFS_COOKIE)?.value);
   const notifs = await listNotifications(db, user.id, { page: 1, limit: 10, prefs });
@@ -157,27 +161,32 @@ export default async function AccountPage({
         <Section title={labels.security}>
           <ul className="mt-3 space-y-1.5 text-sm text-slate-400">
             <li>{labels.emailLoginEnabled}</li>
-            {/* F1（N01）：OAuth 状态按服务端环境变量实时判断；已配置时
-                显示绑定入口（跳转真实授权地址），未配置时诚实标注“未配置”。
-                注意：绑定回调仍待实现（docs/OAUTH.md，目前返回 501），
-                绑定流程须回调接通后才能完成；此处只提供入口，不模拟成功。
+            {/* F1（N01）：OAuth 状态按服务端环境变量实时判断；绑定入口只在
+                登录就绪（已配置 AND 回调已实现）时显示（跳转真实授权地址），
+                回调未接通时入口下线（2026-12-02 前端 P1）：已配置但回调未
+                实现 → 标注“暂不可用”，未配置 → 标注“未配置”。绑定流程须
+                回调接通后才能完成；此处只提供入口，不模拟成功。
                 绑定不会自动合并账号，须用户主动确认（登录页文案亦同）。 */}
             <li>
               {oauth.google ? labels.googleLoginConfigured : labels.googleLoginUnavailable}
-              {oauth.google ? (
+              {oauthLogin.google ? (
                 <Link href="/api/auth/google" className="ml-2 font-semibold text-[#7cc4ff] hover:underline">
                   {labels.bindGoogle}
                 </Link>
+              ) : oauth.google ? (
+                <span className="ml-2 text-xs text-slate-500">（{labels.googleUnavailable}）</span>
               ) : (
                 <span className="ml-2 text-xs text-slate-500">（{labels.oauthNotConfigured}）</span>
               )}
             </li>
             <li>
               {oauth.telegram ? labels.telegramLoginConfigured : labels.telegramLoginUnavailable}
-              {oauth.telegram ? (
+              {oauthLogin.telegram ? (
                 <Link href="/api/auth/telegram" className="ml-2 font-semibold text-[#7cc4ff] hover:underline">
                   {labels.bindTelegram}
                 </Link>
+              ) : oauth.telegram ? (
+                <span className="ml-2 text-xs text-slate-500">（{labels.telegramUnavailable}）</span>
               ) : (
                 <span className="ml-2 text-xs text-slate-500">（{labels.oauthNotConfigured}）</span>
               )}
@@ -220,12 +229,6 @@ export default async function AccountPage({
               ? fmt(labels.nextLevel, { level: pointsSummary.nextLevel, points: pointsSummary.nextMinPoints })
               : labels.maxLevel}
           </p>
-          <p className="mt-3 text-xs">
-            <Link href={`/${locale}/community`} className="text-[#7cc4ff] hover:underline">
-              {labels.goCheckin}
-              <span className="dir-arrow" aria-hidden="true"> →</span>
-            </Link>
-          </p>
         </Section>
 
         <Section title={labels.sessions}>
@@ -249,63 +252,9 @@ export default async function AccountPage({
           />
         </Section>
 
-        <Section title={labels.myPosts}>
-          {content.posts.length === 0 ? (
-            <Empty text={labels.noPosts} />
-          ) : (
-            <ul className="mt-3 space-y-1.5 text-sm text-slate-300">
-              {content.posts.map((p) => (
-                <li key={String(p.id)}>
-                  <Link href={`/${locale}/community`} className="break-words hover:underline">
-                    {String(p.title)}
-                  </Link>
-                  <span className="ml-2 text-xs text-slate-500">
-                    {String(p.status)} ·{" "}
-                    {fmt(labels.postStats, {
-                      views: Number(p.views_count ?? 0).toLocaleString(locale),
-                      likes: Number(p.likes_count ?? 0).toLocaleString(locale),
-                    })}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Section>
-
-        <Section title={labels.myComments}>
-          {content.comments.length === 0 ? (
-            <Empty text={labels.noComments} />
-          ) : (
-            <ul className="mt-3 space-y-1.5 text-sm text-slate-300">
-              {content.comments.map((c) => (
-                <li key={String(c.id)}>
-                  <span className="break-words">{String(c.body)}</span>
-                  <span className="ml-2 text-xs text-slate-500">
-                    {String((c as Record<string, unknown>).post_title ?? "")} · {String(c.status)}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Section>
-
-        <Section title={labels.myFavorites}>
-          {content.likedPosts.length === 0 ? (
-            <Empty text={labels.noFavorites} />
-          ) : (
-            <ul className="mt-3 space-y-1.5 text-sm text-slate-300">
-              {content.likedPosts.map((p) => (
-                <li key={String(p.id)}>
-                  <Link href={`/${locale}/community`} className="break-words hover:underline">
-                    {String(p.title)}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-          <p className="mt-3 text-xs text-slate-500">{labels.favoritesNote}</p>
-        </Section>
-
+        
+        
+        
         <Section title={labels.myRatings}>
           {content.ratings.length === 0 ? (
             <Empty text={labels.noRatings} />

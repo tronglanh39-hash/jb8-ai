@@ -10,11 +10,12 @@
  * （locales/*.json 的 `leaderboard` 组），不再写死中文；未传时用英文兜底。
  * 视觉样式与统计逻辑不动。
  */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import type { LeaderboardItem, LeaderboardRange } from "@/lib/leaderboard";
 import {
   LEADERBOARD_MIN_CLICKS_TO_SHOW,
+  LEADERBOARD_SMALL_SAMPLE_MAX,
   isLeaderboardClickVisible,
 } from "@/lib/leaderboard";
 import { fmt, type LeaderboardStrings } from "@/lib/apps-strings";
@@ -33,6 +34,7 @@ const DEFAULT_STRINGS: LeaderboardStrings = {
   rankUp: "Up {count}",
   rankDown: "Down {count}",
   smallSample: "Sample too small to show",
+  smallSampleNote: "Click sample is still small — numbers are for reference only.",
 };
 
 function AnimatedNumber({ value, locale }: { value: number; locale: string }) {
@@ -76,9 +78,9 @@ export default function Leaderboard({
   defaultRange,
   strings = DEFAULT_STRINGS,
   /**
-   * 最小展示样本（P1 A-3）：某范围点击 < 该值时隐藏数字、只显示排名；
-   * 默认 LEADERBOARD_MIN_CLICKS_TO_SHOW（10）。后台暂无配置项，先写死
-   * 常量（见 lib/leaderboard.ts）；服务端页未传时即用默认值。
+   * 最小展示样本（P1 A-3；2026-12-02 CTO 决定 A：10 → 3）：某范围点击 < 该值时
+   * 隐藏数字、只显示排名；默认 LEADERBOARD_MIN_CLICKS_TO_SHOW（3）。后台暂无
+   * 配置项，先写死常量（见 lib/leaderboard.ts）；服务端页未传时即用默认值。
    */
   minClicksToShow = LEADERBOARD_MIN_CLICKS_TO_SHOW,
 }: {
@@ -130,6 +132,11 @@ export default function Leaderboard({
     setRange(r);
   }
 
+  // CTO 决定 B：样本尚小时在榜单下方显示可见说明（不是只放 aria-label）；
+  // 最大点击达到 LEADERBOARD_SMALL_SAMPLE_MAX（10）后说明自动消失。
+  const maxClicks = items.reduce((m, it) => Math.max(m, it.clicks), 0);
+  const showSmallSampleNote = items.length > 0 && maxClicks < LEADERBOARD_SMALL_SAMPLE_MAX;
+
   return (
     <section aria-label={strings.title} className="card">
       <div className="flex items-center justify-between gap-2">
@@ -179,7 +186,8 @@ export default function Leaderboard({
               return (
                 <li
                   key={it.slug}
-                  className="border-b border-white/5 transition-transform duration-300 last:border-0 motion-reduce:transition-none"
+                  className="rank-row border-b border-white/5 transition-transform duration-300 last:border-0 motion-reduce:transition-none"
+                  style={{ "--row-index": i } as CSSProperties}
                 >
                   <Link
                     href={`/${locale}/platform/${it.slug}`}
@@ -210,7 +218,7 @@ export default function Leaderboard({
                         {delta > 0 ? `▲${delta}` : `▼${-delta}`}
                       </span>
                     ) : null}
-                    {/* P1 A-3：小样本不显示误导性小数字（周点击 1–6 等），只显示排名；
+                    {/* P1 A-3（阈值 3）：小样本不显示误导性小数字（点击 1–2 等），只显示排名；
                         数字位用 "–" 占位并以 smallSample 作 aria-label。 */}
                     {isLeaderboardClickVisible(it.clicks, minClicksToShow) ? (
                       <span className="shrink-0 text-sm tabular-nums text-slate-300">
@@ -234,6 +242,9 @@ export default function Leaderboard({
         <p className="mt-3 text-xs text-slate-400">
           {fmt(strings.note, { range: RANGE_LABEL[defaultRange] })}
         </p>
+        {showSmallSampleNote ? (
+          <p className="mt-1 text-xs text-slate-500">{strings.smallSampleNote}</p>
+        ) : null}
       </div>
     </section>
   );

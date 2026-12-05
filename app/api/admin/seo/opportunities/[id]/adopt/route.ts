@@ -8,7 +8,7 @@ import { adoptOpportunity } from "@/lib/seo/opportunities";
 export const dynamic = "force-dynamic";
 
 export async function POST(_req: Request, ctx: { params: Promise<{ id: string }> }) {
-  const g = await guard("seo");
+  const g = await guard("seo", "write");
   if ("res" in g) return g.res;
   const { id } = await ctx.params;
   const { db, user } = g;

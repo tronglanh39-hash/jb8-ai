@@ -1,7 +1,8 @@
 /**
  * Logo 替换轮 B 组单测：manifest 接线、尺寸表、staging 判定。
  * 锚定重制轮 + 浏览器下载整合后清单（ready 40 / text_chip 3 / quality_insufficient 0 /
- * restricted 0）：非 ready 品牌绝不走新 PNG；尺寸一律取实测包围盒，
+ * restricted 0），2026-12-03 视觉修复打包 lane OKX 翻为 ready 后为 ready 41 / text_chip 2：
+ * 非 ready 品牌绝不走新 PNG；尺寸一律取实测包围盒，
  * 不谎报画布尺寸；text_chip 品牌不走图片，走纯文字 chip。
  */
 import { describe, expect, it } from "vitest";
@@ -19,12 +20,12 @@ import { IS_STAGING_BUILD } from "@/lib/staging";
 import { isStagingServer } from "@/lib/staging-server";
 
 describe("logo-manifest", () => {
-  it("counts match the verified remake-round + browser-download inventory (40 / 3 / 0 / 0)", () => {
+  it("counts match the verified remake-round + browser-download inventory (41 / 2 / 0 / 0)", () => {
     expect(logoManifestCounts()).toEqual({
-      ready: 40,
+      ready: 41,
       quality_insufficient: 0,
       restricted: 0,
-      text_chip: 3,
+      text_chip: 2,
     });
   });
 
@@ -48,10 +49,15 @@ describe("logo-manifest", () => {
       "/platforms/sportsbet.png",
     );
     expect(resolveLogoPath("dexsport", "/platforms/dexsport.svg")).toBe("/platforms/dexsport.png");
+    // Visual-fix pack 2026-12-03: OKX official black wordmark (Wikimedia Commons
+    // File:OKX logo.svg) rendered to a transparent PNG, needs a light chip.
+    expect(resolveLogoPath("okx", "/platforms/okx.svg")).toBe("/platforms/okx.png");
+    expect(logoNeedsLightChip("okx", "/platforms/okx.svg")).toBe(true);
+    expect(logoNeedsTextChip("okx")).toBe(false);
   });
 
   it("text-chip brands resolve to the old SVG path (the chip is rendered by the component, not an image)", () => {
-    for (const slug of ["okx", "rollbit", "paradex"]) {
+    for (const slug of ["rollbit", "paradex"]) {
       expect(resolveLogoPath(slug, `/platforms/${slug}.svg`)).toBe(`/platforms/${slug}.svg`);
     }
   });
@@ -102,14 +108,15 @@ describe("logo-manifest", () => {
     expect(logoNeedsLightChip("pancakeswap", "/platforms/pancakeswap.svg")).toBe(false);
     // Remake round: gate-io ships a dark wordmark, so it needs a light chip.
     expect(logoNeedsLightChip("gate-io", "/platforms/gate-io.svg")).toBe(true);
+    // Visual-fix pack 2026-12-03: OKX ships the official black wordmark, needs a light chip.
+    expect(logoNeedsLightChip("okx", "/platforms/okx.svg")).toBe(true);
     // Non-ready brands never need a chip (they keep the old SVG rendering).
-    expect(logoNeedsLightChip("okx", "/platforms/okx.svg")).toBe(false);
     expect(logoNeedsLightChip("paradex", "/platforms/paradex.svg")).toBe(false);
     expect(logoNeedsLightChip("missav", "/platforms/missav.svg")).toBe(false);
   });
 
   it("text-chip brands expose their chip colors; other brands do not", () => {
-    expect(logoNeedsTextChip("okx")).toBe(true);
+    expect(logoNeedsTextChip("okx")).toBe(false);
     expect(logoNeedsTextChip("rollbit")).toBe(true);
     expect(logoNeedsTextChip("paradex")).toBe(true);
     // Browser-download integration flipped these three from chip to PNG.
@@ -119,8 +126,8 @@ describe("logo-manifest", () => {
     expect(logoNeedsTextChip("binance")).toBe(false);
     expect(logoNeedsTextChip("uniswap")).toBe(false);
     expect(logoNeedsTextChip("missav")).toBe(false);
-    expect(getLogoTextChip("okx")).toEqual({ background: "#FFFFFF", color: "#000000" });
     expect(getLogoTextChip("rollbit")).toEqual({ background: "#FFFC39", color: "#000000" });
+    expect(getLogoTextChip("okx")).toBeUndefined();
     expect(getLogoTextChip("binance")).toBeUndefined();
   });
 });
@@ -133,6 +140,7 @@ describe("logo-dims", () => {
     expect(getLogoDims("/platforms/bc-game.png")).toEqual({ width: 304, height: 80 });
     expect(getLogoDims("/platforms/stake.png")).toEqual({ width: 900, height: 447 });
     expect(getLogoDims("/platforms/coinbase.png")).toEqual({ width: 475, height: 500 });
+    expect(getLogoDims("/platforms/okx.png")).toEqual({ width: 916, height: 269 });
   });
 
   it("SVG dims are unchanged (odd ratios + 480x160 default)", () => {

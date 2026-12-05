@@ -10,7 +10,9 @@ export const LAYOUT_MODULES: Record<string, Array<{ id: string; label: string }>
     { id: "partners", label: "Partners 轮播" },
     { id: "rewards", label: "奖励精选" },
     { id: "prices", label: "实时价格" },
+    { id: "chains", label: "太阳系星轨（支持的链）" },
     { id: "official", label: "资讯精选（官方置顶帖）" },
+    { id: "articles", label: "最新文章" },
     { id: "community", label: "社区生态" },
   ],
   apps: [
@@ -96,7 +98,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ page: string }
  * 草稿存在 system_settings.layout_draft_<page>；发布前前台不受影响。
  */
 export async function PUT(req: Request, ctx: { params: Promise<{ page: string }> }) {
-  const g = await guard("settings");
+  const g = await guard("settings", "write");
   if ("res" in g) return g.res;
   const { page } = await ctx.params;
   if (!LAYOUT_MODULES[page]) return fail("VALIDATION", `未知页面：${page}`, 400);
@@ -122,7 +124,7 @@ export async function PUT(req: Request, ctx: { params: Promise<{ page: string }>
  * {action:"discard"} 丢弃草稿；{action:"rollback"} 回滚到上一已发布版本（取最近一次审计的改前值）。
  */
 export async function POST(req: Request, ctx: { params: Promise<{ page: string }> }) {
-  const g = await guard("settings");
+  const g = await guard("settings", "write");
   if ("res" in g) return g.res;
   const { page } = await ctx.params;
   if (!LAYOUT_MODULES[page]) return fail("VALIDATION", `未知页面：${page}`, 400);

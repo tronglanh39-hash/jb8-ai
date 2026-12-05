@@ -6,18 +6,32 @@ import LogoTrack from "@/components/LogoTrack";
 import HeroVisual from "@/components/HeroVisual";
 import SearchBox from "@/components/SearchBox";
 import { getHomeData, type ContentOfficialPost } from "@/lib/content";
+import FeaturedLive from "@/components/home/FeaturedLive";
+import LatestArticlesSection from "@/components/home/LatestArticlesSection";
+import FeaturedArticleImage from "@/components/home/FeaturedArticleImage";
+import SolarSystemSection from "@/components/home/SolarSystemSection";
+import GlobeHomeMount from "@/components/globe/GlobeHomeMount";
+import { buildUpdatesLabels } from "@/components/evaluation/updates-labels";
+import {
+  getLiveFeaturedItems,
+  STATIC_FEATURED_ARTICLE_SLUGS,
+  type FeaturedFeedItem,
+} from "@/lib/featured-feed";
 import {
   dedupeBySlug,
   excludePostsMatchingArticles,
   getFeaturedArticleCards,
+  getFeaturedArticleCardsBySlugs,
   type FeaturedArticleCard,
 } from "@/lib/cms-store";
+import { channelLabelsBySlug, getArticleChannels } from "@/lib/cms-categories";
 import { top5HomeCard } from "@/lib/top5-casinos";
 import { getDb } from "@/lib/d1";
 import { getDictionary, type Dictionary, type Locale } from "@/lib/i18n";
 import { getMarketSnapshot, getMarketConfig, DEFAULT_REFRESH_SECONDS } from "@/lib/market";
 import { getHomeLayout, getSiteTexts, getHomeCarouselCategories, getHomeFeaturedRewardCategories, type HomeModule } from "@/lib/site-config";
-import { pageSeo } from "@/lib/seo";
+import { SITE_URL, pageSeo } from "@/lib/seo";
+import { websiteJsonLd } from "@/lib/page-jsonld";
 import { getFeaturedRewards, type FeaturedReward } from "@/lib/rewards";
 import { getLogoDims } from "@/lib/logo-dims";
 import { logoNeedsLightChip, logoNeedsTextChip, resolveLogoPath } from "@/lib/logo-manifest";
@@ -27,7 +41,7 @@ import {
   getHomeRewardsStrings,
   getPlatformCardStrings,
 } from "@/lib/apps-strings";
-import { asLocale } from "../layout";
+import { asLocale, LOCALES } from "../layout";
 
 // 首页（V3.8 P0-1 重构，Server Component，短缓存 revalidate = 60：
 // D1 内容每 60 秒刷新一次；后台改动由各写接口成功后调 revalidateHome()
@@ -52,6 +66,16 @@ import { asLocale } from "../layout";
 // 拉取 + 骨架屏，不阻塞首屏其余模块（外层 Suspense 隔离）；客户端 30 秒刷新。
 
 export const revalidate = 60;
+
+// E1 跟进（2026-12-03）：[locale] 无 generateStaticParams 时路由为 ƒ Dynamic，
+// 客户端预取只取到 loading.tsx 边界，前进导航每次现算 1–2 秒（部署 #5 后实测
+// 骨架屏仍在；RSC 载荷连续两次请求均重渲染，未命中增量缓存）。
+// 10 语言全部预生成后路由为静态，全量预取、导航即时；revalidate=60 保留，
+// 后台改动仍由 revalidateHome() 主动失效。构建时无 D1，用种子数据预渲染，
+// 上线后 60 秒内以后台/生产数据重验证为准。
+export async function generateStaticParams() {
+  return LOCALES.map((locale) => ({ locale }));
+}
 
 /**
  * 首页元数据（P0-1：原布局级 generateMetadata 下放至此；布局不再输出
@@ -104,14 +128,40 @@ type Dict = Record<string, unknown>;
 async function getFeaturedArticles(locale: Locale): Promise<FeaturedArticleCard[]> {
   try {
     const db = getDb();
-    if (db) return await getFeaturedArticleCards(db, locale, 4);
+    if (db) {
+      // 静态例外文章（STATIC_FEATURED_ARTICLE_SLUGS，2026-12-03 起只剩
+      // 3 篇 top-5）按 slug 直取并入——只靠 publish_at 倒序
+      // 前 4 篇取数时，老文章会被新文章挤出窗口，静态区会变空。
+      // 合并顺序：倒序前 4 篇在前（现有行为不变），静态集按常量顺序补齐，
+      // 同 slug 只留首次出现。
+      const [recent, statics] = await Promise.all([
+        getFeaturedArticleCards(db, locale, 4),
+        getFeaturedArticleCardsBySlugs(db, locale, STATIC_FEATURED_ARTICLE_SLUGS),
+      ]);
+      return dedupeBySlug([...recent, ...statics]);
+    }
     if (process.env.NODE_ENV !== "production") {
       // 无 D1（本地开发）时用专题 mock 卡片；生产环境无 D1 时不展示 mock 卡片
       //（集成测试组 2026-11-28，与文章页 mock 生产泄漏修复同口径）。
       const mock = top5HomeCard(locale);
-      return [{ ...mock, category: "casino-review" }];
+      return [{ ...mock, category: "casino", imageUrl: null }];
     }
     return [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * 资讯精选实时流首屏（只读 published 行，静态例外文章与置顶帖除外）。
+ * 取数失败（无 D1 / 查询异常）返回 []，不阻塞首屏其余模块；
+ * 客户端 FeaturedLive 仍会挂载，SSE/轮询恢复后可补到新内容。
+ */
+async function getLiveFeaturedItemsSafe(locale: Locale): Promise<FeaturedFeedItem[]> {
+  try {
+    const db = getDb();
+    if (!db) return [];
+    return await getLiveFeaturedItems(db, locale);
   } catch {
     return [];
   }
@@ -203,14 +253,19 @@ export default async function HomePage({
   // 轮播与奖励精选的分类范围来自后台 system_settings（A 组 2026-11-27，
   // 默认只含 cex / dex / casino 三类，Fun Web 不进轮播与奖励精选）。
   // 专题卡片查询也在同一批并行（B 轮 2026-11-28 TTFB：此前串行在后）。
-  const [layoutModules, home, texts, carouselCategories, featuredRewardCategories, featuredArticles] = await Promise.all([
+  const [layoutModules, home, texts, carouselCategories, featuredRewardCategories, featuredArticles, liveFeaturedItems, articleChannels] = await Promise.all([
     getHomeLayout(getDb()),
     getHomeData(locale),
     getSiteTexts(getDb(), locale),
     getHomeCarouselCategories(getDb()),
     getHomeFeaturedRewardCategories(getDb()),
     getFeaturedArticles(locale),
+    getLiveFeaturedItemsSafe(locale),
+    getArticleChannels(getDb()),
   ]);
+  // 频道标签（DB 频道，旧库回退种子）；OfficialSection 的眉标优先用它，
+  // 词典 articleCategory 组作回退（旧分类名亦可由词典兜底）。
+  const channelLabels = channelLabelsBySlug(articleChannels, locale);
   const { platforms, communities, officialPosts } = home;
   const ov = (page: string, key: string, fallback: string): string =>
     texts.get(`${page}:${key}`) ?? fallback;
@@ -239,13 +294,48 @@ export default async function HomePage({
   const hero = (
     <HeroVisual>
       <section className="py-6 text-center sm:py-8">
-      <h1 className="text-4xl font-bold tracking-tight text-slate-100 sm:text-[40px]">
-        JB8.ai{" "}
-        <span className="text-[#7cc4ff]" aria-hidden="true">
-          ✦
+      <h1 className="hero-line text-4xl font-extrabold tracking-[0.02em] sm:text-[40px]" style={{ "--hdelay": "0ms" } as React.CSSProperties}>
+        {/* 方案 A（2026-12-04 用户选定）：发光水晶主星标置于词标上方 + 轨道环，与发光 Logo 同源 */}
+        <span aria-hidden="true" className="mb-1 block sm:mb-2">
+          <svg viewBox="0 0 120 120" className="hero-star-breathe mx-auto h-14 w-14 sm:h-20 sm:w-20">
+            <defs>
+              <linearGradient id="heroWordmarkStar" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stopColor="#8B7CFF" />
+                <stop offset="55%" stopColor="#A8C8FF" />
+                <stop offset="100%" stopColor="#7FB2FF" />
+              </linearGradient>
+              <filter id="heroWordmarkStarGlow" x="-60%" y="-60%" width="220%" height="220%">
+                <feGaussianBlur stdDeviation="5" result="blur" />
+                <feMerge>
+                  <feMergeNode in="blur" />
+                  <feMergeNode in="SourceGraphic" />
+                </feMerge>
+              </filter>
+            </defs>
+            <ellipse
+              cx="60"
+              cy="60"
+              rx="52"
+              ry="17"
+              fill="none"
+              stroke="url(#heroWordmarkStar)"
+              strokeWidth="1.5"
+              opacity="0.65"
+              className="hero-orbit-spin"
+              transform="rotate(-24 60 60)"
+            />
+            <path
+              d="M60 10l12 38L110 60l-38 12L60 110l-12-38L10 60l38-12L60 10z"
+              fill="url(#heroWordmarkStar)"
+              filter="url(#heroWordmarkStarGlow)"
+            />
+          </svg>
+        </span>
+        <span className="bg-gradient-to-br from-[#6A4FE0] via-[#8B7CFF] to-[#A8C8FF] bg-clip-text text-transparent [filter:drop-shadow(0_0_24px_rgba(106,79,224,0.55))_drop-shadow(0_0_64px_rgba(106,79,224,0.25))]">
+          JB8.ai
         </span>
       </h1>
-      <p className="mx-auto mt-3 max-w-2xl text-base leading-relaxed text-slate-300 sm:text-lg">
+      <p className="hero-line mx-auto mt-3 max-w-2xl text-base leading-relaxed text-slate-300 sm:text-lg" style={{ "--hdelay": "80ms" } as React.CSSProperties}>
         {ov(
           "home",
           "hero_subtitle",
@@ -256,8 +346,8 @@ export default async function HomePage({
           ),
         )}
       </p>
-      {/* 区块链搜索入口 */}
-      <div className="mx-auto mt-4 max-w-xl">
+      {/* 区块链搜索入口（max-w-4xl：完整 placeholder 约 531px，窄了会被裁切） */}
+      <div className="hero-line mx-auto mt-4 max-w-4xl" style={{ "--hdelay": "160ms" } as React.CSSProperties}>
         <SearchBox
           locale={locale}
           placeholder={ov(
@@ -269,10 +359,27 @@ export default async function HomePage({
               "Enter a wallet address, transaction hash, block height, or token contract address…",
             ),
           )}
+          placeholderShort={t(
+            dict,
+            "search.placeholder_short",
+            "Search address, hash, block or contract…",
+          )}
+          strings={{
+            button: t(dict, "search.button", "Search"),
+            placeholder: t(
+              dict,
+              "search.placeholder",
+              "Enter a wallet address, transaction hash, block height, or token contract address…",
+            ),
+            chain: t(dict, "search.chain", "Chain"),
+            auto: t(dict, "search.auto", "Auto-detect"),
+            siteSearch: t(dict, "search.siteSearch", "Site search"),
+            ambiguousEthBsc: t(dict, "search.ambiguousEthBsc", ""),
+          }}
         />
       </div>
       {/* P1 E-7：首页搜索框输入格式提示（地址/哈希/区块直达结果页）。 */}
-      <p className="mx-auto mt-2 max-w-xl text-xs leading-relaxed text-slate-400">
+      <p className="hero-line mx-auto mt-2 max-w-4xl text-xs leading-relaxed text-slate-400" style={{ "--hdelay": "240ms" } as React.CSSProperties}>
         {ov(
           "home",
           "explorer_search_hint",
@@ -410,6 +517,10 @@ export default async function HomePage({
 
   const prices = <PricesSection dict={pricesDict} locale={locale} />;
 
+  // 太阳系星轨（2026-12-03，用户定）：主页「支持的链」模块原地替换为
+  // BTC 太阳系星轨系统（21 链），点星体开看板；位置在 prices 之后。
+  const chains = <SolarSystemSection locale={locale} dict={dict} />;
+
   // 资讯 / 社区两区走同一份覆写词典：home.official_title → home.official、
   // home.empty → home.officialEmpty（首页唯一的空状态文案）、
   // home.community_title → home.community。
@@ -424,7 +535,14 @@ export default async function HomePage({
   };
 
   const official = (
-    <OfficialSection locale={locale} dict={sectionDict} posts={officialPosts} featuredArticles={featuredArticles} />
+    <OfficialSection locale={locale} dict={sectionDict} posts={officialPosts} featuredArticles={featuredArticles} liveItems={liveFeaturedItems} channelLabels={channelLabels} />
+  );
+
+  // 最新文章（文章系统决策包第 3 项，推荐 B，2026-12-05 用户定）：
+  // 取数在 LatestArticlesSection 内复用 getArticles（最新 6 篇已发布），
+  // 无文章时整区隐藏；位置在 official 之后、community 之前（D-A5）。
+  const articles = (
+    <LatestArticlesSection locale={locale} dict={dict} channelLabels={channelLabels} />
   );
 
   const community = <CommunitySection locale={locale} dict={sectionDict} communities={communities} />;
@@ -455,12 +573,35 @@ export default async function HomePage({
     partners,
     rewards,
     prices,
+    chains,
     official,
+    articles,
     community,
   };
 
+  // P2（2026-12-01，SEO 走查）：首页 WebSite JSON-LD（描述与 metadata 同源）。
+  const homeJsonLd = websiteJsonLd({
+    siteUrl: SITE_URL,
+    locale,
+    path: "",
+    name: "JB8.ai",
+    description: ov(
+      "home",
+      "hero_subtitle",
+      t(
+        dict,
+        "hero.subtitle",
+        "Global Web3 portal: CEX, DEX and Crypto Casino directory, multi-chain explorer and fun community.",
+      ),
+    ),
+  });
+
   return (
     <div className="mx-auto w-full max-w-7xl min-w-0 px-4 py-8 sm:px-6">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(homeJsonLd) }}
+      />
       {/* 各模块按后台 page_layouts.home 的顺序渲染（默认：搜索 → Partners → 价格 → 奖励 → 官方帖 → 社区；
           首页「分类」模块已移除，见 migration-025）。
           P0-4：prices 模块的 Suspense fallback 改为不含骨架的定高占位
@@ -474,7 +615,7 @@ export default async function HomePage({
             {sections[m]}
           </Suspense>
         ) : (
-          <div key={m} className="cv-below-fold">
+          <div key={m} className="cv-below-fold reveal">
             <Suspense fallback={m === "prices" ? <div className="mt-12 min-h-[220px]" /> : <CardSkeleton />}>
               {sections[m]}
             </Suspense>
@@ -482,11 +623,36 @@ export default async function HomePage({
         ),
       )}
 
+      {/* 地球仪（2026-12-04，R2：与 /[locale]/globe 路由同时挂载，同一数据源；
+          视口懒挂载 + Suspense 隔离，取数失败时该区直接不渲染，不阻塞首页其余模块）。 */}
+      <div className="cv-below-fold reveal">
+        <Suspense
+          fallback={
+            <div
+              aria-hidden="true"
+              className="mt-12 h-[340px] animate-pulse rounded-2xl bg-white/[0.03] sm:h-[420px] lg:h-[600px]"
+            />
+          }
+        >
+          <GlobeHomeMount locale={locale} />
+        </Suspense>
+      </div>
+
       {/* AD-B：插槽 B 已删除（首页底部独立广告位，2026-11-30）。
           插槽 E（仅移动端）保留为首页唯一底部广告插槽；无投放时隐藏。
           同一创意在同一页面只出现一次（getAdForSlot 跨插槽去重）。 */}
       <div className="cv-below-fold mt-10 md:hidden">
-        <AdSlot slot="E" locale={locale} />
+        {/* E1（2026-12-03）：AdSlot 的广告取数（getAdForSlot，D1 读）包进 Suspense，
+            其余部分可按 revalidate=60 预渲染/缓存、全量预取；广告位在首屏
+            之下且仅移动端显示，fallback=null 无可见占位，广告仍按请求现算
+            （频控不变）。注：2026-12-03 前 getAdForSlot 经 requestDevice() 读
+            headers()，那次动态读数曾把整条首页路由拖成 force-dynamic；
+            detail-headers-root-fix lane 已删 requestDevice()，
+            lib/content.ts 不再引入 next/headers，渲染期不再读请求头。
+            Suspense 保留：隔离异步广告取数、保障流式输出，与 headers() 无关。 */}
+        <Suspense fallback={null}>
+          <AdSlot slot="E" locale={locale} />
+        </Suspense>
       </div>
     </div>
   );
@@ -506,7 +672,14 @@ const ARTICLE_CATEGORY_DICT_KEY: Record<string, string> = {
   announcements: "announcements",
 };
 
-function articleCategoryLabel(dict: Dict, category: string): string {
+/**
+ * 文章分类名：优先用 DB 频道标签（channelLabels，十语种，后台可管）；
+ * 频道表无该分类时回退词典 articleCategory 组（旧分类名亦可兜底）；
+ * 两者都没有返回 ""（调用方只显示前缀）。
+ */
+function articleCategoryLabel(dict: Dict, category: string, channelLabels?: Record<string, string>): string {
+  const fromChannel = channelLabels?.[category];
+  if (fromChannel) return fromChannel;
   const key = ARTICLE_CATEGORY_DICT_KEY[category];
   if (!key) return "";
   const section = (dict.articleCategory ?? {}) as Record<string, unknown>;
@@ -519,21 +692,56 @@ function OfficialSection({
   dict,
   posts,
   featuredArticles,
+  liveItems,
+  channelLabels,
 }: {
   locale: Locale;
   dict: Dict;
   posts: ContentOfficialPost[];
   featuredArticles?: FeaturedArticleCard[] | null;
+  /** 实时流首屏（SSR 直出；非置顶官方帖 + 非例外已发布文章）。 */
+  liveItems: FeaturedFeedItem[];
+  /** DB 频道标签（服务端组装；实时卡片与静态卡片的眉标共用）。 */
+  channelLabels: Record<string, string>;
 }) {
   // E-01：当前语言无合适官方帖时该区整个隐藏（getHomeData 已按语言取帖，
   // 无当前语言行且无 en 回退时 posts 为空），绝不在非中文首页显示中文帖。
   // 专题轮（2026-11-28）：有已发布专题文章时该区保留，专题卡片排在首位。
   // P2-2：文章按 slug 去重后渲染（同一篇文章只出现一次）；与文章同题的
   // 官方帖不再重复出现（只留文章卡片）。
-  const articles = dedupeBySlug(featuredArticles ?? []);
-  const visiblePosts = excludePostsMatchingArticles(posts, articles);
-  if (visiblePosts.length === 0 && articles.length === 0) return null;
+  // 实时流（2026-12-01）：本区拆为静态 + 实时两部分，同一 <section>、同一标题。
+  // 静态（服务端渲染）：三篇 top-5 例外文章（STATIC_FEATURED_ARTICLE_SLUGS，
+  // 2026-12-03 起只剩三篇 top-5；B3 置顶换文的 3 篇评测不再置顶，以普通文章
+  // 流入实时流）；置顶帖（pinned_home = 1，被换下的官方帖已在 D1 取消置顶，
+  // pinnedPosts 现为空——渲染路径保留，将来再有置顶帖时会重新出现）。
+  // 五大成人视频文章不置顶、不进静态集，进实时流。
+  // 实时（客户端 FeaturedLive，SSE 推送）：其余已发布文章 + 非置顶官方帖 +
+  // 平台动态；与静态文章同题的帖子已在 getLiveFeaturedItems 里排除（不重复出现）。
+  // FeaturedLive 不自成一节：状态行直接贴在直播网格上方、无 mt-4 子块 framing。
+  const allArticles = dedupeBySlug(featuredArticles ?? []);
+  const staticArticles = allArticles.filter((a) =>
+    STATIC_FEATURED_ARTICLE_SLUGS.includes(a.slug),
+  );
+  const pinnedPosts = posts.filter((p) => p.pinnedHome === 1);
+  const staticPosts = excludePostsMatchingArticles(pinnedPosts, staticArticles);
+  // 末卡跨两列（2026-12-01 首页视觉走查）：静态卡片总数为奇数时，末卡在 lg 下
+  // 跨两列补满空位（7 卡 → 末卡通栏）；总数为偶数时不跨。实时流不在此区。
+  const oddStatic = (staticArticles.length + staticPosts.length) % 2 === 1;
+  if (staticPosts.length === 0 && staticArticles.length === 0 && liveItems.length === 0) return null;
   const prefix = t(dict, "home.featuredPrefix", "JB8.ai Feature");
+  const hasArticles =
+    staticArticles.length > 0 || liveItems.some((i) => i.kind === "article");
+  // 实时卡片的文章分类名（服务端用 articleCategoryLabel 组装后传入，
+  // 客户端组件不直接读字典）。
+  const liveCategoryLabels: Record<string, string> = {};
+  for (const item of liveItems) {
+    if (item.kind === "article" && !liveCategoryLabels[item.category]) {
+      liveCategoryLabels[item.category] = articleCategoryLabel(dict, item.category, channelLabels);
+    }
+  }
+  // locale 传入 labels：研报日报文案（researchDaily / researchDailyAsOf）
+  // 的词典键尚未入 10 语种词典，fallback 按 locale 分中/英。
+  const updatesLabels = buildUpdatesLabels((path, fallback) => t(dict, path, fallback), locale);
   return (
     <section className="mt-12">
       <div className="mb-4 flex items-baseline justify-between gap-4">
@@ -548,12 +756,16 @@ function OfficialSection({
           <span className="dir-arrow" aria-hidden="true"> →</span>
         </Link>
       </div>
+      {staticArticles.length > 0 || staticPosts.length > 0 ? (
       <div className="grid w-full grid-cols-1 gap-4 lg:grid-cols-2">
-          {articles.map((a) => {
-            const categoryLabel = articleCategoryLabel(dict, a.category);
+          {staticArticles.map((a, ai) => {
+            const categoryLabel = articleCategoryLabel(dict, a.category, channelLabels);
             const eyebrow = categoryLabel ? `${prefix} · ${categoryLabel}` : prefix;
             return (
-              <article key={a.slug} className="card border-[#7C5CFF]/40 transition hover:border-[#7cc4ff]/40">
+              <article key={a.slug} className={`card card-hover border-[#7C5CFF]/40 transition hover:border-[#7cc4ff]/40${oddStatic && staticPosts.length === 0 && ai === staticArticles.length - 1 ? " lg:col-span-2" : ""}`}>
+                {/* 封面走 client 组件：服务端文件里不能挂图片错误处理
+                    （2026-12-03 生产首页 P0：服务端 img 带处理器致整页错误边界）。 */}
+                {a.imageUrl ? <FeaturedArticleImage src={a.imageUrl} /> : null}
                 <p className="text-xs font-semibold text-violet-300">{eyebrow}</p>
                 <h3 className="mt-1 text-lg font-semibold text-slate-100">
                   <Link
@@ -574,10 +786,10 @@ function OfficialSection({
               </article>
             );
           })}
-          {visiblePosts.map((p) => (
+          {staticPosts.map((p, pi) => (
             <article
               key={p.id}
-              className="card transition hover:border-[#7cc4ff]/40"
+              className={`card transition hover:border-[#7cc4ff]/40${oddStatic && pi === staticPosts.length - 1 ? " lg:col-span-2" : ""}`}
             >
               <h3 className="text-lg font-semibold text-slate-100">
                 <Link
@@ -598,9 +810,23 @@ function OfficialSection({
             </article>
           ))}
       </div>
+      ) : null}
+      {/* 实时流：其余资讯（非置顶帖 + 非例外已发布文章 + 平台动态）由客户端
+          FeaturedLive 接管，SSE 推送新内容（失败降级 30 秒轮询）；静态部分
+          在上方原样不动；动态卡片整卡外链官方原文。五大成人视频文章在此流里，
+          不置顶。B3 的 3 篇评测自 2026-12-03 起也不再置顶，同样在此流里。 */}
+      <FeaturedLive
+        locale={locale}
+        labels={updatesLabels}
+        liveLabel={t(dict, "home.featuredLive", "Live updates")}
+        pausedLabel={t(dict, "home.featuredPaused", "Paused")}
+        featuredPrefix={prefix}
+        categoryLabels={liveCategoryLabels}
+        initialItems={liveItems}
+      />
       {/* P2-2：文章列表入口（只展示已发布文章；当前只有 1 篇时也只展示这 1 篇，
           其余文章待批准发布后自动出现，不拿草稿充数）。 */}
-      {articles.length > 0 ? (
+      {hasArticles ? (
         <p className="mt-4 text-end text-sm">
           <Link
             href={`/${locale}/articles`}
@@ -666,7 +892,7 @@ async function RewardsSection({ locale, dict, rewardCategories, title }: { local
             href={`/${locale}/platform/${r.slug}`}
             className="card group block transition hover:-translate-y-1 hover:border-[#7cc4ff]/60 hover:shadow-lg hover:shadow-violet-500/10 motion-reduce:transform-none motion-reduce:transition-none"
           >
-            <div className="flex min-w-0 items-center gap-3">
+            <div className="flex min-w-0 flex-wrap items-center gap-3">
               {/* 2026-11-30 修复轮 3（白瓷砖改细条）：瓷砖改由带留白的外层容器承载
                   （span bg-white + px-2 py-1），img 在里面小一圈（max-h-6），
                   字形四周有白边；总高仍约 32px，行高不变。 */}
@@ -702,11 +928,11 @@ async function RewardsSection({ locale, dict, rewardCategories, title }: { local
                   </>
                 )}
               </span>
-              <span className="min-w-0 flex-1 truncate text-base font-semibold text-slate-100">
+              <span className="min-w-fit flex-1 truncate text-base font-semibold text-slate-100">
                 {r.platformName}
               </span>
               {r.badge ? (
-                <span className="chip max-w-36 shrink-0 truncate border-amber-400/40 text-amber-300">{r.badge}</span>
+                <span className="chip max-w-full shrink-0 truncate border-amber-400/40 text-amber-300">{r.badge}</span>
               ) : null}
             </div>
             <p className="mt-3 text-sm font-medium leading-snug text-slate-100">{r.title}</p>

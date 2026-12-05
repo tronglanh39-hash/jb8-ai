@@ -1,9 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { api, Btn, Err, Field, Ok, Pager, useErr, type PageData } from "../../client";
+import { api, Btn, Err, Field, Ok, Pager, SelectField, useErr, type PageData } from "../../client";
 import { EmptyState, PageHead, Section, Table } from "../../ui";
+import { getAdminDict, resolveAdminLocale } from "@/lib/admin-i18n";
 
+interface DomainOption {
+  id: string;
+  domain: string;
+}
 interface ArticleListRow {
   id: string;
   domain_id: string;
@@ -54,10 +59,12 @@ function flattenHeadings(list: Heading[], depth = 0): Array<{ text: string; leve
 
 /** 竞品文章分析：文章列表 + 详情（H1–H3 结构树 + 覆盖对比）。只含结构化字段，无正文。 */
 export default function AdminSeoCompetitorArticlesPage() {
+  const t = getAdminDict(resolveAdminLocale()).seo;
   const [rows, setRows] = useState<PageData<ArticleListRow> | null>(null);
   const [detail, setDetail] = useState<ArticleDetail | null>(null);
   const [peers, setPeers] = useState<ArticleListRow[]>([]);
   const [domainId, setDomainId] = useState("");
+  const [domains, setDomains] = useState<DomainOption[]>([]);
   const [keyword, setKeyword] = useState("");
   const [topic, setTopic] = useState("");
   const [page, setPage] = useState(1);
@@ -75,6 +82,14 @@ export default function AdminSeoCompetitorArticlesPage() {
   useEffect(() => {
     run(load);
   }, [load, run]);
+
+  // 域名筛选下拉的选项：取自竞品域名库（显示域名、值传 domain_id）。
+  useEffect(() => {
+    void run(async () => {
+      const d = await api<PageData<DomainOption>>("/api/admin/seo/competitors?limit=200");
+      setDomains(d.items);
+    });
+  }, [run]);
 
   async function openDetail(a: ArticleListRow) {
     const d = await run(() => api<ArticleDetail>(`/api/admin/seo/competitor-articles/${a.id}`));
@@ -97,11 +112,11 @@ export default function AdminSeoCompetitorArticlesPage() {
     setOkMsg("");
     try {
       await api(`/api/admin/seo/competitor-articles/${detail.id}/refresh`, { method: "POST", body: JSON.stringify({}) });
-      setOkMsg("已重新拉取结构。");
+      setOkMsg(t.competitorArticles.refreshed);
       await openDetail(detail);
     } catch (e) {
       // 本轮无凭证：后端返回 NOT_CONNECTED，仅可查看已入库的结构化字段。
-      setErr(e instanceof Error ? e.message : "刷新失败");
+      setErr(e instanceof Error ? e.message : t.competitorArticles.refreshFailed);
     }
   }
 
@@ -109,52 +124,58 @@ export default function AdminSeoCompetitorArticlesPage() {
   return (
     <div>
       <PageHead
-        title="竞品文章分析"
-        intro="竞品文章的结构化拆解（标题 / 描述 / H1–H3 结构 / 主题 / 图片清单 / 内外链），只参考结构与事实，不复制文字、不存整页正文。"
-        source="竞品文章库（seo_competitor_articles）"
-        actions={detail ? <Btn onClick={refreshDetail}>重新拉取结构</Btn> : null}
+        title={t.competitorArticles.title}
+        intro={t.competitorArticles.intro}
+        source={t.competitorArticles.source}
+        actions={detail ? (
+          <span className="flex items-center gap-2">
+            {/* 后端写死 503 NOT_CONNECTED（无服务商凭证）：按钮禁用，仅展示已入库的结构化字段；凭证接通后去掉 disabled 即可恢复。 */}
+            <Btn disabled onClick={refreshDetail}>{t.competitorArticles.refreshBtn}</Btn>
+            <span className="text-xs text-text-faint">{t.competitorArticles.refreshNotConnected}</span>
+          </span>
+        ) : null}
       />
       <Err text={err} />
       <Ok text={okMsg} />
 
-      <Section title="文章列表" desc="按域名 / 关键词 / 主题筛选。">
+      <Section title={t.competitorArticles.listTitle} desc={t.competitorArticles.listDesc}>
         <div className="flex flex-wrap gap-3 border-b border-line bg-surface-2 p-4">
           <div className="w-64">
-            <Field label="域名 ID" value={domainId} onChange={(v) => { setDomainId(v); setPage(1); }} placeholder="按域名 ID 筛选…" />
+            <SelectField label={t.competitorArticles.domainFilterLabel} value={domainId} onChange={(v) => { setDomainId(v); setPage(1); }} options={[{ value: "", label: t.competitorArticles.allDomains }, ...domains.map((d) => ({ value: d.id, label: d.domain }))]} />
           </div>
           <div className="w-64">
-            <Field label="关键词" value={keyword} onChange={(v) => { setKeyword(v); setPage(1); }} placeholder="按首次关键词筛选…" />
+            <Field label={t.competitorArticles.keywordLabel} value={keyword} onChange={(v) => { setKeyword(v); setPage(1); }} placeholder={t.competitorArticles.keywordPlaceholder} />
           </div>
           <div className="w-64">
-            <Field label="主题" value={topic} onChange={(v) => { setTopic(v); setPage(1); }} placeholder="按主题筛选…" />
+            <Field label={t.competitorArticles.topicLabel} value={topic} onChange={(v) => { setTopic(v); setPage(1); }} placeholder={t.competitorArticles.topicPlaceholder} />
           </div>
         </div>
         <Table
-          headers={["标题", "域名", "字数", "首次关键词", "抓取时间", "操作"]}
+          headers={[t.competitorArticles.colTitle, t.competitorArticles.colDomain, t.competitorArticles.colWordCount, t.competitorArticles.colFirstKeyword, t.competitorArticles.colFetchedAt, t.competitorArticles.colActions]}
           rows={(rows?.items ?? []).map((a) => [
             <span key="t" className="font-medium text-text">{a.title || "—"}</span>,
             a.domain ?? "—",
             a.word_count === null ? "—" : String(a.word_count),
             a.first_seen_keyword || "—",
             a.fetched_at ?? "—",
-            <Btn key="b" kind="ghost" onClick={() => openDetail(a)}>详情</Btn>,
+            <Btn key="b" kind="ghost" onClick={() => openDetail(a)}>{t.competitorArticles.detailBtn}</Btn>,
           ])}
-          empty={<EmptyState title="暂无竞品文章" desc="文章由快照 TOP 结果与人工入库沉淀；当前筛选下没有记录。" />}
+          empty={<EmptyState title={t.competitorArticles.emptyTitle} desc={t.competitorArticles.emptyDesc} />}
         />
         {rows ? <div className="p-4"><Pager page={rows.page} pages={rows.pages} total={rows.total} onPage={setPage} /></div> : null}
       </Section>
 
       {detail ? (
         <Section
-          title={`文章详情：${detail.title || "—"}`}
+          title={t.competitorArticles.detailTitle(detail.title || "—")}
           desc={detail.url}
-          actions={<Btn kind="ghost" onClick={() => { setDetail(null); setPeers([]); }}>关闭详情</Btn>}
+          actions={<Btn kind="ghost" onClick={() => { setDetail(null); setPeers([]); }}>{t.competitorArticles.closeDetail}</Btn>}
         >
           <div className="grid gap-4 p-4 lg:grid-cols-2">
             <div className="rounded-2xl border border-line bg-surface p-4">
-              <h4 className="text-sm font-semibold text-text">H1–H3 结构树</h4>
+              <h4 className="text-sm font-semibold text-text">{t.competitorArticles.headingsTitle}</h4>
               {flat.length === 0 ? (
-                <p className="mt-2 text-sm text-text-faint">暂无标题结构。</p>
+                <p className="mt-2 text-sm text-text-faint">{t.competitorArticles.noHeadings}</p>
               ) : (
                 <ul className="mt-2 space-y-1 text-sm text-text-dim">
                   {flat.map((h, i) => (
@@ -165,18 +186,18 @@ export default function AdminSeoCompetitorArticlesPage() {
                   ))}
                 </ul>
               )}
-              <h4 className="mt-5 text-sm font-semibold text-text">主题标签</h4>
+              <h4 className="mt-5 text-sm font-semibold text-text">{t.competitorArticles.topicsTitle}</h4>
               <p className="mt-2 text-sm text-text-dim">{detail.topics.length > 0 ? detail.topics.join("、") : "—"}</p>
-              <h4 className="mt-5 text-sm font-semibold text-text">描述</h4>
+              <h4 className="mt-5 text-sm font-semibold text-text">{t.competitorArticles.descTitle}</h4>
               <p className="mt-2 text-sm text-text-dim">{detail.description || "—"}</p>
               <p className="mt-3 text-xs text-text-faint">
-                字数 {detail.word_count === null ? "—" : detail.word_count} · 首次关键词 {detail.first_seen_keyword || "—"} · 抓取时间 {detail.fetched_at ?? "—"}
+                {t.competitorArticles.metaLine(detail.word_count === null ? "—" : String(detail.word_count), detail.first_seen_keyword || "—", detail.fetched_at ?? "—")}
               </p>
             </div>
             <div className="rounded-2xl border border-line bg-surface p-4">
-              <h4 className="text-sm font-semibold text-text">图片清单（URL + alt，不存图本身）</h4>
+              <h4 className="text-sm font-semibold text-text">{t.competitorArticles.imagesTitle}</h4>
               {detail.images.length === 0 ? (
-                <p className="mt-2 text-sm text-text-faint">暂无图片。</p>
+                <p className="mt-2 text-sm text-text-faint">{t.competitorArticles.noImages}</p>
               ) : (
                 <ul className="mt-2 space-y-1 text-sm text-text-dim">
                   {detail.images.map((img, i) => (
@@ -186,16 +207,16 @@ export default function AdminSeoCompetitorArticlesPage() {
                   ))}
                 </ul>
               )}
-              <h4 className="mt-5 text-sm font-semibold text-text">内链（{detail.internal_links.length}）</h4>
+              <h4 className="mt-5 text-sm font-semibold text-text">{t.competitorArticles.internalLinks(detail.internal_links.length)}</h4>
               <p className="mt-2 text-sm break-all text-text-dim">{detail.internal_links.length > 0 ? detail.internal_links.join("、") : "—"}</p>
-              <h4 className="mt-5 text-sm font-semibold text-text">外链（{detail.external_links.length}）</h4>
+              <h4 className="mt-5 text-sm font-semibold text-text">{t.competitorArticles.externalLinks(detail.external_links.length)}</h4>
               <p className="mt-2 text-sm break-all text-text-dim">{detail.external_links.length > 0 ? detail.external_links.join("、") : "—"}</p>
             </div>
           </div>
           <div className="border-t border-line p-4">
-            <h4 className="text-sm font-semibold text-text">覆盖对比（同关键词的其他竞品文章）</h4>
+            <h4 className="text-sm font-semibold text-text">{t.competitorArticles.compareTitle}</h4>
             {peers.length === 0 ? (
-              <p className="mt-2 text-sm text-text-faint">同关键词下暂无其他竞品文章可对比。</p>
+              <p className="mt-2 text-sm text-text-faint">{t.competitorArticles.noPeers}</p>
             ) : (
               <ul className="mt-2 space-y-1 text-sm text-text-dim">
                 {peers.map((p) => (
@@ -203,13 +224,13 @@ export default function AdminSeoCompetitorArticlesPage() {
                     <span className="text-text font-medium">{p.domain ?? "—"}</span>
                     {" — "}
                     {p.title || p.url}
-                    {p.word_count !== null ? `（${p.word_count} 字）` : ""}
+                    {p.word_count !== null ? t.competitorArticles.peerWords(p.word_count) : ""}
                   </li>
                 ))}
               </ul>
             )}
             <p className="mt-3 text-xs text-text-faint">
-              对比口径：本篇文章的主题标签为 {detail.topics.length > 0 ? detail.topics.join("、") : "—"}；上表为同一首次关键词下的其他竞品文章，供判断覆盖缺口时参考。
+              {t.competitorArticles.compareNote(detail.topics.length > 0 ? detail.topics.join("、") : "—")}
             </p>
           </div>
         </Section>

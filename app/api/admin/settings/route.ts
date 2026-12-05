@@ -19,7 +19,7 @@ export async function GET() {
 
 /** PUT /api/admin/settings — 批量写 system_settings：{settings: {key: value}}。 */
 export async function PUT(req: Request) {
-  const g = await guard("settings");
+  const g = await guard("settings", "write");
   if ("res" in g) return g.res;
   const body = await parseBody(req);
   if (!body) return fail("VALIDATION", "请求体须为 JSON 对象", 400);

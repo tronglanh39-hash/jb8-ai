@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 /** POST /api/admin/cms-articles/[id]/restore — 恢复软删除的文章。 */
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
-  const g = await guard("articles");
+  const g = await guard("articles", "write");
   if ("res" in g) return g.res;
   const { id } = await ctx.params;
   const { db, user } = g;

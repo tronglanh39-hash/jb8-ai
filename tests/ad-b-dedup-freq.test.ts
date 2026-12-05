@@ -15,9 +15,10 @@
  *    同一条去重链路），须在预发布环境端到端验证；
  *  - 后台活动接口返回三项上限字段（NULL 时前端表格显“未设置”）。
  */
-import { describe, expect, it, vi, beforeAll } from "vitest";
+import { describe, expect, it, vi, beforeAll, beforeEach, afterEach } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
+import { setAdsEnabled } from "@/lib/ads";
 
 vi.mock("@opennextjs/cloudflare", async () => {
   const m = await import("./fake-d1");
@@ -77,6 +78,9 @@ function addImpressions(campaignId: string, slotCode: string, n: number, day: st
 }
 
 describe("AD-B：serveAd 去重 + 每日频次校验（内存 D1 实测）", () => {
+  // 广告总开关默认关闭（2026-12-03）：投放逻辑测试须显式开启，用完关回。
+  beforeEach(() => setAdsEnabled(true));
+  afterEach(() => setAdsEnabled(false));
   beforeAll(async () => {
     apply("migration-003-v38.sql");
     apply("migration-007-locale-columns.sql");

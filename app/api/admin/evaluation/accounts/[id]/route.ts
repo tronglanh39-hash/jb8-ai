@@ -21,7 +21,7 @@ type Ctx = { params: Promise<{ id: string }> };
 const EDITABLE = ["channel", "handle", "url", "displayName", "isOfficial", "autoPublish", "status"] as const;
 
 export async function PUT(req: Request, ctx: Ctx) {
-  const g = await guard();
+  const g = await guard("platforms", "write");
   if ("res" in g) return g.res;
   const id = Number((await ctx.params).id);
   if (!Number.isInteger(id) || id <= 0) return fail("VALIDATION", "id 须为正整数", 400);
@@ -108,7 +108,7 @@ export async function PUT(req: Request, ctx: Ctx) {
 }
 
 export async function DELETE(req: Request, ctx: Ctx) {
-  const g = await guard();
+  const g = await guard("platforms", "write");
   if ("res" in g) return g.res;
   const id = Number((await ctx.params).id);
   if (!Number.isInteger(id) || id <= 0) return fail("VALIDATION", "id 须为正整数", 400);

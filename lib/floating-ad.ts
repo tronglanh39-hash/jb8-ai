@@ -42,6 +42,59 @@ export const FLOATING_AD_DISMISS_DAYS_MAX = 30;
 export const FLOATING_AD_FREQ_CAP_PER_DAY_DEFAULT = 3;
 /** 当日已展示次数存储键，值 JSON { date: "YYYY-MM-DD", count: number }。 */
 export const FLOATING_AD_SHOWN_COUNT_KEY = "jb8_floating_ad_shown_v1";
+/**
+ * 浏览器侧 viewer token 存储键（2026-12-01 悬浮条/弹窗挂载修复）：
+ * 每个浏览器一个随机 UUID，localStorage + Cookie 双写（隐私模式下
+ * localStorage 不可用时仍有 Cookie 兜底）。弹窗服务端频控改按此 token
+ * 识别 viewer（见 lib/popup.ts viewerHashForRequest），同一出口 IP 下
+ * 的不同浏览器互不干扰；频控规则本身不变（仍每天 1 次，按 viewer 计）。
+ * token 是随机值，不含任何个人信息，服务端只存其哈希。
+ */
+export const VIEWER_TOKEN_KEY = "jb8_viewer";
+
+/** 读或创建一个浏览器侧 viewer token；存储不可用时返回一次性的内存值。 */
+export function getOrCreateViewerToken(): string {
+  try {
+    const fromLs = localStorage.getItem(VIEWER_TOKEN_KEY);
+    if (fromLs) return fromLs;
+  } catch {
+    // 隐私模式下 localStorage 不可用，落到 Cookie。
+  }
+  try {
+    const m = document.cookie
+      .split(";")
+      .map((c) => c.trim())
+      .find((c) => c.startsWith(`${VIEWER_TOKEN_KEY}=`));
+    if (m) {
+      const v = decodeURIComponent(m.slice(VIEWER_TOKEN_KEY.length + 1));
+      if (v) {
+        try {
+          localStorage.setItem(VIEWER_TOKEN_KEY, v);
+        } catch {
+          // 忽略，Cookie 已有值即可。
+        }
+        return v;
+      }
+    }
+  } catch {
+    // 忽略，继续生成新 token。
+  }
+  const token =
+    typeof crypto !== "undefined" && "randomUUID" in crypto
+      ? crypto.randomUUID()
+      : `v_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+  try {
+    localStorage.setItem(VIEWER_TOKEN_KEY, token);
+  } catch {
+    // 忽略，Cookie 仍会写。
+  }
+  try {
+    document.cookie = `${VIEWER_TOKEN_KEY}=${encodeURIComponent(token)}; path=/; max-age=31536000; SameSite=Lax`;
+  } catch {
+    // 忽略，localStorage 已有值即可。
+  }
+  return token;
+}
 /** 出现时机（§6.2）：滚动超 120px 或加载后 5 秒，先到为准。 */
 export const FLOATING_AD_SCROLL_THRESHOLD_PX = 120;
 export const FLOATING_AD_SHOW_DELAY_MS = 5000;

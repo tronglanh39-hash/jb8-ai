@@ -85,7 +85,9 @@ describe("轮播 / 奖励精选的分类配置解析", () => {
     expect(parseHomeCategoryListStrict(null)).toBeNull();
     expect(parseHomeCategoryList("garbage", ["cex", "dex", "casino"])).toEqual(["cex", "dex", "casino"]);
     expect(parseHomeCategoryList(null, ["cex", "dex", "casino"])).toEqual(["cex", "dex", "casino"]);
-  });
+    // NOTE 2026-12-02：本用例首个动态 import("@/lib/site-config") 会拉起 next/cache，机器满载时
+    // 转换耗时可超默认 5s 超时（实测 14:47 两次超时，负载 8+）；断言本身未变，只放宽超时（仓库内 explorer-ton-round3/4、admin-v38 等用例同款 30000 做法）。
+  }, 30000);
 
   it("默认值：无键时轮播与奖励精选均为 cex / dex / casino；存了值则读存值，损坏值回默认", async () => {
     const { getHomeCarouselCategories, getHomeFeaturedRewardCategories } = await import("@/lib/site-config");
@@ -99,7 +101,8 @@ describe("轮播 / 奖励精选的分类配置解析", () => {
     expect(await getHomeFeaturedRewardCategories(d1)).toEqual(["cex", "dex", "casino"]);
     db.prepare("DELETE FROM system_settings WHERE key IN ('home_carousel_categories', 'home_featured_reward_categories')").run();
     expect(await getHomeCarouselCategories(d1)).toEqual(["cex", "dex", "casino"]);
-  });
+    // 同上：本用例也动态 import lib/site-config，-t 单跑时首个 import 同样可能超 5s，超时放宽至 30000。
+  }, 30000);
 });
 
 describe("奖励精选分类过滤（内存 D1 实测）", () => {
@@ -122,9 +125,10 @@ describe("奖励精选分类过滤（内存 D1 实测）", () => {
 });
 
 describe("首页默认顺序：实时价格在奖励精选之上", () => {
-  it("DEFAULT_HOME_LAYOUT：prices 紧邻 rewards 之前；分类模块已按用户 2026-11-28 决定移除", async () => {
+  it("DEFAULT_HOME_LAYOUT：prices 在 rewards 之前（其间为 chains 星轨模块）；分类模块已按用户 2026-11-28 决定移除", async () => {
     const { DEFAULT_HOME_LAYOUT } = await import("@/lib/site-config");
-    expect([...DEFAULT_HOME_LAYOUT]).toEqual(["search", "partners", "prices", "rewards", "official", "community"]);
+    // 2026-12-03 用户定太阳系星轨：新增 chains（prices 之后），7 项为准。
+    expect([...DEFAULT_HOME_LAYOUT]).toEqual(["search", "partners", "prices", "chains", "rewards", "official", "community"]);
     expect(DEFAULT_HOME_LAYOUT).not.toContain("categories");
     expect(DEFAULT_HOME_LAYOUT.indexOf("prices")).toBeLessThan(DEFAULT_HOME_LAYOUT.indexOf("rewards"));
   });
@@ -201,8 +205,13 @@ describe("首页接线（静态）", () => {
     expect(admin).toContain("HomeScopeCard");
     expect(admin).toContain("home_carousel_categories");
     expect(admin).toContain("home_featured_reward_categories");
-    expect(admin).toContain("Partners 轮播包含的分类");
-    expect(admin).toContain("奖励精选包含的分类");
+    // NOTE 2026-12-02（管理端英文迁移 wave ③，content 页 13:56 完工）：两处中文标签已迁入词典，
+    // 页面改走 t.scopeCarouselLabel / t.scopeFeaturedLabel，故断言改查词典接线 + 词典 zh 值（admin-high4 同款做法）。
+    expect(admin).toContain("t.scopeCarouselLabel");
+    expect(admin).toContain("t.scopeFeaturedLabel");
+    const dict = read("lib/admin-i18n.ts");
+    expect(dict).toContain('scopeCarouselLabel: "Partners 轮播包含的分类"');
+    expect(dict).toContain('scopeFeaturedLabel: "奖励精选包含的分类"');
   });
 });
 

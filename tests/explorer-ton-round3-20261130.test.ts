@@ -11,7 +11,9 @@
  *    6 个并行区块查询不再突发。
  * 3) toncenter 返回 ok:false（区块不存在）是终态，不向 TonAPI 兜底。
  * 4) ton 首页冷渲染扇出：健康 ≤36；toncenter 区块全 429 时 TonAPI 兜底
- *    仍出 6 区块，≤42（Workers 上限 50）。
+ *    仍出 6 区块，≤42（Workers 上限 50）。健康用例按第四轮生产首页建模
+ *    （bulkBlocks：一次 v3 /blocks 取 10 块，实测 29 次）；429 用例保留
+ *    非批量路径，验 TonAPI 兜底（单块查询/详情页仍走该路径）。
  * 全部为 hermetic 单元测试：上游 fetch 均以 vi.stubGlobal 模拟，不访问真实网络。
  * 注意：节流队列为模块级状态——多调用的测试会真实等待 ~1.05s/次，
  * 已按实际耗时放宽 timeout；各测试用不同区块高度避免 queryChain20 的
@@ -55,6 +57,21 @@ function tonapiBlock(seqno: number): unknown {
     file_hash: "bb".repeat(32),
     version: 18,
   };
+}
+
+/** toncenter v3 /blocks 批量响应：最新 10 块（与高度 mock 的最新高度
+ * 108770000 对齐，seqno 108770000–108769991；v3 自带 tx_count）。 */
+function toncenterV3Blocks(): unknown {
+  return Array.from({ length: 10 }, (_, i) => ({
+    seqno: 108770000 - i,
+    gen_utime: "1796000000",
+    tx_count: 3,
+    workchain: -1,
+    shard: "-9223372036854775808",
+    root_hash: "aa".repeat(32),
+    file_hash: "bb".repeat(32),
+    version: 18,
+  }));
 }
 
 function seqnoFromToncenterUrl(url: string): number {
@@ -272,6 +289,13 @@ function fanoutMockTon(blocks429: boolean) {
     if (method === "ledger") return jsonResponse({ result: { ledger_index: 123 } });
     if (url.includes("trongrid")) return jsonResponse({ block_header: { raw_data: { number: 123 } } });
     if (url.includes("tronscan")) return jsonResponse({ data: [{ number: 123 }] });
+    if (url.includes("/api/v3/blocks")) {
+      // 第四轮批量路径：v3 /blocks 一次返回最新 10 块（自带 tx_count）。
+      // 须在通用 toncenter 分支之前拦截，否则会落到 getMasterchainInfo
+      // 形态的回包。429 时与 getBlockHeader 同步 429。
+      if (blocks429) return new Response("rate limited", { status: 429 });
+      return jsonResponse({ blocks: toncenterV3Blocks() });
+    }
     if (url.includes("blockchair.com/dogecoin")) return jsonResponse({ data: { blocks: 123 } });
     if (url.includes("blockchair.com/bitcoin")) return jsonResponse({ data: { blocks: 900000 } });
     if (url.includes("blockchain.info")) return jsonResponse({ height: 900000 });
@@ -300,16 +324,6 @@ function fanoutMockTon(blocks429: boolean) {
       for (const m of Object.values(CHAIN_METAS)) obj[m.coingeckoId] = { usd: 100, usd_24h_change: 1 };
       return jsonResponse(obj);
     }
-    if (url.includes("coinlore")) {
-      return jsonResponse({
-        data: Object.values(CHAIN_METAS).map((m) => ({
-          symbol: m.symbol,
-          price_usd: "100",
-          percent_change_24h: "1",
-          volume24: 100,
-        })),
-      });
-    }
     if (url.includes("binance")) {
       return jsonResponse(
         Object.values(CHAIN_METAS).map((m) => ({
@@ -324,7 +338,7 @@ function fanoutMockTon(blocks429: boolean) {
   });
 }
 
-async function runTonHomePage(blocks429: boolean) {
+async function runTonHomePage(blocks429: boolean, useBulk = false) {
   vi.resetModules();
   const chains = await import("@/lib/chains");
   const { getPrices } = await import("@/lib/chains/price");
@@ -356,7 +370,14 @@ async function runTonHomePage(blocks429: boolean) {
   const blocks = await Promise.all(
     Array.from({ length: 6 }, (_, i) => (homeHeight as number) - i).map(async (h) => {
       try {
-        return await chains.queryChain20("ton", "block", String(h), { maxAttempts: 2 });
+        // 生产首页（lib/explorer-home-cache.ts）TON 区块传 bulkBlocks：
+        // 6 个并行 getBlock 共享一次 v3 /blocks 调用（v3 自带 tx_count，
+        // 不再逐块调 TonAPI 补笔数）。429 用例不传 bulkBlocks，保留
+        // 非批量路径，验 TonAPI 兜底（单块查询/详情页仍走该路径）。
+        return await chains.queryChain20("ton", "block", String(h), {
+          maxAttempts: 2,
+          ...(useBulk ? { bulkBlocks: true } : {}),
+        });
       } catch {
         return null;
       }
@@ -370,12 +391,15 @@ async function runTonHomePage(blocks429: boolean) {
 }
 
 describe("ton 首页取数模式总扇出（第三轮）", () => {
-  it("toncenter 健康时冷渲染 ≤ 36 次子请求（高度 25 + 区块 6 + 报价 3）", async () => {
-    const total = await runTonHomePage(false);
+  it("toncenter 健康时冷渲染 ≤ 36 次子请求（高度 25 + 批量区块 1 + 报价 2）", async () => {
+    // 健康用例按第四轮生产首页建模（bulkBlocks）：实测 29 次。
+    // 旧模型（6 次单块 + 6 次 TonAPI 补笔数 = 40 次）已过期——生产首页
+    // 自第四轮起走 v3 批量取块，单块补笔数只发生在非批量查询。
+    const total = await runTonHomePage(false, true);
     expect(total).toBeLessThanOrEqual(36);
   }, 30000);
 
-  it("toncenter 区块查询 429 时 TonAPI 兜底仍出 6 个区块，冷渲染 ≤ 42 次（高度 25 + 区块 12 + 报价 3）", async () => {
+  it("toncenter 区块查询 429 时 TonAPI 兜底仍出 6 个区块，冷渲染 ≤ 42 次（高度 25 + 区块 12 + 报价 2）", async () => {
     const total = await runTonHomePage(true);
     expect(total).toBeLessThanOrEqual(42);
   }, 30000);

@@ -110,7 +110,17 @@ export function asStr(v: unknown): string {
 }
 
 export function clientIp(req: Request): string {
-  return (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "";
+  // Cloudflare Workers 下真实客户端 IP 在 cf-connecting-ip；旧实现只读
+  // x-forwarded-for，该头在 Workers 下常为空，导致登录/注册 IP 记空、
+  // IP 限流失真。优先 cf-connecting-ip，依次回退 x-forwarded-for 首项、
+  // x-real-ip（与 app/api/admin/_lib.ts clientIp、lib/ads.ts 同款口径）。
+  const cf = req.headers.get("cf-connecting-ip")?.trim();
+  if (cf) return cf;
+  const xff = req.headers.get("x-forwarded-for");
+  if (xff) return xff.split(",")[0]?.trim() ?? "";
+  const xr = req.headers.get("x-real-ip")?.trim();
+  if (xr) return xr;
+  return "";
 }
 
 /* ---------------- 密码打包（salt 与 hash 合并存在 password_hash 列） ---------------- */
@@ -433,12 +443,21 @@ export interface SessionUser {
   sessionId: string;
 }
 
-/** 读 Cookie 会话 → 用户；过期、吊销、禁用、封禁均返回 null。 */
+/** 读 Cookie 会话 → 用户；过期、吊销、禁用、封禁均返回 null。
+ * 注意：cookies() 必须不经任何 .catch 直接 await——它在静态预渲染时抛
+ * 出的动态中断错误（DynamicServerError）只有原样传到 Suspense 边界时，
+ * React 才会把它识别为动态内容；一旦被 .catch 接住（哪怕在 .catch 里
+ * 重抛），边界都会渲染 DYNAMIC_SERVER_USAGE 错误模板、整页 500。
+ * （2026-12-03 详情页 500 复验结论：.catch(() => null) 吞中断错误致
+ * "Page changed from static to dynamic" 500；改重抛后仍 500，
+ * 因重抛不被识别；唯有不接 catch、直接传播才生效。）
+ * D1 读数失败（getUserByToken 抛错）仍在这里 catch 成 null、按未登录
+ * 处理，绝不让页面 500；该 catch 只包 D1 调用，不包 cookies()。 */
 export async function getCurrentUser(db: D1Like): Promise<SessionUser | null> {
   const store = await cookies();
   const token = store.get(USER_COOKIE)?.value;
   if (!token) return null;
-  return getUserByToken(db, token);
+  return getUserByToken(db, token).catch(() => null);
 }
 
 export async function getUserByToken(db: D1Like, token: string): Promise<SessionUser | null> {
@@ -454,6 +473,48 @@ export async function getUserByToken(db: D1Like, token: string): Promise<Session
   if (!row || row.status !== "active") return null;
   if (await isUserBanned(db, row.id)) return null;
   return { user: toPublicUser(row), sessionId: sess.id };
+}
+
+/**
+ * 前台用户会话（jb8-user Cookie）——2026-12-05 趣社区下架阶段 1 从
+ * lib/community.ts 迁入（原 getSessionUser，按原语义逐行搬运、行为不变）。
+ * 与 lib/auth.ts 的管理员版 getSessionUser 同名不同模块，不要混用。
+ * 原语义（保留）：会话须存在、未吊销、未过期；用户须存在且 status !=
+ * "disabled"；不查封禁——封禁由各调用方另调 isUserBanned 判 403
+ * （社区发帖路由即如此；若此处查封禁，封禁用户会由 403 变 401，
+ * tests/community.test.ts 封禁用例锁定 403）。与 lib/user-auth.ts 的
+ * getCurrentUser 不同（后者要求 status = "active" 且未封禁），两者并存
+ * 至阶段 2 社区路由删除。
+ */
+export interface SessionCommunityUser {
+  id: string;
+  email: string;
+  displayName: string;
+  status: string;
+}
+
+export async function getSessionUser(db: D1Like): Promise<SessionCommunityUser | null> {
+  const store = await cookies();
+  const token = store.get(USER_COOKIE)?.value;
+  if (!token) return null;
+  const tokenHash = await sha256Hex(token);
+  const sess = await db
+    .prepare("SELECT user_id, expires_at, revoked_at FROM user_sessions WHERE token_hash = ?")
+    .bind(tokenHash)
+    .first<{ user_id: string; expires_at: string; revoked_at: string | null }>();
+  if (!sess || sess.revoked_at) return null;
+  if (new Date(sess.expires_at).getTime() < Date.now()) return null;
+  const user = await db
+    .prepare("SELECT id, email, display_name, status FROM users WHERE id = ?")
+    .bind(sess.user_id)
+    .first<{ id: string; email: string | null; display_name: string; status: string }>();
+  if (!user || user.status === "disabled") return null;
+  return {
+    id: user.id,
+    email: user.email ?? "",
+    displayName: user.display_name || user.email || "用户",
+    status: user.status,
+  };
 }
 
 /** 路由守卫：未登录返回 { code, status }，调用方直接 return fail(...)。 */
@@ -481,23 +542,24 @@ export async function revokeSessionById(db: D1Like, userId: string, sessionId: s
   return (r.meta?.changes ?? 0) > 0;
 }
 
-/** 吊销某用户全部会话（封禁、改密时用；exceptTokenHash 可保留当前会话）。 */
+/** 吊销某用户全部会话（封禁、改密时用；exceptTokenHash 可保留当前会话）。
+ * 返回实际吊销条数（2026-12-05 阶段 1：原 lib/community.ts 版返回计数，
+ * 迁入时保留该约定，供封禁接口记审计/回显）。 */
 export async function revokeAllUserSessions(
   db: D1Like,
   userId: string,
   exceptTokenHash?: string,
-): Promise<void> {
-  if (exceptTokenHash) {
-    await db
-      .prepare("UPDATE user_sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL AND token_hash != ?")
-      .bind(nowIso(), userId, exceptTokenHash)
-      .run();
-  } else {
-    await db
-      .prepare("UPDATE user_sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL")
-      .bind(nowIso(), userId)
-      .run();
-  }
+): Promise<number> {
+  const r = exceptTokenHash
+    ? await db
+        .prepare("UPDATE user_sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL AND token_hash != ?")
+        .bind(nowIso(), userId, exceptTokenHash)
+        .run()
+    : await db
+        .prepare("UPDATE user_sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL")
+        .bind(nowIso(), userId)
+        .run();
+  return r.meta?.changes ?? 0;
 }
 
 export interface UserSessionRow {
@@ -756,43 +818,16 @@ export async function markAllNotificationsRead(db: D1Like, userId: string): Prom
 /* ---------------- 我的内容（用户中心） ---------------- */
 
 /**
- * 我的帖子 / 评论 / 点赞过的帖子（收藏）/ 评分。
- * 诚实说明（无表可查的部分不编造）：
- * - 收藏：migration-003 没有独立的收藏/书签表，此处读 community_likes
- *   （target_type='post'，user_key=用户 id；C 组约定 user_key 为登录用户 id 时
- *   生效，否则返回空列表并显示“暂无收藏”）。
- * - 我的评分：platform_reviews 只有 user_label（昵称）无 user_id，
- *   按当前昵称匹配；改名后历史评分不再关联——需后续 migration 补 user_id 列。
- * - 浏览历史：migration-003 没有浏览历史表；用户中心用 localStorage
- *   客户端历史组件展示（见 account/client.tsx），服务端不编造。
+ * 我的评分（用户中心保留部分）。
+ * 2026-12-05 趣社区下架阶段 1：我的帖子 / 评论 / 点赞过的帖子三段查询
+ * （community_posts / community_comments / community_likes）已删除，
+ * 账户页对应区段同步移除；只留与社区无关的“我的评分”。
+ * 诚实说明（保留原注释）：platform_reviews 只有 user_label（昵称）无 user_id，
+ * 按当前昵称匹配；改名后历史评分不再关联——需后续 migration 补 user_id 列。
+ * 浏览历史：migration-003 没有浏览历史表；用户中心用 localStorage
+ * 客户端历史组件展示（见 account/client.tsx），服务端不编造。
  */
 export async function getMyContent(db: D1Like, userId: string, displayName: string) {
-  const posts = await db
-    .prepare(
-      "SELECT id, category, title, status, official, pinned_home, views_count, likes_count, comments_count, created_at FROM community_posts WHERE author_user_id = ? AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 20",
-    )
-    .bind(userId)
-    .all<Record<string, unknown>>()
-    .then((r) => r.results)
-    .catch(() => []);
-  const comments = await db
-    .prepare(
-      "SELECT id, post_id, body, status, created_at FROM community_comments WHERE author_user_id = ? AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 20",
-    )
-    .bind(userId)
-    .all<Record<string, unknown>>()
-    .then((r) => r.results)
-    .catch(() => []);
-  const likedPosts = await db
-    .prepare(
-      `SELECT p.id, p.category, p.title, p.created_at FROM community_posts p
-       JOIN community_likes l ON l.target_id = p.id AND l.target_type = 'post'
-       WHERE l.user_key = ? AND p.deleted_at IS NULL ORDER BY l.created_at DESC LIMIT 20`,
-    )
-    .bind(userId)
-    .all<Record<string, unknown>>()
-    .then((r) => r.results)
-    .catch(() => []);
   const ratings = await db
     .prepare(
       "SELECT id, platform_slug, rating, body, status, created_at FROM platform_reviews WHERE user_label = ? ORDER BY created_at DESC LIMIT 20",
@@ -801,29 +836,7 @@ export async function getMyContent(db: D1Like, userId: string, displayName: stri
     .all<Record<string, unknown>>()
     .then((r) => r.results)
     .catch(() => []);
-  const postTitles = new Map<string, string>();
-  for (const c of comments) {
-    const pid = String(c.post_id ?? "");
-    if (pid && !postTitles.has(pid)) {
-      const row = await db
-        .prepare("SELECT title FROM community_posts WHERE id = ?")
-        .bind(pid)
-        .first<{ title: string }>()
-        .catch(() => null);
-      postTitles.set(pid, row?.title ?? "");
-    }
-  }
   return {
-    posts,
-    comments: comments.map((c) => ({
-      id: c.id,
-      post_id: c.post_id,
-      body: c.body,
-      status: c.status,
-      created_at: c.created_at,
-      post_title: postTitles.get(String(c.post_id ?? "")) ?? "",
-    })),
-    likedPosts,
     ratings,
   };
 }

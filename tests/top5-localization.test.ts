@@ -2,7 +2,7 @@
  * JB8.ai 专题《2026年亚洲五大在线赌场》九语言本地化校验（2026-11-28）。
  * 本地文件校验，不碰线上 D1、不部署。
  * 覆盖：parseImportDraft 0 错误；slug/category 一致；FAQ 7 条；
- * SEO 长度；品牌官网链接不变且 BK8 一律 bk8.io、无 /platform/bk8；
+ * SEO 长度；品牌官网链接：BK8 已下线，解析后无 bk8 键、无 /platform/bk8；
  * “888” 只出现在平博核实说明 / 相关 FAQ / 原文来源 URL 中；
  * 非中文版无中文正文残留；ar 版 RTL 文本与 LTR 链接共存。
  */
@@ -64,20 +64,20 @@ describe("top5 九语言本地化", () => {
     }
   });
 
-  it("品牌官网链接不变：BK8 一律 bk8.io，无 /platform/bk8", async () => {
+  it("品牌官网链接：BK8 已下线，解析后无 bk8 键，无 /platform/bk8", async () => {
     const { parseBrandLinks } = await import("@/lib/top5-casinos");
     for (const locale of LOCALES) {
       const d = load(locale);
       const dump = JSON.stringify(d);
       expect(dump.includes("/platform/bk8"), `${locale} /platform/bk8`).toBe(false);
-      // 正文提及 bk8.io（新稿为裸域名提及；es/ar/th/fr 另有 brand_links 全量链接）
+      // 旧稿（下线前）正文仍提及 bk8.io；解析层已丢弃 bk8 键，不再进入生效链接
       expect(dump.includes("bk8.io"), `${locale} bk8.io`).toBe(true);
       // 不得出现 bk8.com 作为链接目标
       expect(dump.includes("https://bk8.com"), `${locale} bk8.com 链接`).toBe(false);
       expect(dump.includes("https://www.bk8.com"), `${locale} www.bk8.com`).toBe(false);
-      // 生效链接：CMS 有 brand_links 时取 CMS 值，无时回退 lib 默认值
+      // 生效链接：CMS 有 brand_links 时取 CMS 值，无时回退 lib 默认值；bk8 键已移除
       const links = parseBrandLinks(JSON.stringify((d.brand_links as Record<string, string> | undefined) ?? null));
-      expect(links.bk8).toBe("https://bk8.io/");
+      expect(links).not.toHaveProperty("bk8");
       expect(links.m88).toBe("https://www.m88.io/");
       expect(links.fun88).toBe("https://global.fun88.com/");
       expect(links.pinnacle).toBe("https://www.pinnacle.com/");
@@ -140,7 +140,7 @@ describe("top5 九语言本地化", () => {
     const d = load("ar");
     const body = d.body_markdown as string;
     expect(/[\u0600-\u06FF]/.test(body), "ar 无阿拉伯文").toBe(true);
-    expect(JSON.stringify(d).includes("https://bk8.io/"), "ar bk8.io").toBe(true);
+    expect(JSON.stringify(d).includes("https://www.m88.io/"), "ar m88.io").toBe(true);
     expect(JSON.stringify(d).includes("https://www.pinnacle.com/"), "ar pinnacle").toBe(true);
     expect(CJK.test(JSON.stringify(d).replaceAll("MK体育", "").replaceAll("平博888", "")), "ar 残留中文").toBe(false); // 球衣胸前印字 "MK体育 NEWS" 与双语名 "平博888" 为原文/展示名，保留中文原样
     // 数字用西式阿拉伯数字：正文含 2026、2025 等西式数字

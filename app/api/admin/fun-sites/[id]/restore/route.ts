@@ -4,7 +4,7 @@ export const dynamic = "force-dynamic";
 
 /** POST /api/admin/fun-sites/[id]/restore — 恢复软删除的趣站。 */
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
-  const g = await guard("fun_sites");
+  const g = await guard("fun_sites", "write");
   if ("res" in g) return g.res;
   const { id } = await ctx.params;
   const { db, user } = g;

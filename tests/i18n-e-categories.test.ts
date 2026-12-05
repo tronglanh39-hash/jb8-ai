@@ -182,7 +182,8 @@ describe("分类页与卡片静态回归", () => {
   it("首页奖励精选进排布（前台默认 + 后台可用模块）；分类模块已按用户 2026-11-28 决定从首页移除", () => {
     const siteConfig = read("lib/site-config.ts");
     expect(siteConfig).toContain(
-      '"search", "partners", "prices", "rewards", "official", "community"',
+      // 2026-12-03 用户定太阳系星轨：新增 chains（prices 之后），7 项为准。
+      '"search", "partners", "prices", "chains", "rewards", "official", "community"',
     );
     expect(siteConfig).not.toContain('"search", "partners", "categories"');
     const layouts = read("app/api/admin/layouts/[page]/route.ts");

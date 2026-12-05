@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 type Ctx = { params: Promise<{ id: string }> };
 
 export async function POST(req: Request, ctx: Ctx) {
-  const g = await guard();
+  const g = await guard("platforms", "write");
   if ("res" in g) return g.res;
   const id = Number((await ctx.params).id);
   if (!Number.isInteger(id) || id <= 0) return fail("VALIDATION", "id 须为正整数", 400);

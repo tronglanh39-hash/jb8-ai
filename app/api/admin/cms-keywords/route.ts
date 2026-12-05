@@ -6,7 +6,7 @@ import {
   guard, ok, fail, pageParams, pageResult, parseBody, asStr,
   isUniqueViolation, newId, nowIso, audit,
 } from "../_lib";
-import { CMS_CATEGORIES } from "@/lib/cms-articles";
+import { getArticleCategorySlugsForValidation } from "@/lib/cms-categories";
 
 export const dynamic = "force-dynamic";
 
@@ -38,7 +38,7 @@ export async function GET(req: Request) {
 
 /** POST — 新增关键词（同一语言下 keyword 唯一）。 */
 export async function POST(req: Request) {
-  const g = await guard("articles");
+  const g = await guard("articles", "write");
   if ("res" in g) return g.res;
   const body = await parseBody(req);
   if (!body) return fail("VALIDATION", "请求体须为 JSON 对象", 400);
@@ -48,10 +48,12 @@ export async function POST(req: Request) {
     return fail("VALIDATION", "status 须为 active/paused/archived", 400);
   }
   const category = asStr(body.category) || "news";
-  if (!(CMS_CATEGORIES as readonly string[]).includes(category)) {
-    return fail("VALIDATION", `category 须为 ${CMS_CATEGORIES.join("、")}`, 400);
-  }
+  // 分类允许值读 DB 频道，旧库/无库时回退旧 CMS_CATEGORIES。
   const { db, user } = g;
+  const allowedCategories = await getArticleCategorySlugsForValidation(db);
+  if (!allowedCategories.includes(category)) {
+    return fail("VALIDATION", `category 须为 ${allowedCategories.join("、")}`, 400);
+  }
   const id = newId("cmskw");
   const now = nowIso();
   try {

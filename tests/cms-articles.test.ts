@@ -156,6 +156,25 @@ describe("文章 CMS 纯逻辑", () => {
     expect(html).toContain('<a href="https://bc.game/">官网</a>');
   });
 
+  it("Markdown 渲染：整行图片语法渲染为 img，非法 src 与 alt 转义", async () => {
+    const m = await import("@/lib/cms-articles");
+    const html = m.renderMarkdownToHtml(
+      "![时间线一览](/api/uploads/file/uploads/article/2026/12/0123456789abcdef0123456789abcdef.png)\n\n![外链图](https://example.com/timeline.png)\n\n![坏图](javascript:alert(1))\n\n![协议相对](//evil.example.com/x.png)\n\n![<script>](/api/uploads/file/uploads/article/2026/12/0123456789abcdef0123456789abcdef.png)",
+    );
+    expect(html).toContain(
+      '<img src="/api/uploads/file/uploads/article/2026/12/0123456789abcdef0123456789abcdef.png" alt="时间线一览"',
+    );
+    expect(html).toContain('<img src="https://example.com/timeline.png" alt="外链图"');
+    expect(html).toContain('loading="lazy"');
+    // 危险 src 不会成为 img 的 src（回退为纯文本段落，不会形成可点击/可加载的资源）；
+    // 注意：正文链接渲染器本身会把 [文本](//host/…) 转成 <a href="//host/…">（既有行为，
+    // 与图片路径无关），因此这里只断言图片 src 层面不含危险值。
+    expect(html).not.toContain('src="javascript:');
+    expect(html).not.toContain('src="//evil');
+    expect(html).not.toContain("<script>");
+    expect(html).toContain("&lt;script&gt;");
+  });
+
   it("ar 为 RTL，其他语言为 LTR", async () => {
     const m = await import("@/lib/cms-articles");
     expect(m.isRtlLocale("ar")).toBe(true);
@@ -250,8 +269,11 @@ describe("文章 CMS API（内存 D1 实测）", () => {
     const review = await import("@/app/api/admin/cms-articles/[id]/review/route");
     const due = await import("@/app/api/admin/cms-articles/publish-due/route");
     const future = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+    // 手动排期流程用评测类（casino-review 仍走人工审核）：常规类（news）
+    // 提交审核时已同步自动批准（分级审核，2026-12-05），到这里已是
+    // scheduled，无法再走 review.POST，故本用例不用 news。
     const created = await call(
-      route.POST(json({ slug: "scheduled-flow", category: "news", author: "Tester", scheduled_at: future })),
+      route.POST(json({ slug: "scheduled-flow", category: "casino-review", author: "Tester", scheduled_at: future })),
     );
     const id = String((created.body.data as Record<string, unknown>).id);
     // 正文须与已发布的 review-flow-a 不同，否则自有重复度判 high、拦截关拒绝发布。

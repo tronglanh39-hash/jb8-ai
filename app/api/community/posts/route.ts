@@ -12,16 +12,15 @@ import {
   getCommunityCategorySlugs,
   getCommunitySettings,
   getIpBan,
-  getPointsConfig,
   getPostableCommunityCategories,
-  getSessionUser,
-  getUserLevel,
   isUserBanned,
   listPublishedPosts,
   normalizeCommunityTag,
   resolvePostLocale,
   type CommunityPost,
 } from "@/lib/community";
+import { getPointsConfig, getUserLevel } from "@/lib/user-points";
+import { getSessionUser } from "@/lib/user-auth";
 import { sha256Hex } from "@/lib/auth";
 import { isSafeImageUrl } from "@/lib/uploads";
 import { LOCALES } from "@/lib/i18n";

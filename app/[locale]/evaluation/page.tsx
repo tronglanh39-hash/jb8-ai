@@ -9,7 +9,11 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { getDictionary } from "@/lib/i18n";
-import { getDbOrNull, getEvaluationModule, listPublishedRanking, type ModuleId } from "@/lib/evaluation";
+import { getDbOrNull, getEvaluationModule, getPublishedDetail, listPublishedRanking, type ModuleId } from "@/lib/evaluation";
+import { SITE_URL, pageSeo, pickSeoCopy, seoDict } from "@/lib/seo";
+import { getSiteTexts } from "@/lib/site-config";
+import { collectionJsonLd } from "@/lib/page-jsonld";
+import { getEvalTranslations, getHistorySnapshotNote } from "@/lib/evaluation-translations";
 import {
   UPDATE_CHANNELS,
   isUpdatesUnavailableError,
@@ -31,6 +35,7 @@ import { getPlatformCardStrings } from "@/lib/apps-strings";
 import { asLocale } from "../layout";
 import PlatformCard from "../apps/PlatformCard";
 import RankingList from "@/components/evaluation/RankingList";
+import RadarSection from "@/components/evaluation/RadarSection";
 import UpdatesFeed from "@/components/evaluation/UpdatesFeed";
 import HistoryTable, { type HistoryTableRow } from "@/components/evaluation/HistoryTable";
 import { buildEvaluationLabels } from "@/components/evaluation/labels";
@@ -84,6 +89,10 @@ function t(dict: Record<string, Record<string, string>>, path: string, fallback:
   return typeof v === "string" && v ? v : fallback;
 }
 
+/** 评测 hub 描述兜底（词典 seo.evaluationDesc 缺失时；site_texts 优先）。 */
+const EVAL_DESC_FALLBACK =
+  "JB8.ai six-dimension reviews: composite scores, rankings and latest updates for exchanges and betting platforms.";
+
 export async function generateMetadata({
   params,
 }: {
@@ -91,9 +100,20 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { locale: rawLocale } = await params;
   const locale = asLocale(rawLocale);
-  const dict = await getDictionary(locale);
+  const [dict, texts] = await Promise.all([
+    getDictionary(locale),
+    getSiteTexts(getDbOrNull(), locale),
+  ]);
   const labels = buildEvaluationLabels((p, f) => t(dict as never, p, f));
-  return { title: `${labels.title} | JB8.ai` };
+  const d = dict as unknown as Record<string, unknown>;
+  const title = pickSeoCopy(texts, "evaluation", "title", `${labels.title} | JB8.ai`);
+  const description = pickSeoCopy(
+    texts,
+    "evaluation",
+    "description",
+    seoDict(d, "seo", "evaluationDesc", EVAL_DESC_FALLBACK),
+  );
+  return pageSeo({ locale, path: "/evaluation", title, description });
 }
 
 export default async function EvaluationPage({
@@ -106,8 +126,9 @@ export default async function EvaluationPage({
   const { locale: rawLocale } = await params;
   const locale = asLocale(rawLocale);
   const dict = (await getDictionary(locale)) as unknown as Record<string, Record<string, string>>;
+  const texts = await getSiteTexts(getDbOrNull(), locale);
   const labels = buildEvaluationLabels((p, f) => t(dict, p, f));
-  const updatesLabels = buildUpdatesLabels((p, f) => t(dict, p, f));
+  const updatesLabels = buildUpdatesLabels((p, f) => t(dict, p, f), locale);
   const historyLabels = buildHistoryLabels((p, f) => t(dict, p, f));
   const sp = await searchParams;
   const moduleId: ModuleId =
@@ -132,6 +153,11 @@ export default async function EvaluationPage({
       : moduleId;
   const moduleDef = db ? await getEvaluationModule(db, moduleId).catch(() => null) : null;
   const ranking = db ? await listPublishedRanking(db, moduleId).catch(() => []) : [];
+  // 排行 tab 顶部共享雷达：当前模块第 1 名品牌（综合分最高）；无排行行时不渲染。
+  const topDetail =
+    tab === "ranking" && db && ranking.length > 0
+      ? await getPublishedDetail(db, moduleId, ranking[0].slug, locale).catch(() => null)
+      : null;
   // 最新动态 tab 的筛选（非法值按“全部”处理，不 400、不 404）。
   const updatesChannel: UpdateChannel | null =
     sp.channel && (UPDATE_CHANNELS as readonly string[]).includes(sp.channel)
@@ -147,6 +173,7 @@ export default async function EvaluationPage({
           channel: updatesChannel ?? undefined,
           kind: updatesKind ?? undefined,
           limit: 10,
+          locale,
         }).catch(() => ({ items: [], nextCursor: null }))
       : { items: [], nextCursor: null };
   const updateBrands =
@@ -154,6 +181,22 @@ export default async function EvaluationPage({
   // 历史记录 tab（静态数据文件驱动，不读 D1；非法 snapshot 回最新快照）。
   const historySnapshots = tab === "history" ? listHistorySnapshots() : [];
   const historySnapshot = tab === "history" ? getHistorySnapshot(sp.snapshot ?? null) : null;
+  // P6 历史快照说明：非中文语种时查 evaluation_translations（迁移 074）覆盖
+  // 快照 note；缺译文回退 JSON 原文。HistoryTable 只收已解析的 note，不动。
+  const historySnapshotNote =
+    tab === "history" && historySnapshot && db
+      ? getHistorySnapshotNote(
+          await getEvalTranslations(db, locale, {
+            kind: "history_snapshot",
+            entityKey: historySnapshot.snapshotId,
+          }),
+          historySnapshot.snapshotId,
+        )
+      : undefined;
+  const historySnapshotView =
+    historySnapshot && historySnapshotNote
+      ? { ...historySnapshot, note: historySnapshotNote }
+      : historySnapshot;
   const historyModule = historySnapshot ? getHistoryModule(historySnapshot, moduleId) : null;
   const historyPrevModule =
     historySnapshot && historyModule
@@ -245,8 +288,34 @@ export default async function EvaluationPage({
       ? "inline-flex min-h-9 items-center rounded-full bg-violet-500/90 px-3 py-1.5 text-xs font-semibold text-white"
       : "inline-flex min-h-9 items-center rounded-full border border-white/15 px-3 py-1.5 text-xs text-slate-300 hover:border-white/30";
 
+  // SEO 走查 P1-3：评测 hub CollectionPage + 面包屑 JSON-LD（标题/描述与 metadata 同源）。
+  const evalJsonLd = collectionJsonLd({
+    siteUrl: SITE_URL,
+    locale,
+    path: "/evaluation",
+    name: labels.title,
+    description: pickSeoCopy(
+      texts,
+      "evaluation",
+      "description",
+      seoDict(
+        dict as unknown as Record<string, unknown>,
+        "seo",
+        "evaluationDesc",
+        EVAL_DESC_FALLBACK,
+      ),
+    ),
+  });
+
   return (
     <div className="mx-auto w-full max-w-7xl min-w-0 px-4 py-8 sm:px-6">
+      {evalJsonLd.map((node, i) => (
+        <script
+          key={i}
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(node) }}
+        />
+      ))}
       <nav aria-label="Breadcrumb" className="text-sm text-slate-500">
         <Link href={`/${locale}`} className="hover:text-slate-200">
           {t(dict, "nav.home", "Home")}
@@ -317,6 +386,21 @@ export default async function EvaluationPage({
 
       {tab === "ranking" ? (
         <>
+          {topDetail ? (
+            <div className="mt-6">
+              <RadarSection
+                key={moduleId}
+                dimensions={topDetail.dimensions}
+                labels={{
+                  weight: labels.weight,
+                  score: labels.score,
+                  evidence: labels.evidence,
+                  radarTitle: labels.radarTitle,
+                }}
+                dimNames={labels.dimNames}
+              />
+            </div>
+          ) : null}
           <RankingList
             key={`${moduleId}|${brand ?? ""}`}
             module={moduleId}
@@ -340,9 +424,9 @@ export default async function EvaluationPage({
           basePath={`/${locale}/evaluation`}
         />
       ) : tab === "history" ? (
-        historySnapshot ? (
+        historySnapshotView ? (
           <HistoryTable
-            snapshot={historySnapshot}
+            snapshot={historySnapshotView}
             snapshots={historySnapshots}
             module={moduleId}
             moduleName={moduleName}

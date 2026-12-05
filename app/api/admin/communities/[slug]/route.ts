@@ -4,7 +4,7 @@ export const dynamic = "force-dynamic";
 
 /** PATCH /api/admin/communities/[slug] — 编辑社区入口（链接/启用/排序/图标）。 */
 export async function PATCH(req: Request, ctx: { params: Promise<{ slug: string }> }) {
-  const g = await guard("communities");
+  const g = await guard("communities", "write");
   if ("res" in g) return g.res;
   const { slug } = await ctx.params;
   const { db, user } = g;

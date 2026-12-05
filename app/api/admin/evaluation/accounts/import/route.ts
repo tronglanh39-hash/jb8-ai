@@ -14,7 +14,7 @@ import { validateAccountsDoc } from "@/lib/evaluation-updates-import";
 export const dynamic = "force-dynamic";
 
 export async function POST(req: Request) {
-  const g = await guard();
+  const g = await guard("platforms", "write");
   if ("res" in g) return g.res;
   const body = await parseBody(req);
   const doc =

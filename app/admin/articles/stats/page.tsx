@@ -2,10 +2,11 @@
 
 /** 文章 CMS — 发布记录与统计 /admin/articles/stats：到期排期检查 + 各文章表现统计。 */
 import { useCallback, useEffect, useState } from "react";
-import { api, Btn, Err, Field, Ok, useErr, type PageData } from "../../client";
+import { api, Btn, Err, Field, Ok, useDirtyGuard, useErr, type PageData } from "../../client";
 import { Card, ErrorState, PageHead, Section, StatusPill, Table } from "../../ui";
 import { DonutChart, HBarList, LineChart } from "../../charts";
-import { CMS_CATEGORY_OPTIONS } from "../ArticleForm";
+import { useCategoryOptions } from "../ArticleForm";
+import { getAdminDict, resolveAdminLocale } from "@/lib/admin-i18n";
 
 interface ArticleRow {
   id: string; slug: string; category: string; status: string;
@@ -17,6 +18,7 @@ interface StatRow { article_id: string; date: string; views: number; clicks: num
 
 export default function AdminCmsStatsPage() {
   const { err, run } = useErr();
+  const t = getAdminDict(resolveAdminLocale()).articleStats;
   const [okMsg, setOkMsg] = useState("");
   const [articles, setArticles] = useState<ArticleRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -25,7 +27,13 @@ export default function AdminCmsStatsPage() {
   const [selectedId, setSelectedId] = useState("");
   const [stats, setStats] = useState<StatRow[]>([]);
   const [statForm, setStatForm] = useState({ date: "", views: "", clicks: "", ctr_note: "" });
+  // F2 G3：补录表单填了未保存的值时切文章先确认（切文章会清空表单）。
+  const { guard, discardDialog } = useDirtyGuard(
+    selectedId !== "" && Boolean(statForm.date || statForm.views || statForm.clicks || statForm.ctr_note),
+  );
   const [nowMs] = useState(() => Date.now());
+  // 分类占比与行标签：读后台频道（失败回退旧分类），与 ArticleForm 共用同一 hook。
+  const { options: categoryOptions, labels: categoryLabels } = useCategoryOptions();
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -34,18 +42,20 @@ export default function AdminCmsStatsPage() {
       const res = await api<PageData<ArticleRow>>("/api/admin/cms-articles?limit=100");
       if (res) setArticles(res.items);
     } catch (e) {
-      setLoadErr(e instanceof Error ? e.message : "加载失败");
+      setLoadErr(e instanceof Error ? e.message : t.loadFailed);
     }
     const dueRes = await run(() => api<{ due: Array<{ slug: string; scheduled_at: string }> }>("/api/admin/cms-articles/publish-due"));
     if (dueRes) setDue(dueRes.due);
     setLoading(false);
-  }, [run]);
+  }, [run, t.loadFailed]);
 
   useEffect(() => {
     run(load);
   }, [load, run]);
 
   const loadStats = async (articleId: string) => {
+    // 切到另一篇文章时清空补录表单：未填完的浏览/点击值不得带到另一篇文章名下误写。
+    if (articleId !== selectedId) setStatForm({ date: "", views: "", clicks: "", ctr_note: "" });
     setSelectedId(articleId);
     const res = await run(() => api<PageData<StatRow>>(`/api/admin/cms-articles/${articleId}/stats`));
     if (res) setStats(res.items);
@@ -65,7 +75,7 @@ export default function AdminCmsStatsPage() {
       }),
     );
     if (res) {
-      setOkMsg("统计已写入。");
+      setOkMsg(t.statSaved);
       setStatForm({ date: "", views: "", clicks: "", ctr_note: "" });
       await loadStats(selectedId);
     }
@@ -74,7 +84,7 @@ export default function AdminCmsStatsPage() {
   const publishDue = async () => {
     const res = await run(() => api<{ published: Array<{ slug: string }>; skipped: Array<{ slug: string; reason: string }> }>("/api/admin/cms-articles/publish-due", { method: "POST" }));
     if (res) {
-      setOkMsg(`定时发布检查完成：发布 ${res.published.length} 篇，跳过 ${res.skipped.length} 篇${res.skipped.length > 0 ? `（${res.skipped.map((s) => `${s.slug}：${s.reason}`).join("；")}）` : ""}。`);
+      setOkMsg(t.publishDueDone(res.published.length, res.skipped));
       await load();
     }
   };
@@ -82,39 +92,40 @@ export default function AdminCmsStatsPage() {
   const selected = articles.find((a) => a.id === selectedId);
   const totalViews = articles.reduce((n, a) => n + a.view_count, 0);
   // 分类占比：按文章分类分组（全部来自已加载的 articles）。
-  const categoryDonut = CMS_CATEGORY_OPTIONS.map((c) => ({
+  const categoryDonut = categoryOptions.map((c) => ({
     label: c.label,
     value: articles.filter((a) => a.category === c.value).length,
   })).filter((d) => d.value > 0);
-  const otherCount = articles.filter((a) => !CMS_CATEGORY_OPTIONS.some((c) => c.value === a.category)).length;
-  if (otherCount > 0) categoryDonut.push({ label: "其他", value: otherCount });
+  const otherCount = articles.filter((a) => !categoryOptions.some((c) => c.value === a.category)).length;
+  if (otherCount > 0) categoryDonut.push({ label: t.otherCategory, value: otherCount });
 
   return (
     <div>
-      <PageHead title="发布记录与统计" intro="定时发布检查、已发布文章表现（浏览/点击按日统计）与失效提醒。浏览计数由前台详情页自动累加；管理员可手动补录单日统计。" source="D1 · cms_article_stats / cms_articles" />
+      <PageHead title={t.title} intro={t.intro} source="D1 · cms_article_stats / cms_articles" />
       <Err text={err} />
       <Ok text={okMsg} />
-      <Section title="定时发布">
+      {discardDialog}
+      <Section title={t.dueSection}>
         <div className="p-4">
           <p className="text-sm text-zinc-300">
-            当前到期未发布的排期：<strong>{due.length}</strong> 篇
-            {due.length > 0 ? `（${due.map((d) => d.slug).join("、")}）` : "。"}
+            {t.duePrefix}<strong>{due.length}</strong>{t.dueUnit}
+            {t.dueSlugs(due.map((d) => d.slug))}
           </p>
-          <p className="mt-1 text-xs text-zinc-500">定时发布目前是手动触发接口（本地验证逻辑）；生产 cron 接入见 docs/CMS_GAP_ASSESSMENT.md §4。</p>
-          <div className="mt-3"><Btn onClick={() => void publishDue()}>检查并发布到期排期</Btn></div>
+          <p className="mt-1 text-xs text-zinc-500">{t.dueNote}</p>
+          <div className="mt-3"><Btn onClick={() => void publishDue()}>{t.publishDueBtn}</Btn></div>
         </div>
       </Section>
       <div className="mt-6 grid gap-4 lg:grid-cols-2">
         <Card className="p-5">
-          <h3 className="font-semibold text-white">分类占比</h3>
-          <p className="mt-0.5 text-xs text-zinc-500">来源：cms_articles · 按分类统计篇数</p>
+          <h3 className="font-semibold text-white">{t.categoryShare}</h3>
+          <p className="mt-0.5 text-xs text-zinc-500">{t.categoryShareSource}</p>
           <div className="mt-4">
-            <DonutChart data={categoryDonut} size={170} thickness={24} centerLabel="文章" />
+            <DonutChart data={categoryDonut} size={170} thickness={24} centerLabel={t.centerLabel} />
           </div>
         </Card>
         <Card className="p-5">
-          <h3 className="font-semibold text-white">浏览 / 点击总览</h3>
-          <p className="mt-0.5 text-xs text-zinc-500">来源：cms_articles · 累计浏览 {totalViews} 次 · 选中单篇文章后下方显示按日趋势</p>
+          <h3 className="font-semibold text-white">{t.viewsClicks}</h3>
+          <p className="mt-0.5 text-xs text-zinc-500">{t.viewsClicksSource(totalViews)}</p>
           <div className="mt-4">
             <HBarList
               rows={[...articles]
@@ -125,26 +136,26 @@ export default function AdminCmsStatsPage() {
           </div>
         </Card>
       </div>
-      <Section title={loadErr || (loading && articles.length === 0) ? "文章表现" : `文章表现（共 ${articles.length} 篇，累计浏览 ${totalViews} 次）`} desc="已过失效日或超 90 天未核验的已发布文章标红提醒复核。">
+      <Section title={loadErr || (loading && articles.length === 0) ? t.performanceTitleEmpty : t.performanceTitle(articles.length, totalViews)} desc={t.performanceDesc}>
         {loadErr ? (
           <ErrorState text={loadErr} onRetry={load} />
         ) : (
         <Table
-          headers={["Slug", "分类", "状态", "发布", "浏览", "点击", "提醒", "操作"]}
+          headers={["Slug", t.colCategory, t.colStatus, t.colPublish, t.colViews, t.colClicks, t.colReminder, t.colActions]}
           loading={loading}
           rows={articles.map((a) => {
             const expired = a.status === "published" && a.expires_at && Date.parse(a.expires_at) <= nowMs;
             const stale = a.status === "published" && (!a.last_verified_at || nowMs - Date.parse(a.last_verified_at) > 90 * 24 * 60 * 60 * 1000);
             return [
               <span key="s" className="font-mono text-xs">{a.slug}</span>,
-              <span key="c">{CMS_CATEGORY_OPTIONS.find((x) => x.value === a.category)?.label ?? a.category}</span>,
+              <span key="c">{categoryLabels[a.category] ?? a.category}</span>,
               <StatusPill key="st" text={a.status} />,
-              <span key="p" className="text-xs">{a.publish_at ? a.publish_at.slice(0, 10) : a.scheduled_at ? `排期 ${a.scheduled_at.slice(0, 10)}` : "—"}</span>,
+              <span key="p" className="text-xs">{a.publish_at ? a.publish_at.slice(0, 10) : a.scheduled_at ? t.scheduled(a.scheduled_at.slice(0, 10)) : "—"}</span>,
               <span key="v">{a.view_count}</span>,
               <span key="cl">{a.click_count}</span>,
-              <span key="w" className="text-xs text-red-300">{expired ? "已过失效日" : stale ? "超 90 天未核验" : "—"}</span>,
+              <span key="w" className="text-xs text-red-300">{expired ? t.expired : stale ? t.stale : "—"}</span>,
               <span key="op">
-                <button type="button" className="text-[#7cc4ff] hover:underline" onClick={() => void loadStats(a.id)}>查看统计</button>
+                <button type="button" className="text-[#7cc4ff] hover:underline" onClick={() => guard(() => void loadStats(a.id))}>{t.viewStats}</button>
               </span>,
             ];
           })}
@@ -152,20 +163,20 @@ export default function AdminCmsStatsPage() {
         )}
       </Section>
       {selected ? (
-        <Section title={`单日统计：${selected.slug}`}>
+        <Section title={t.dailyStatsTitle(selected.slug)}>
           <div className="px-4 pt-4">
             <LineChart
               series={[
-                { label: "浏览", values: stats.map((s) => s.views), color: "#7C5CFF" },
-                { label: "点击", values: stats.map((s) => s.clicks), color: "#7cc4ff" },
+                { label: t.chartViews, values: stats.map((s) => s.views), color: "#7C5CFF" },
+                { label: t.chartClicks, values: stats.map((s) => s.clicks), color: "#7cc4ff" },
               ]}
               labels={stats.map((s) => s.date)}
               height={160}
             />
-            <p className="mt-1 text-xs text-zinc-500">来源：cms_article_stats · 按日浏览/点击（管理员可手动补录单日统计）</p>
+            <p className="mt-1 text-xs text-zinc-500">{t.dailySource}</p>
           </div>
           <Table
-            headers={["日期", "浏览", "点击", "备注"]}
+            headers={[t.colDate, t.colViews, t.colClicks, t.colNote]}
             rows={stats.map((s) => [
               <span key="d">{s.date}</span>,
               <span key="v">{s.views}</span>,
@@ -174,12 +185,12 @@ export default function AdminCmsStatsPage() {
             ])}
           />
           <div className="grid gap-3 px-4 pt-4 sm:grid-cols-4">
-            <Field label="日期（留空=今天）" value={statForm.date} onChange={(v) => setStatForm({ ...statForm, date: v })} placeholder="YYYY-MM-DD" />
-            <Field label="浏览" value={statForm.views} onChange={(v) => setStatForm({ ...statForm, views: v })} placeholder="0" />
-            <Field label="点击" value={statForm.clicks} onChange={(v) => setStatForm({ ...statForm, clicks: v })} placeholder="0" />
-            <Field label="备注" value={statForm.ctr_note} onChange={(v) => setStatForm({ ...statForm, ctr_note: v })} placeholder="如：来源备注" />
+            <Field label={t.dateLabel} value={statForm.date} onChange={(v) => setStatForm({ ...statForm, date: v })} placeholder="YYYY-MM-DD" />
+            <Field label={t.viewsLabel} value={statForm.views} onChange={(v) => setStatForm({ ...statForm, views: v })} placeholder="0" />
+            <Field label={t.clicksLabel} value={statForm.clicks} onChange={(v) => setStatForm({ ...statForm, clicks: v })} placeholder="0" />
+            <Field label={t.noteLabel} value={statForm.ctr_note} onChange={(v) => setStatForm({ ...statForm, ctr_note: v })} placeholder={t.notePlaceholder} />
           </div>
-          <div className="mt-3 px-4 pb-4"><Btn onClick={() => void saveStat()}>写入当日统计</Btn></div>
+          <div className="mt-3 px-4 pb-4"><Btn onClick={() => void saveStat()}>{t.saveStatBtn}</Btn></div>
         </Section>
       ) : null}
     </div>

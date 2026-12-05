@@ -10,7 +10,7 @@ const STATUS: Record<string, string> = { approve: "approved", reject: "rejected"
  * {action: approve|reject|changes_requested, note}，写 fun_site_reviews。
  */
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
-  const g = await guard("fun_sites");
+  const g = await guard("fun_sites", "write");
   if ("res" in g) return g.res;
   const { id } = await ctx.params;
   const { db, user } = g;

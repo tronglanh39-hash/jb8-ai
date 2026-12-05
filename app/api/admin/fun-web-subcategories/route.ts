@@ -59,7 +59,7 @@ export async function GET(req: Request) {
 
 /** POST /api/admin/fun-web-subcategories — 新增子类目（slug 建后不可改）。 */
 export async function POST(req: Request) {
-  const g = await guard("platforms");
+  const g = await guard("platforms", "write");
   if ("res" in g) return g.res;
   const body = await parseBody(req);
   if (!body) return fail("VALIDATION", "请求体须为 JSON 对象", 400);

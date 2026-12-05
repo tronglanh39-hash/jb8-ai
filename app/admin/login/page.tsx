@@ -2,11 +2,32 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, Btn, Err, Field } from "../client";
+import { getAdminDict, resolveAdminLocale } from "@/lib/admin-i18n";
+
+/** Cloudflare Turnstile widget 全局类型（与 ReviewSection 同款显式渲染模式）。 */
+declare global {
+  interface Window {
+    turnstile?: {
+      render: (
+        el: HTMLElement,
+        opts: {
+          sitekey: string;
+          callback?: (token: string) => void;
+          "expired-callback"?: () => void;
+          "error-callback"?: () => void;
+        },
+      ) => string;
+      reset: (id?: string) => void;
+      remove: (id?: string) => void;
+    };
+  }
+}
 
 /** /admin/login — 管理员登录（独立页，不动前台 /[locale]/login）。支持 MFA 第二步。 */
 export default function AdminLoginPage() {
+  const t = getAdminDict(resolveAdminLocale()).login;
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -17,30 +38,96 @@ export default function AdminLoginPage() {
   const [mfaToken, setMfaToken] = useState("");
   const [code, setCode] = useState("");
   const [useRecovery, setUseRecovery] = useState(false);
+  // Turnstile 人机验证：仅服务端两 key 配齐时启用，未配置时不渲染、流程不变。
+  const [turnstileSiteKey, setTurnstileSiteKey] = useState<string | null>(null);
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const turnstileBoxRef = useRef<HTMLDivElement>(null);
+  const turnstileWidgetIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     api<{ setupNeeded: boolean }>("/api/admin/setup")
       .then((d) => setSetupNeeded(d.setupNeeded))
       .catch(() => undefined);
+    api<{ configured: boolean; siteKey: string | null }>("/api/admin/auth/turnstile")
+      .then((d) => {
+        if (d.configured && d.siteKey) setTurnstileSiteKey(d.siteKey);
+      })
+      .catch(() => undefined);
   }, []);
+
+  useEffect(() => {
+    if (!turnstileSiteKey) return;
+    const render = () => {
+      const w = window.turnstile;
+      const box = turnstileBoxRef.current;
+      if (!w || !box || turnstileWidgetIdRef.current) return;
+      turnstileWidgetIdRef.current = w.render(box, {
+        sitekey: turnstileSiteKey,
+        callback: (token: string) => setTurnstileToken(token),
+        "expired-callback": () => setTurnstileToken(null),
+        "error-callback": () => setTurnstileToken(null),
+      });
+    };
+    if (window.turnstile) {
+      render();
+      return;
+    }
+    const s = document.createElement("script");
+    s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+    s.async = true;
+    s.defer = true;
+    s.onload = render;
+    document.head.appendChild(s);
+    return () => {
+      const w = window.turnstile;
+      if (w && turnstileWidgetIdRef.current) {
+        try {
+          w.remove(turnstileWidgetIdRef.current);
+        } catch {
+          // 卸载失败不阻塞页面。
+        }
+        turnstileWidgetIdRef.current = null;
+      }
+    };
+  }, [turnstileSiteKey]);
+
+  function resetTurnstile() {
+    const w = window.turnstile;
+    if (w && turnstileWidgetIdRef.current) {
+      try {
+        w.reset(turnstileWidgetIdRef.current);
+      } catch {
+        // 重置失败不阻塞。
+      }
+    }
+    setTurnstileToken(null);
+  }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setErr("");
+    if (turnstileSiteKey && !turnstileToken) {
+      setErr(t.humanVerificationRequired);
+      return;
+    }
     setBusy(true);
     try {
-      const d = await api<{ user?: unknown; mfaRequired?: boolean; mfaToken?: string }>("/api/admin/auth/login", {
+      const d = await api<{ user?: unknown; mfaRequired?: boolean; mfaToken?: string; mfaSetupRequired?: boolean }>("/api/admin/auth/login", {
         method: "POST",
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email, password, ...(turnstileToken ? { turnstileToken } : {}) }),
       });
       if (d.mfaRequired && d.mfaToken) {
         setMfaToken(d.mfaToken);
         setCode("");
+      } else if (d.mfaSetupRequired) {
+        // 超级管理员未绑定 MFA：会话已建立，去设置页绑定。
+        router.replace("/admin/settings");
       } else {
         router.replace("/admin");
       }
     } catch (e2) {
-      setErr(e2 instanceof Error ? e2.message : "登录失败");
+      setErr(e2 instanceof Error ? e2.message : t.loginFailed);
+      resetTurnstile();
     } finally {
       setBusy(false);
     }
@@ -57,7 +144,7 @@ export default function AdminLoginPage() {
       });
       router.replace("/admin");
     } catch (e2) {
-      setErr(e2 instanceof Error ? e2.message : "验证失败");
+      setErr(e2 instanceof Error ? e2.message : t.mfaVerifyFailed);
     } finally {
       setBusy(false);
     }
@@ -66,14 +153,14 @@ export default function AdminLoginPage() {
   if (mfaToken) {
     return (
       <div className="mx-auto max-w-md px-4">
-        <h2 className="text-2xl font-bold">两步验证</h2>
+        <h2 className="text-2xl font-bold">{t.mfaTitle}</h2>
         <p className="mt-1 text-sm text-zinc-400">
-          账号 <span className="break-all">{email}</span> 已启用 MFA，请输入 Authenticator App 中的 6 位验证码
-          {useRecovery ? "，或使用恢复码登录" : "（或点下方链接改用恢复码）"}。
+          {t.mfaAccount} <span className="break-all">{email}</span> {t.mfaDescMain}
+          {useRecovery ? t.mfaDescRecovery : t.mfaDescCode}
         </p>
         <form onSubmit={submitMfa} className="mt-6 space-y-4 rounded-xl border border-zinc-800 bg-[#111a30] p-5 sm:p-6">
           <Field
-            label={useRecovery ? "恢复码（格式 XXXX-XXXXX）" : "6 位验证码"}
+            label={useRecovery ? t.mfaRecoveryLabel : t.mfaCodeLabel}
             value={code}
             onChange={setCode}
             placeholder={useRecovery ? "XXXXX-XXXXX" : "123456"}
@@ -82,7 +169,7 @@ export default function AdminLoginPage() {
           />
           <Err text={err} />
           <Btn type="submit" disabled={busy} className="w-full sm:w-auto">
-            {busy ? "验证中…" : "验证并登录"}
+            {busy ? t.mfaVerifying : t.mfaVerifySubmit}
           </Btn>
         </form>
         <p className="mt-4 text-sm text-zinc-500">
@@ -91,7 +178,7 @@ export default function AdminLoginPage() {
             className="text-[#7cc4ff] underline"
             onClick={() => { setUseRecovery(!useRecovery); setCode(""); setErr(""); }}
           >
-            {useRecovery ? "← 改用 6 位验证码" : "改用恢复码登录"}
+            {useRecovery ? t.mfaUseCode : t.mfaUseRecovery}
           </button>
           {" · "}
           <button
@@ -99,33 +186,39 @@ export default function AdminLoginPage() {
             className="text-[#7cc4ff] underline"
             onClick={() => { setMfaToken(""); setCode(""); setErr(""); setUseRecovery(false); }}
           >
-            返回重新登录
+            {t.mfaBackToLogin}
           </button>
         </p>
-        <p className="mt-2 text-xs text-zinc-500">验证 token 15 分钟内有效、仅可使用一次；恢复码使用后立即失效。</p>
+        <p className="mt-2 text-xs text-zinc-500">{t.mfaTokenNote}</p>
       </div>
     );
   }
 
   return (
     <div className="mx-auto max-w-md px-4">
-      <h2 className="text-2xl font-bold">管理员登录</h2>
-      <p className="mt-1 text-sm text-zinc-400">仅管理员可进入后台；登录状态保存 7 天。已启用 MFA 的账号登录后还需输入 6 位验证码。</p>
+      <h2 className="text-2xl font-bold">{t.title}</h2>
+      <p className="mt-1 text-sm text-zinc-400">{t.intro}</p>
       <form onSubmit={submit} className="mt-6 space-y-4 rounded-xl border border-zinc-800 bg-[#111a30] p-5 sm:p-6">
-        <Field label="邮箱" value={email} onChange={setEmail} type="email" required />
-        <Field label="密码" value={password} onChange={setPassword} type="password" required />
+        <Field label={t.emailLabel} value={email} onChange={setEmail} type="email" required />
+        <Field label={t.passwordLabel} value={password} onChange={setPassword} type="password" required />
+        {turnstileSiteKey ? (
+          <div>
+            <div ref={turnstileBoxRef} />
+            <p className="mt-1 text-xs text-zinc-500">{t.turnstileHint}</p>
+          </div>
+        ) : null}
         <Err text={err} />
         <Btn type="submit" disabled={busy} className="w-full sm:w-auto">
-          {busy ? "登录中…" : "登录"}
+          {busy ? t.loginBusy : t.loginSubmit}
         </Btn>
       </form>
       {setupNeeded ? (
         <p className="mt-4 text-sm text-amber-200">
-          尚未创建管理员账号，请先前往 <Link href="/admin/setup" className="text-[#7cc4ff] underline">首次建号</Link>。
+          {t.setupNeededPrefix} <Link href="/admin/setup" className="text-[#7cc4ff] underline">{t.setupLink}</Link>{t.setupNeededSuffix}
         </p>
       ) : null}
       <p className="mt-4 text-sm text-zinc-500">
-        <Link href="/" className="text-[#7cc4ff] underline">← 返回前台</Link>
+        <Link href="/" className="text-[#7cc4ff] underline">{t.backToSite}</Link>
       </p>
     </div>
   );

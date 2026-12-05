@@ -26,6 +26,12 @@ export default function CompareTable({
     license: string;
     remove: string;
     clearAll: string;
+    /** 维度名本地化映射（labels.dimNames；P2 复用 P1 定义的 evaluation.dim*）。 */
+    dimNames: Record<string, string>;
+    /** 牌照真实性值本地化映射（labels.licenseStatusValues；仿 fundRiskValues）。 */
+    licenseStatusValues: Record<string, string>;
+    /** 资金风险值本地化映射（labels.fundRiskValues；与 licenseStatusValues 同款）。 */
+    fundRiskValues: Record<string, string>;
   };
   onRemove: (slug: string) => void;
   onClear: () => void;
@@ -88,7 +94,7 @@ export default function CompareTable({
               return (
                 <tr key={dim.key} className="border-t border-white/5">
                   <th scope="row" className="px-3 py-2 text-left font-medium text-slate-400">
-                    {dim.name}
+                    {labels.dimNames[dim.key] ?? dim.name}
                   </th>
                   {brands.map((b, i) => (
                     <td
@@ -121,7 +127,7 @@ export default function CompareTable({
               </th>
               {brands.map((b) => (
                 <td key={b.slug} className="px-3 py-2 text-slate-200">
-                  {b.fundRisk ?? "—"}
+                  {b.fundRisk ? (labels.fundRiskValues[b.fundRisk] ?? b.fundRisk) : "—"}
                 </td>
               ))}
             </tr>
@@ -131,7 +137,7 @@ export default function CompareTable({
               </th>
               {brands.map((b) => (
                 <td key={b.slug} className="px-3 py-2 text-slate-200">
-                  {b.licenseStatus ?? "—"}
+                  {b.licenseStatus ? (labels.licenseStatusValues[b.licenseStatus] ?? b.licenseStatus) : "—"}
                 </td>
               ))}
             </tr>

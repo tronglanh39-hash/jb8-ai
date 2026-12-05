@@ -4,17 +4,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, Area, Btn, Err, Field, Ok, Pager, SelectField, useDirtyGuard, useErr, type PageData } from "../../client";
 import { ErrorState, PageHead, Section, StatusPill, Table } from "../../ui";
-import { CMS_CATEGORY_OPTIONS } from "../ArticleForm";
-
-const TOPIC_STATUSES = [
-  { value: "idea", label: "想法" },
-  { value: "researching", label: "调研中" },
-  { value: "drafting", label: "撰写中" },
-  { value: "review", label: "审核中" },
-  { value: "published", label: "已发布" },
-  { value: "dropped", label: "已放弃" },
-];
-const STATUS_LABEL: Record<string, string> = Object.fromEntries(TOPIC_STATUSES.map((s) => [s.value, s.label]));
+import { useCategoryOptions } from "../ArticleForm";
+import { getAdminDict, resolveAdminLocale } from "@/lib/admin-i18n";
 
 interface TopicRow {
   id: string; title: string; category: string; angle: string; target_platform: string;
@@ -26,6 +17,11 @@ const EMPTY_FORM = { title: "", category: "news", angle: "", target_platform: ""
 
 export default function AdminCmsTopicsPage() {
   const { err, run } = useErr();
+  const t = getAdminDict(resolveAdminLocale()).articleTopics;
+  const topicStatuses = (["idea", "researching", "drafting", "review", "published", "dropped"] as const).map((v) => ({
+    value: v,
+    label: t.statusLabels[v],
+  }));
   const [okMsg, setOkMsg] = useState("");
   const [data, setData] = useState<PageData<TopicRow> | null>(null);
   const [loading, setLoading] = useState(true);
@@ -36,6 +32,8 @@ export default function AdminCmsTopicsPage() {
   /** 正在编辑的行（null = 未编辑）；编辑走同一 PATCH 路由，已支持标题/角度/关键词/负责人/截止日/搜索意图/参考来源字段。 */
   const [editing, setEditing] = useState<TopicRow | null>(null);
   const [editForm, setEditForm] = useState(EMPTY_FORM);
+  // 分类下拉：读后台频道（失败回退旧分类），与 ArticleForm 共用同一 hook。
+  const { options: categoryOptions } = useCategoryOptions();
 
   const createDirty = useMemo(() => JSON.stringify(form) !== JSON.stringify(EMPTY_FORM), [form]);
   const { discardDialog } = useDirtyGuard(createDirty);
@@ -64,11 +62,11 @@ export default function AdminCmsTopicsPage() {
       const res = await api<PageData<TopicRow>>(`/api/admin/cms-topics?${sp}`);
       if (res) setData(res);
     } catch (e) {
-      setLoadErr(e instanceof Error ? e.message : "加载失败");
+      setLoadErr(e instanceof Error ? e.message : t.loadFailed);
     } finally {
       setLoading(false);
     }
-  }, [pg, status]);
+  }, [pg, status, t.loadFailed]);
 
   useEffect(() => {
     run(load);
@@ -77,17 +75,17 @@ export default function AdminCmsTopicsPage() {
   const create = async () => {
     const res = await run(() => api("/api/admin/cms-topics", { method: "POST", body: JSON.stringify(form) }));
     if (res) {
-      setOkMsg("选题已创建。");
+      setOkMsg(t.created);
       setForm(EMPTY_FORM);
       await load();
     }
   };
 
-  const openEdit = (t: TopicRow) => {
-    setEditing(t);
+  const openEdit = (row: TopicRow) => {
+    setEditing(row);
     setEditForm({
-      title: t.title, category: t.category, angle: t.angle, target_platform: t.target_platform,
-      keywords: t.keywords, intent: t.intent, sources: t.sources, assigned_to: t.assigned_to, due_date: t.due_date ?? "",
+      title: row.title, category: row.category, angle: row.angle, target_platform: row.target_platform,
+      keywords: row.keywords, intent: row.intent, sources: row.sources, assigned_to: row.assigned_to, due_date: row.due_date ?? "",
     });
   };
 
@@ -95,93 +93,93 @@ export default function AdminCmsTopicsPage() {
     if (!editing) return;
     const res = await run(() => api(`/api/admin/cms-topics/${editing.id}`, { method: "PATCH", body: JSON.stringify(editForm) }));
     if (res) {
-      setOkMsg("选题已更新。");
+      setOkMsg(t.updated);
       setEditing(null);
       await load();
     }
   };
 
-  const setTopicStatus = async (t: TopicRow, next: string) => {
-    const res = await run(() => api(`/api/admin/cms-topics/${t.id}`, { method: "PATCH", body: JSON.stringify({ status: next }) }));
-    if (res) { setOkMsg("选题状态已更新。"); await load(); }
+  const setTopicStatus = async (row: TopicRow, next: string) => {
+    const res = await run(() => api(`/api/admin/cms-topics/${row.id}`, { method: "PATCH", body: JSON.stringify({ status: next }) }));
+    if (res) { setOkMsg(t.statusUpdated); await load(); }
   };
 
-  const remove = async (t: TopicRow) => {
-    if (!window.confirm(`删除选题「${t.title}」？`)) return;
-    const res = await run(() => api(`/api/admin/cms-topics/${t.id}`, { method: "DELETE" }));
-    if (res) { setOkMsg("选题已删除。"); await load(); }
+  const remove = async (row: TopicRow) => {
+    if (!window.confirm(t.confirmDelete(row.title))) return;
+    const res = await run(() => api(`/api/admin/cms-topics/${row.id}`, { method: "DELETE" }));
+    if (res) { setOkMsg(t.deleted); await load(); }
   };
 
   return (
     <div>
-      <PageHead title="选题库" intro="AI 内容运营选题：想法 → 调研 → 撰写 → 审核 → 发布。选题与文章创建分开管理，成稿后在文章页新建并关联分类。" source="D1 · cms_article_topics" />
+      <PageHead title={t.title} intro={t.intro} source="D1 · cms_article_topics" />
       <Err text={err} />
       <Ok text={okMsg} />
       {discardDialog}
       {editDiscardDialog}
-      <Section title="新建选题">
+      <Section title={t.newTitle}>
         <div className="grid gap-4 p-4 sm:grid-cols-2">
-          <Field label="标题" value={form.title} onChange={(v) => setForm({ ...form, title: v })} required />
-          <Field label="目标平台" value={form.target_platform} onChange={(v) => setForm({ ...form, target_platform: v })} placeholder="如 bc-game" />
-          <Field label="关键词（逗号分隔）" value={form.keywords} onChange={(v) => setForm({ ...form, keywords: v })} />
-          <Field label="负责人" value={form.assigned_to} onChange={(v) => setForm({ ...form, assigned_to: v })} />
-          <Field label="截止日期" value={form.due_date} onChange={(v) => setForm({ ...form, due_date: v })} placeholder="YYYY-MM-DD" />
+          <Field label={t.titleLabel} value={form.title} onChange={(v) => setForm({ ...form, title: v })} required />
+          <Field label={t.targetPlatformLabel} value={form.target_platform} onChange={(v) => setForm({ ...form, target_platform: v })} placeholder={t.targetPlatformPlaceholder} />
+          <Field label={t.keywordsLabel} value={form.keywords} onChange={(v) => setForm({ ...form, keywords: v })} />
+          <Field label={t.assigneeLabel} value={form.assigned_to} onChange={(v) => setForm({ ...form, assigned_to: v })} />
+          <Field label={t.dueLabel} value={form.due_date} onChange={(v) => setForm({ ...form, due_date: v })} placeholder="YYYY-MM-DD" />
         </div>
         <div className="space-y-4 px-4">
-          <Area label="角度" value={form.angle} onChange={(v) => setForm({ ...form, angle: v })} rows={2} />
-          <Area label="搜索意图" value={form.intent} onChange={(v) => setForm({ ...form, intent: v })} rows={2} />
-          <Area label="参考来源（每行一个 URL）" value={form.sources} onChange={(v) => setForm({ ...form, sources: v })} rows={2} />
+          <Area label={t.angleLabel} value={form.angle} onChange={(v) => setForm({ ...form, angle: v })} rows={2} />
+          <Area label={t.intentLabel} value={form.intent} onChange={(v) => setForm({ ...form, intent: v })} rows={2} />
+          <Area label={t.sourcesLabel} value={form.sources} onChange={(v) => setForm({ ...form, sources: v })} rows={2} />
         </div>
-        <div className="mt-4 px-4 pb-4"><Btn onClick={() => void create()}>创建选题</Btn></div>
+        <div className="mt-4 px-4 pb-4"><Btn onClick={() => void create()}>{t.createBtn}</Btn></div>
       </Section>
       {editing ? (
-        <Section title={`编辑选题：${editing.title}`}>
+        <Section title={t.editTitle(editing.title)}>
           <div className="grid gap-4 p-4 sm:grid-cols-2">
-            <Field label="标题" value={editForm.title} onChange={(v) => setEditForm({ ...editForm, title: v })} required />
-            <SelectField label="分类" value={editForm.category} onChange={(v) => setEditForm({ ...editForm, category: v })} options={CMS_CATEGORY_OPTIONS} />
-            <Field label="目标平台" value={editForm.target_platform} onChange={(v) => setEditForm({ ...editForm, target_platform: v })} placeholder="如 bc-game" />
-            <Field label="关键词（逗号分隔）" value={editForm.keywords} onChange={(v) => setEditForm({ ...editForm, keywords: v })} />
-            <Field label="负责人" value={editForm.assigned_to} onChange={(v) => setEditForm({ ...editForm, assigned_to: v })} />
-            <Field label="截止日期" value={editForm.due_date} onChange={(v) => setEditForm({ ...editForm, due_date: v })} placeholder="YYYY-MM-DD" />
+            <Field label={t.titleLabel} value={editForm.title} onChange={(v) => setEditForm({ ...editForm, title: v })} required />
+            <SelectField label={t.categoryLabel} value={editForm.category} onChange={(v) => setEditForm({ ...editForm, category: v })} options={categoryOptions} />
+            <Field label={t.targetPlatformLabel} value={editForm.target_platform} onChange={(v) => setEditForm({ ...editForm, target_platform: v })} placeholder={t.targetPlatformPlaceholder} />
+            <Field label={t.keywordsLabel} value={editForm.keywords} onChange={(v) => setEditForm({ ...editForm, keywords: v })} />
+            <Field label={t.assigneeLabel} value={editForm.assigned_to} onChange={(v) => setEditForm({ ...editForm, assigned_to: v })} />
+            <Field label={t.dueLabel} value={editForm.due_date} onChange={(v) => setEditForm({ ...editForm, due_date: v })} placeholder="YYYY-MM-DD" />
           </div>
           <div className="space-y-4 px-4">
-            <Area label="角度" value={editForm.angle} onChange={(v) => setEditForm({ ...editForm, angle: v })} rows={2} />
-            <Area label="搜索意图" value={editForm.intent} onChange={(v) => setEditForm({ ...editForm, intent: v })} rows={2} />
-            <Area label="参考来源（每行一个 URL）" value={editForm.sources} onChange={(v) => setEditForm({ ...editForm, sources: v })} rows={2} />
+            <Area label={t.angleLabel} value={editForm.angle} onChange={(v) => setEditForm({ ...editForm, angle: v })} rows={2} />
+            <Area label={t.intentLabel} value={editForm.intent} onChange={(v) => setEditForm({ ...editForm, intent: v })} rows={2} />
+            <Area label={t.sourcesLabel} value={editForm.sources} onChange={(v) => setEditForm({ ...editForm, sources: v })} rows={2} />
           </div>
           <div className="mt-4 flex gap-2 px-4 pb-4">
-            <Btn onClick={() => void saveEdit()}>保存修改</Btn>
-            <Btn kind="ghost" onClick={() => editGuard(() => setEditing(null))}>取消</Btn>
+            <Btn onClick={() => void saveEdit()}>{t.saveEdit}</Btn>
+            <Btn kind="ghost" onClick={() => editGuard(() => setEditing(null))}>{t.cancel}</Btn>
           </div>
         </Section>
       ) : null}
       <div className="mt-4 max-w-xs">
-        <SelectField label="状态筛选" value={status} onChange={(v) => { setStatus(v); setPg(1); }} options={[{ value: "", label: "全部状态" }, ...TOPIC_STATUSES]} />
+        <SelectField label={t.statusFilter} value={status} onChange={(v) => { setStatus(v); setPg(1); }} options={[{ value: "", label: t.allStatuses }, ...topicStatuses]} />
       </div>
-      <Section title={data ? `选题（共 ${data.total} 条）` : "选题"}>
+      <Section title={data ? t.listTitle(data.total) : t.listTitleEmpty}>
         {loadErr ? (
           <ErrorState text={loadErr} onRetry={load} />
         ) : (
         <Table
-          headers={["标题", "目标平台", "状态", "负责人", "截止", "操作"]}
+          headers={[t.colTitle, t.colTargetPlatform, t.colStatus, t.colAssignee, t.colDue, t.colActions]}
           loading={loading}
-          rows={(data?.items ?? []).map((t) => [
-            <span key="t">{t.title}</span>,
-            <span key="p">{t.target_platform || "—"}</span>,
-            <StatusPill key="s" text={STATUS_LABEL[t.status] ?? t.status} />,
-            <span key="a">{t.assigned_to || "—"}</span>,
-            <span key="d">{t.due_date ?? "—"}</span>,
+          rows={(data?.items ?? []).map((row) => [
+            <span key="t">{row.title}</span>,
+            <span key="p">{row.target_platform || "—"}</span>,
+            <StatusPill key="s" text={t.statusLabels[row.status] ?? row.status} />,
+            <span key="a">{row.assigned_to || "—"}</span>,
+            <span key="d">{row.due_date ?? "—"}</span>,
             <span key="op" className="flex flex-wrap gap-2">
-              <button type="button" className="text-sky-300 hover:underline" onClick={() => openEdit(t)}>编辑</button>
+              <button type="button" className="text-sky-300 hover:underline" onClick={() => openEdit(row)}>{t.edit}</button>
               <select
-                aria-label="改状态"
-                value={t.status}
-                onChange={(e) => void setTopicStatus(t, e.target.value)}
+                aria-label={t.changeStatus}
+                value={row.status}
+                onChange={(e) => void setTopicStatus(row, e.target.value)}
                 className="rounded-lg border border-white/10 bg-[#0d1428] px-2 py-1.5 text-xs text-zinc-200"
               >
-                {TOPIC_STATUSES.map((s) => (<option key={s.value} value={s.value}>{s.label}</option>))}
+                {topicStatuses.map((s) => (<option key={s.value} value={s.value}>{s.label}</option>))}
               </select>
-              <button type="button" className="text-red-300 hover:underline" onClick={() => void remove(t)}>删除</button>
+              <button type="button" className="text-red-300 hover:underline" onClick={() => void remove(row)}>{t.del}</button>
             </span>,
           ])}
         />

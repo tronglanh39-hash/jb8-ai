@@ -12,6 +12,7 @@ import Link from "next/link";
 import type {
   EvaluationBrandDetail,
   EvaluationRankingRow,
+  FundRisk,
   ModuleId,
   DimensionDef,
 } from "@/lib/evaluation";
@@ -21,7 +22,39 @@ import type { EvaluationLabels } from "./labels";
 
 const PAGE_SIZE = 10;
 
-const FUND_RISKS = ["中低", "中", "中高", "高", "极高"];
+const FUND_RISKS: FundRisk[] = ["中低", "中", "中高", "高", "极高"];
+
+/**
+ * 排行榜行首 logo 圆圈（2026-12-03 换色 B 视觉修复 ①）：
+ * 宽版 wordmark（480×160）用 object-contain + 内边距完整呈现，不再
+ * object-cover 切片；透明底 PNG 加载成功后隐藏兜底首字母，避免字母
+ * 透过透明底与字标重叠成双重文字；加载失败时隐藏 img、显示字母。
+ */
+function RowLogo({ name, logoPath }: { name: string; logoPath?: string | null }) {
+  const [loaded, setLoaded] = useState(false);
+  const [failed, setFailed] = useState(false);
+  return (
+    <span
+      className="relative flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full text-xs font-bold"
+      style={{ background: "var(--color-panel)", color: "var(--color-mist)" }}
+    >
+      {!loaded && !failed ? name.charAt(0) : null}
+      {logoPath && !failed ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={logoPath}
+          alt=""
+          aria-hidden="true"
+          className="absolute inset-0 h-full w-full object-contain p-[3px]"
+          loading="lazy"
+          decoding="async"
+          onLoad={() => setLoaded(true)}
+          onError={() => setFailed(true)}
+        />
+      ) : null}
+    </span>
+  );
+}
 
 export default function RankingList({
   module,
@@ -222,7 +255,7 @@ export default function RankingList({
             <option value="">{labels.fundRiskAll}</option>
             {FUND_RISKS.map((r) => (
               <option key={r} value={r}>
-                {r}
+                {labels.fundRiskValues[r] ?? r}
               </option>
             ))}
           </select>
@@ -238,7 +271,7 @@ export default function RankingList({
             <option value="fundRef">{labels.sortFundRef}</option>
             {dimensions.map((d) => (
               <option key={d.key} value={`dim:${d.key}`}>
-                {d.name}
+                {labels.dimNames[d.key] ?? d.name}
               </option>
             ))}
           </select>
@@ -281,30 +314,11 @@ export default function RankingList({
                   }}
                   className="flex min-w-0 flex-1 items-center gap-2"
                 >
-                  <span
-                    className="relative flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full text-xs font-bold"
-                    style={{ background: "var(--color-panel)", color: "var(--color-mist)" }}
-                  >
-                    {r.name.charAt(0)}
-                    {r.logoPath ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={r.logoPath}
-                        alt=""
-                        aria-hidden="true"
-                        className="absolute inset-0 h-full w-full object-cover"
-                        loading="lazy"
-                        decoding="async"
-                        onError={(e) => {
-                          e.currentTarget.style.display = "none";
-                        }}
-                      />
-                    ) : null}
-                  </span>
+                  <RowLogo name={r.name} logoPath={r.logoPath} />
                   <span className="truncate text-sm font-medium text-slate-100">{r.name}</span>
                 </Link>
                 <span className="hidden shrink-0 text-xs text-slate-400 sm:inline">
-                  {labels.fundRisk} {r.fundRisk ?? "—"}
+                  {labels.fundRisk} {r.fundRisk ? (labels.fundRiskValues[r.fundRisk] ?? r.fundRisk) : "—"}
                 </span>
                 {r.fundRefScore !== null ? (
                   <span className="hidden shrink-0 text-xs tabular-nums text-slate-400 md:inline">
@@ -369,6 +383,9 @@ export default function RankingList({
           license: labels.licenseStatus,
           remove: labels.remove,
           clearAll: labels.compareClear,
+          dimNames: labels.dimNames,
+          licenseStatusValues: labels.licenseStatusValues,
+          fundRiskValues: labels.fundRiskValues,
         }}
         onRemove={(slug) => setCompareSlugs((cur) => cur.filter((s) => s !== slug))}
         onClear={() => setCompareSlugs([])}

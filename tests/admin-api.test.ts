@@ -98,6 +98,27 @@ describe("后台管理 API（内存 D1 实测）", () => {
     expect(d.auditRecent.length).toBeGreaterThan(0); // 建号+登录已写审计
   });
 
+  it("Dashboard：链查询总数与 donut 同源（GROUP BY 求和，不再单独 COUNT）", async () => {
+    // 插 3 条 7 天内日志：ethereum 2 条、bitcoin 1 条。
+    const ins = db.prepare(
+      "INSERT INTO browser_query_logs (id, chain, query_type, query_hash, status, latency_ms) VALUES (?, ?, 'address', 'h', 'ok', 1)",
+    );
+    ins.run("q1", "ethereum");
+    ins.run("q2", "ethereum");
+    ins.run("q3", "bitcoin");
+    const dash = await import("@/app/api/admin/dashboard/route");
+    const r = await call(dash.GET());
+    expect(r.status).toBe(200);
+    const d = r.body.data as {
+      chainQueries7d: number;
+      chainQueriesByChain7d: Array<{ chain: string; n: number }>;
+    };
+    const byChainSum = d.chainQueriesByChain7d.reduce((s, x) => s + x.n, 0);
+    expect(byChainSum).toBe(3);
+    expect(d.chainQueries7d).toBe(3);
+    expect(d.chainQueries7d).toBe(byChainSum);
+  });
+
   it("公开内容 API：D1 来源，平台 43 家", async () => {
     const content = await import("@/app/api/content/route");
     const r = await call(content.GET(req("/api/content?type=platforms")));

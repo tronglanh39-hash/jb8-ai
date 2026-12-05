@@ -47,6 +47,7 @@ import {
   recordLoginAttempt,
   getLoginLockState,
   setMfaFields,
+  mfaSetupRequiredFor,
 } from "@/lib/mfa";
 import { hashPassword } from "@/lib/auth";
 
@@ -340,5 +341,150 @@ describe("登录两步流程（路由实测）", () => {
     expect(r.status).toBe(200);
     const sess4 = await d1.prepare("SELECT COUNT(*) AS n FROM admin_sessions WHERE user_id = ?").bind(userId).first<{ n: number }>();
     expect(sess4?.n).toBe(0);
+  }, 60000);
+});
+
+describe("MFA 强制（super_admin，2026-12-02）", () => {
+  it("mfaSetupRequiredFor：仅 super_admin 未绑定时为 true；迁移未应用（null）时不锁死", () => {
+    const enabled = { mfa_enabled: 1, mfa_secret_enc: "enc", mfa_recovery_hashes: "[]", mfa_enabled_at: "2026-12-02T00:00:00Z", mfa_pending_secret_enc: "", mfa_pending_expires_at: null };
+    const disabled = { ...enabled, mfa_enabled: 0, mfa_secret_enc: "" };
+    expect(mfaSetupRequiredFor("super_admin", enabled)).toBe(false);
+    expect(mfaSetupRequiredFor("super_admin", disabled)).toBe(true);
+    expect(mfaSetupRequiredFor("super_admin", null)).toBe(false);
+    expect(mfaSetupRequiredFor("operator", disabled)).toBe(false);
+    expect(mfaSetupRequiredFor("editor", disabled)).toBe(false);
+  });
+
+  it("super_admin 未绑定 MFA 登录返回 mfaSetupRequired；operator 不带该标记", async () => {
+    const { POST: loginPost } = await import("@/app/api/admin/auth/login/route");
+    await createAdmin("force-super@jb8.ai", "super_admin");
+    await createAdmin("force-op@jb8.ai", "operator");
+    cookieJar.clear();
+    let r = await call(loginPost(json({ email: "force-super@jb8.ai", password: "Passw0rd1" })));
+    expect(r.status).toBe(200);
+    expect(r.body.data?.mfaSetupRequired).toBe(true);
+    cookieJar.clear();
+    r = await call(loginPost(json({ email: "force-op@jb8.ai", password: "Passw0rd1" })));
+    expect(r.status).toBe(200);
+    expect(r.body.data?.mfaSetupRequired).toBeUndefined();
+  }, 60000);
+
+  it("super_admin 本人解绑 MFA 被 403（即使验证码正确）", async () => {
+    const { POST: loginPost } = await import("@/app/api/admin/auth/login/route");
+    const { POST: verifyPost } = await import("@/app/api/admin/auth/mfa/verify/route");
+    const { POST: disablePost } = await import("@/app/api/admin/auth/mfa/disable/route");
+    const email = "force-super2@jb8.ai";
+    const userId = await createAdmin(email, "super_admin");
+    const { key } = await resolveMfaKey();
+    const secret = generateTotpSecret();
+    const enc = await encryptTotpSecret(secret, key!);
+    const hashes = await hashRecoveryCodes(generateRecoveryCodes());
+    await setMfaFields(d1, userId, { mfa_enabled: 1, mfa_secret_enc: enc, mfa_recovery_hashes: JSON.stringify(hashes), mfa_enabled_at: new Date().toISOString() });
+    cookieJar.clear();
+    let r = await call(loginPost(json({ email, password: "Passw0rd1" })));
+    expect(r.body.data?.mfaRequired).toBe(true);
+    const token = String(r.body.data?.mfaToken ?? "");
+    r = await call(verifyPost(json({ mfaToken: token, code: await totpCode(secret) })));
+    expect(r.status).toBe(200);
+    r = await call(disablePost(json({ code: await totpCode(secret) })));
+    expect(r.status).toBe(403);
+    expect(r.body.error?.code).toBe("MFA_REQUIRED_FOR_SUPER_ADMIN");
+  }, 60000);
+
+  it("重置密码后目标账号全部会话被吊销，操作者会话不受影响", async () => {
+    const { POST: loginPost } = await import("@/app/api/admin/auth/login/route");
+    const { PATCH: patchUser } = await import("@/app/api/admin/users/[id]/route");
+    const targetId = await createAdmin("reset-target@jb8.ai", "operator");
+    await createAdmin("reset-super@jb8.ai", "super_admin");
+    // 目标先登录一次，产生会话。
+    cookieJar.clear();
+    let r = await call(loginPost(json({ email: "reset-target@jb8.ai", password: "Passw0rd1" })));
+    expect(r.status).toBe(200);
+    const before = await d1.prepare("SELECT COUNT(*) AS n FROM admin_sessions WHERE user_id = ?").bind(targetId).first<{ n: number }>();
+    expect(before?.n).toBeGreaterThan(0);
+    // 超级管理员登录后重置目标密码。
+    cookieJar.clear();
+    r = await call(loginPost(json({ email: "reset-super@jb8.ai", password: "Passw0rd1" })));
+    expect(r.status).toBe(200);
+    const ctx = { params: Promise.resolve({ id: targetId }) };
+    r = await call(patchUser(json({ password: "NewPassw0rd9" }, "PATCH"), ctx));
+    expect(r.status).toBe(200);
+    const afterTarget = await d1.prepare("SELECT COUNT(*) AS n FROM admin_sessions WHERE user_id = ?").bind(targetId).first<{ n: number }>();
+    expect(afterTarget?.n).toBe(0);
+    // 目标用新密码仍可登录，旧密码不行。
+    cookieJar.clear();
+    r = await call(loginPost(json({ email: "reset-target@jb8.ai", password: "NewPassw0rd9" })));
+    expect(r.status).toBe(200);
+    cookieJar.clear();
+    r = await call(loginPost(json({ email: "reset-target@jb8.ai", password: "Passw0rd1" })));
+    expect(r.status).toBe(401);
+  }, 60000);
+
+  it("超级管理员撤销另一名超级管理员的 MFA 返回 403，目标 MFA 与会话不受影响，审计有记录", async () => {
+    const { POST: loginPost } = await import("@/app/api/admin/auth/login/route");
+    const { POST: verifyPost } = await import("@/app/api/admin/auth/mfa/verify/route");
+    const { POST: revokePost } = await import("@/app/api/admin/users/[id]/mfa/revoke/route");
+    const targetEmail = "revoke-target-super@jb8.ai";
+    const targetId = await createAdmin(targetEmail, "super_admin");
+    const actorEmail = "revoke-actor-super@jb8.ai";
+    await createAdmin(actorEmail, "super_admin");
+    const { key } = await resolveMfaKey();
+    const secret = generateTotpSecret();
+    const enc = await encryptTotpSecret(secret, key!);
+    const hashes = await hashRecoveryCodes(generateRecoveryCodes());
+    await setMfaFields(d1, targetId, { mfa_enabled: 1, mfa_secret_enc: enc, mfa_recovery_hashes: JSON.stringify(hashes), mfa_enabled_at: new Date().toISOString() });
+    // 目标先登录一次，产生会话。
+    cookieJar.clear();
+    let r = await call(loginPost(json({ email: targetEmail, password: "Passw0rd1" })));
+    expect(r.body.data?.mfaRequired).toBe(true);
+    const token = String(r.body.data?.mfaToken ?? "");
+    r = await call(verifyPost(json({ mfaToken: token, code: await totpCode(secret) })));
+    expect(r.status).toBe(200);
+    const sessBefore = await d1.prepare("SELECT COUNT(*) AS n FROM admin_sessions WHERE user_id = ?").bind(targetId).first<{ n: number }>();
+    expect(sessBefore?.n).toBeGreaterThan(0);
+    // 另一名超级管理员登录后越权撤销：403，目标不受影响。
+    cookieJar.clear();
+    r = await call(loginPost(json({ email: actorEmail, password: "Passw0rd1" })));
+    expect(r.status).toBe(200);
+    const ctx = { params: Promise.resolve({ id: targetId }) };
+    const deniedBefore = await d1.prepare("SELECT COUNT(*) AS n FROM audit_logs WHERE action = 'admin.mfa.revoke.denied' AND entity_id = ?").bind(targetId).first<{ n: number }>();
+    r = await call(revokePost(json({ confirm: true }), ctx));
+    expect(r.status).toBe(403);
+    expect(r.body.error?.code).toBe("FORBIDDEN");
+    const mfa = await d1.prepare("SELECT mfa_enabled FROM admin_users WHERE id = ?").bind(targetId).first<{ mfa_enabled: number }>();
+    expect(mfa?.mfa_enabled).toBe(1);
+    const sessAfter = await d1.prepare("SELECT COUNT(*) AS n FROM admin_sessions WHERE user_id = ?").bind(targetId).first<{ n: number }>();
+    expect(sessAfter?.n).toBe(sessBefore?.n);
+    const deniedAfter = await d1.prepare("SELECT COUNT(*) AS n FROM audit_logs WHERE action = 'admin.mfa.revoke.denied' AND entity_id = ?").bind(targetId).first<{ n: number }>();
+    expect((deniedAfter?.n ?? 0) - (deniedBefore?.n ?? 0)).toBe(1);
+  }, 60000);
+
+  it("超级管理员撤销自己的 MFA 走正常流程（200，MFA 清除）", async () => {
+    const { POST: loginPost } = await import("@/app/api/admin/auth/login/route");
+    const { POST: verifyPost } = await import("@/app/api/admin/auth/mfa/verify/route");
+    const { POST: revokePost } = await import("@/app/api/admin/users/[id]/mfa/revoke/route");
+    const email = "revoke-self-super@jb8.ai";
+    const userId = await createAdmin(email, "super_admin");
+    const { key } = await resolveMfaKey();
+    const secret = generateTotpSecret();
+    const enc = await encryptTotpSecret(secret, key!);
+    const hashes = await hashRecoveryCodes(generateRecoveryCodes());
+    await setMfaFields(d1, userId, { mfa_enabled: 1, mfa_secret_enc: enc, mfa_recovery_hashes: JSON.stringify(hashes), mfa_enabled_at: new Date().toISOString() });
+    cookieJar.clear();
+    let r = await call(loginPost(json({ email, password: "Passw0rd1" })));
+    expect(r.body.data?.mfaRequired).toBe(true);
+    const token = String(r.body.data?.mfaToken ?? "");
+    r = await call(verifyPost(json({ mfaToken: token, code: await totpCode(secret) })));
+    expect(r.status).toBe(200);
+    const ctx = { params: Promise.resolve({ id: userId }) };
+    r = await call(revokePost(json({ confirm: true }), ctx));
+    expect(r.status).toBe(200);
+    const mfa = await d1.prepare("SELECT mfa_enabled FROM admin_users WHERE id = ?").bind(userId).first<{ mfa_enabled: number }>();
+    expect(mfa?.mfa_enabled).toBe(0);
+    // 撤销后恢复仅密码登录。
+    cookieJar.clear();
+    r = await call(loginPost(json({ email, password: "Passw0rd1" })));
+    expect(r.status).toBe(200);
+    expect(r.body.data?.mfaRequired).toBeUndefined();
   }, 60000);
 });

@@ -1,26 +1,26 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import Logo from "@/components/Logo";
+import { LUMINOUS_LOGO_URL } from "@/lib/brand-assets";
 import { AuthForms } from "../account/client";
 import { getDictionary, type Dictionary } from "@/lib/i18n";
 import { getAccountLabels } from "@/lib/account-strings";
 import { getDb } from "@/lib/d1";
 import { getSiteTexts } from "@/lib/site-config";
-import { getOAuthProviderStatus } from "@/lib/oauth-providers";
+import { getOAuthLoginStatus } from "@/lib/oauth-providers";
 import { redirect } from "next/navigation";
 import { safeNextPath } from "@/lib/i18n";
-import { getSessionUser } from "@/lib/community";
+import { getSessionUser } from "@/lib/user-auth";
 import { pageSeo, pickSeoCopy } from "@/lib/seo";
 import { asLocale } from "../layout";
 
 // 独立登录页：邮箱登录/注册表单 + Google OAuth 与 Telegram 登录按钮。
-// F1（N01）：按钮不再写死 disabled——按服务端环境变量实时判断：
-// 已配置（GOOGLE_CLIENT_ID+SECRET / TELEGRAM_BOT_TOKEN+BOT_ID 齐全）时
-// 按钮可用，点按跳转真实授权地址（/api/auth/google、/api/auth/telegram）；
-// 未配置时按钮禁用并诚实标注“未配置”，不模拟成功、不说明密钥细节。
-// 回调仍待实现（见 docs/OAUTH.md：目前返回 501），按钮可用只代表
-// “已配置到可跳转真实授权页”。Google 与 Telegram 账号不自动合并，
-// 绑定 / 解绑需用户主动确认。
+// F1（N01）：按钮不再写死 disabled——按服务端环境变量实时判断。
+// 2026-12-02 前端 P1：回调仍返回 501（见 docs/OAUTH.md），登录入口已下线——
+// 本页传给 AuthForms 的是 getOAuthLoginStatus（配置 AND 回调就绪），
+// 回调接通前 Google/Telegram 按钮不渲染，只留“暂不可用”说明，
+// 用户点不到 501 死路；回调落地后 OAUTH_CALLBACK_READY 一翻即恢复。
+// Google 与 Telegram 账号不自动合并，绑定 / 解绑需用户主动确认。
 // 文案（B 组 B-03）：说明文字、「或使用以下方式」、不合并提示、返回首页
 // 全部走字典 login 组新 key（docs/i18n-patch-b.json）；表单标题继续走
 // site_texts auth:login_title / auth:register_title（后台可编辑），
@@ -101,51 +101,22 @@ export default async function LoginPage({
   // 键 login_intro / login_or_divider / login_no_merge_note / login_back_home），
   // 无行时走字典 login 组。
   const intro = ov("auth", "login_intro", t(dict, "login.intro", "Sign in or sign up with email, or use one of the options below."));
-  const orDivider = ov("auth", "login_or_divider", t(dict, "login.orDivider", "Or use one of the following"));
   const noMergeNote = ov("auth", "login_no_merge_note", t(dict, "login.noMergeNote", "Google and Telegram accounts are not merged automatically. To link them to the same user center account, sign in and confirm the link under “User Center → Account security”."));
   const backHome = ov("auth", "login_back_home", t(dict, "login.backHome", "Back to home"));
-  // OAuth 按钮可用性只读服务端环境变量（见 lib/oauth-providers.ts），
-  // 不向浏览器暴露任何密钥；未配置时按钮禁用并标注“未配置”。
-  const oauth = getOAuthProviderStatus();
-  const oauthNotConfigured = ov("auth", "oauth_not_configured", t(dict, "login.oauthNotConfigured", "Not configured"));
+  // OAuth 按钮可用性只读服务端环境变量与回调就绪门（见 lib/oauth-providers.ts），
+  // 不向浏览器暴露任何密钥；回调未接通时入口下线，只显示“暂不可用”。
+  const oauth = getOAuthLoginStatus();
 
   return (
     <div className="mx-auto w-full max-w-md min-w-0 px-4 py-16 sm:px-6">
       <div className="card text-center">
         <div className="flex justify-center">
-          <Logo size={44} />
+          <Logo size={56} logoUrl={LUMINOUS_LOGO_URL} />
         </div>
         <p className="mt-2 text-sm leading-relaxed text-slate-400">{intro}</p>
 
         <div className="mt-6 text-left">
           <AuthForms labels={labels} loginTitle={loginTitle} registerTitle={registerTitle} oauth={oauth} />
-        </div>
-
-        <div className="my-6 flex items-center gap-3 text-xs text-slate-500">
-          <span className="h-px flex-1 bg-white/10" />
-          {orDivider}
-          <span className="h-px flex-1 bg-white/10" />
-        </div>
-
-        <div className="flex flex-col gap-3">
-          {oauth.google ? (
-            <Link href="/api/auth/google" className="btn-primary min-h-11 w-full">
-              {t(dict, "login.google", "Continue with Google")}
-            </Link>
-          ) : (
-            <button type="button" disabled title={oauthNotConfigured} className="btn-primary min-h-11 w-full cursor-not-allowed opacity-50">
-              {t(dict, "login.google", "Continue with Google")} · {oauthNotConfigured}
-            </button>
-          )}
-          {oauth.telegram ? (
-            <Link href="/api/auth/telegram" className="btn-ghost min-h-11 w-full">
-              {t(dict, "login.telegram", "Continue with Telegram")}
-            </Link>
-          ) : (
-            <button type="button" disabled title={oauthNotConfigured} className="btn-ghost min-h-11 w-full cursor-not-allowed opacity-50">
-              {t(dict, "login.telegram", "Continue with Telegram")} · {oauthNotConfigured}
-            </button>
-          )}
         </div>
 
         <p className="mt-6 text-xs leading-relaxed text-slate-500">{noMergeNote}</p>

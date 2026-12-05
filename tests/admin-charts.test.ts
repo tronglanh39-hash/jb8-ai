@@ -9,6 +9,7 @@ import {
   donutSlicePath,
   funnelWidths,
   linePoints,
+  lineTicks,
   niceCeil,
   pct,
   polar,
@@ -108,6 +109,14 @@ describe("linePoints", () => {
     const pts = linePoints([0, 0], 640, 180);
     expect(pts.every((p) => Number.isFinite(p.x) && Number.isFinite(p.y))).toBe(true);
   });
+  it("maxOverride：峰值 53 按 100 缩放，不贴顶（与 niceCeil 网格线同一刻度）", () => {
+    const pts = linePoints([0, 53], 640, 180, 8, 8, 20, 36, 100);
+    expect(pts).toHaveLength(2);
+    // 53/100 处：y = 8 + 152 - 53/100*152 ≈ 79.4，不在顶线 8 上。
+    expect(pts[1].y).toBeCloseTo(8 + 152 - (53 / 100) * 152, 0);
+    // 不传 maxOverride 时 53 就是最大值，应贴顶。
+    expect(linePoints([0, 53], 640, 180)[1].y).toBeCloseTo(8);
+  });
 });
 
 describe("niceCeil", () => {
@@ -119,6 +128,21 @@ describe("niceCeil", () => {
     expect(niceCeil(42)).toBe(50);
     expect(niceCeil(101)).toBe(200);
     expect(niceCeil(1000)).toBe(1000);
+  });
+});
+
+describe("lineTicks", () => {
+  it("max=5 时中值取整为 3，不出 2.5（users 注册趋势图线上实测）", () => {
+    expect(lineTicks(5)).toEqual([0, 3, 5]);
+  });
+  it("max=2/10/50 均为整数三档", () => {
+    expect(lineTicks(2)).toEqual([0, 1, 2]);
+    expect(lineTicks(10)).toEqual([0, 5, 10]);
+    expect(lineTicks(50)).toEqual([0, 25, 50]);
+  });
+  it("max<=1 只出 [0, 1] 两档，不重复", () => {
+    expect(lineTicks(1)).toEqual([0, 1]);
+    expect(lineTicks(0)).toEqual([0, 1]);
   });
 });
 

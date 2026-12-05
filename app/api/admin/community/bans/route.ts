@@ -6,7 +6,7 @@
  * 封禁用户时立即吊销其全部登录会话并通知用户；全部操作记审计。
  */
 import { guard, ok, fail, parseBody, asStr, audit, pageParams, pageResult, newId } from "../../_lib";
-import { revokeAllUserSessions } from "@/lib/community";
+import { revokeAllUserSessions } from "@/lib/user-auth";
 import { notifyUserTemplated } from "@/lib/notify";
 import { sha256Hex } from "@/lib/auth";
 
@@ -35,7 +35,7 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-  const g = await guard("communities");
+  const g = await guard("communities", "write");
   if ("res" in g) return g.res;
   const body = await parseBody(req);
   if (!body) return fail("VALIDATION", "请求体须为 JSON 对象", 400);

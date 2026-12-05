@@ -23,9 +23,8 @@
  *（页面均为 force-dynamic，每请求实时读库）。
  */
 import { cache } from "react";
-import { headers } from "next/headers";
 import { getDb, seedIfEmpty, type D1Like } from "./d1";
-import { serveAd } from "./ads";
+import { isAdsEnabled, serveAd } from "./ads";
 import {
   PLATFORMS,
   type Platform,
@@ -40,6 +39,7 @@ import { COMMUNITIES, type CommunityLink } from "./data/communities";
 import { ADS_SAMPLE, AD_SLOTS, type AdSlotCode } from "./data/ads";
 import type { Locale } from "./i18n";
 import { localizePlatformDescription } from "./platform-i18n";
+import { getPublishedCmsArticles } from "./cms-store";
 import {
   isRealAffiliateUrl,
   normalizeAffiliateUrl,
@@ -87,6 +87,8 @@ export interface ContentPlatform {
   featured: boolean;
   sortOrder: number;
   active: boolean;
+  /** 最后更新时间（platforms.updated_at；sitemap lastmod 用，无值时不输出 lastmod）。 */
+  updatedAt?: string;
   /**
    * 标签（C 组，migration-016）：按当前语言本地化后的名称；缺译时回退英文
    * 且 fallback=true（前台标注）。无 D1 时取 lib/data/tags.ts 静态打标；
@@ -127,6 +129,8 @@ export interface ContentArticle {
   source: string;
   author: string;
   publishedAt: string;
+  /** 最后更新时间（cms_articles.updated_at；sitemap lastmod 用，优先于 publishedAt）。 */
+  updatedAt: string;
 }
 
 export interface ContentAdSlot {
@@ -164,6 +168,8 @@ interface PlatformRow {
   featured: number;
   sort_order: number;
   active: number;
+  /** platforms.updated_at（sitemap lastmod 用；旧库无该列时查询不返回本字段）。 */
+  updated_at?: string | null;
   t_name?: string | null;
   t_tagline?: string | null;
   t_description?: string | null;
@@ -200,6 +206,7 @@ interface ArticleRow {
   slug: string;
   category: string;
   publish_at: string | null;
+  updated_at: string | null;
   author: string | null;
   t_h1?: string | null;
   t_seo_title?: string | null;
@@ -314,6 +321,14 @@ function staticAdSlots(): ContentAdSlot[] {
 }
 
 function staticAdForSlot(code: AdSlotCode, excludeCreativeIds: string[] = []): ContentAd | null {
+  // 缺口③封死（2026-12-05，ads-fallback-3 lane）：静态示例回退同样
+  // 受广告总开关约束。serveAd / getCommunityBanner / 曝光点击接口
+  // 均已在第一行查 isAdsEnabled()，唯独本函数两路调用方（无 D1 绑定、
+  // D1 查询抛错回退）绕过 serveAd 直接取 ADS_SAMPLE。开关关闭时一律
+  // 返回 null，不回退任何示例广告。现 ADS_SAMPLE 为空数组（2026-11-25
+  // 质量审计已清空），本行是纵深防御：日后若有人重加示例广告，仍须
+  // 遵守总开关，不会悄悄恢复投放。
+  if (!isAdsEnabled()) return null;
   const slot = AD_SLOTS.find((s) => s.code === code);
   if (!slot?.active) return null;
   const ad = ADS_SAMPLE.find(
@@ -377,6 +392,7 @@ function mapPlatformRow(
     featured: r.featured === 1,
     sortOrder: r.sort_order,
     active: r.active === 1,
+    updatedAt: r.updated_at ?? undefined,
     tags: tagsBySlug?.get(r.slug) ?? [],
   };
 }
@@ -393,7 +409,7 @@ async function d1Platforms(
   category?: PlatformCategory,
 ): Promise<ContentPlatform[]> {
   const withLocaleUrls = `SELECT p.slug, p.name, p.category, p.tagline, p.description,
-              p.official_url, p.affiliate_url, p.brand_color, p.logo_path, p.logo_kind, p.is_adult,
+              p.official_url, p.affiliate_url, p.brand_color, p.logo_path, p.logo_kind, p.is_adult, p.updated_at,
               p.featured, p.sort_order, p.active,
               t.name AS t_name, t.tagline AS t_tagline, t.description AS t_description,
               t.official_url AS t_official_url, t.affiliate_url AS t_affiliate_url
@@ -440,7 +456,7 @@ async function d1Platform(
   slug: string,
 ): Promise<ContentPlatform | null> {
   const withLocaleUrls = `SELECT p.slug, p.name, p.category, p.tagline, p.description,
-              p.official_url, p.affiliate_url, p.brand_color, p.logo_path, p.logo_kind, p.is_adult,
+              p.official_url, p.affiliate_url, p.brand_color, p.logo_path, p.logo_kind, p.is_adult, p.updated_at,
               p.featured, p.sort_order, p.active,
               t.name AS t_name, t.tagline AS t_tagline, t.description AS t_description,
               t.official_url AS t_official_url, t.affiliate_url AS t_affiliate_url
@@ -558,7 +574,7 @@ async function d1Articles(
 ): Promise<ContentArticle[]> {
   const rows = await db
     .prepare(
-      `SELECT a.slug, a.category, a.publish_at, a.author,
+      `SELECT a.slug, a.category, a.publish_at, a.updated_at, a.author,
               t.h1 AS t_h1, t.seo_title AS t_seo_title,
               t.body_markdown AS t_body_markdown, t.meta_description AS t_meta_description
          FROM cms_articles a
@@ -579,8 +595,9 @@ async function d1Articles(
       body,
       category: r.category,
       source: r.category === "announcements" ? "官方公告" : "JB8.ai 编辑部",
-      author: r.author || "JB8.ai 编辑部",
+      author: r.author ?? "",
       publishedAt: r.publish_at ?? "",
+      updatedAt: r.updated_at ?? "",
     };
   });
 }
@@ -592,7 +609,7 @@ async function d1Article(
 ): Promise<ContentArticle | null> {
   const row = await db
     .prepare(
-      `SELECT a.slug, a.category, a.publish_at, a.author,
+      `SELECT a.slug, a.category, a.publish_at, a.updated_at, a.author,
               t.h1 AS t_h1, t.seo_title AS t_seo_title,
               t.body_markdown AS t_body_markdown, t.meta_description AS t_meta_description
          FROM cms_articles a
@@ -612,8 +629,9 @@ async function d1Article(
     body,
     category: row.category,
     source: row.category === "announcements" ? "官方公告" : "JB8.ai 编辑部",
-    author: row.author || "JB8.ai 编辑部",
+    author: row.author ?? "",
     publishedAt: row.publish_at ?? "",
+    updatedAt: row.updated_at ?? "",
   };
 }
 
@@ -674,16 +692,6 @@ async function d1AdForSlot(
  * 环境做（同一页两个插槽共用一个创意）。
  */
 const getClaimedCreatives = cache((): Map<string, string> => new Map<string, string>());
-
-/** 从请求头 UA 判设备端；无请求上下文（如单元测试）时返回 undefined（不过滤设备）。 */
-async function requestDevice(): Promise<"desktop" | "mobile" | undefined> {
-  try {
-    const ua = (await headers()).get("user-agent") ?? "";
-    return /mobile|android|iphone|ipad|ipod/i.test(ua) ? "mobile" : "desktop";
-  } catch {
-    return undefined;
-  }
-}
 
 /* ------------------------------------------------------------------ */
 /* 对外接口（Server Components 调用；禁止在 Client Component 中调用）   */
@@ -784,70 +792,41 @@ export interface ContentOfficialPost {
   summary: string;
   category: string;
   createdAt: string;
-}
-
-interface OfficialPostRow {
-  id: string;
-  category: string;
-  title: string;
-  body: string;
-  created_at: string;
+  /**
+   * 首页置顶标记。CMS 文章无置顶到首页机制，本字段恒为 0（原置顶帖
+   * 2026-12-02 起已全部取消置顶，静态置顶卡片本就为空）；字段保留只为
+   * OfficialSection 的静态置顶渲染路径不用改签名，阶段 2 再定最终形态。
+   */
+  pinnedHome: number;
 }
 
 /**
- * 趣社区官方置顶帖（V3.8：资讯并入趣社区，首页“资讯精选”改为官方置顶帖精选）。
- * 直接读 D1 community_posts（official=1, published），与 C 组 lib/community.ts
- * 的 listOfficialPosts 同口径；库内无官方帖时返回 []，前台显示空状态，绝不编造。
- * 2026-11-26（C 组）：按语言取数（migration-007 的 locale 列），回退链与
- * lib/community.ts 的 officialPostLocaleChain 一致（请求语言 → en → 无，
- * zh-CN 只取中文行，zh-TW → zh-CN → en）；当前语言无合适官方帖时返回 []，
- * 首页该区隐藏，绝不在非中文首页显示中文帖标题与正文。旧库无 locale 列时
- * 回退不按语言过滤（迁移前的部署不 500）。
+ * 首页“资讯精选”官方区（2026-12-05 趣社区下架阶段 1 改源）：
+ * 原读 D1 community_posts（official=1, published）；现改走 CMS 文章
+ * （category='announcements' 站内公告，已发布；语言回退与
+ * getPublishedCmsArticles 同口径：请求语言 → en，中文语言再经 zh-CN）。
+ * id 取文章 slug（首页静态卡片不渲染本字段为帖子链接，见 OfficialSection）；
+ * 无公告时返回 []，首页该区隐藏，绝不编造。
  */
 async function d1OfficialPosts(db: D1Like, limit: number, locale?: Locale): Promise<ContentOfficialPost[]> {
-  const mapRows = (rows: OfficialPostRow[]): ContentOfficialPost[] =>
-    rows.map((r) => ({
-      id: r.id,
-      title: r.title,
-      summary: r.body.slice(0, 200),
-      category: r.category,
-      createdAt: r.created_at,
-    }));
-  if (locale) {
-    const chain =
-      locale === "zh-CN"
-        ? ["zh-CN"]
-        : locale === "zh-TW"
-          ? ["zh-TW", "zh-CN", "en"]
-          : locale === "en"
-            ? ["en"]
-            : [locale, "en"];
-    try {
-      for (const loc of chain) {
-        const rows = await db
-          .prepare(
-            `SELECT id, category, title, body, created_at FROM community_posts
-              WHERE official = 1 AND status = 'published' AND deleted_at IS NULL AND locale = ?
-              ORDER BY pinned_home DESC, created_at DESC LIMIT ?`,
-          )
-          .bind(loc, limit)
-          .all<OfficialPostRow>();
-        if (rows.results.length > 0) return mapRows(rows.results);
-      }
-      return [];
-    } catch {
-      // 旧库无 locale 列：回退不按语言过滤。
-    }
+  const { items } = await getPublishedCmsArticles(db, locale ?? "zh-CN", {
+    category: "announcements",
+    limit,
+  });
+  const out: ContentOfficialPost[] = [];
+  for (const { article, translation } of items) {
+    const title = (translation?.h1 || translation?.seo_title || "").trim();
+    if (!title) continue;
+    out.push({
+      id: article.slug,
+      title,
+      summary: translation?.meta_description ?? "",
+      category: article.category,
+      createdAt: article.publish_at ?? article.created_at ?? "",
+      pinnedHome: 0,
+    });
   }
-  const rows = await db
-    .prepare(
-      `SELECT id, category, title, body, created_at FROM community_posts
-        WHERE official = 1 AND status = 'published' AND deleted_at IS NULL
-        ORDER BY pinned_home DESC, created_at DESC LIMIT ?`,
-    )
-    .bind(limit)
-    .all<OfficialPostRow>();
-  return mapRows(rows.results);
+  return out;
 }
 
 export async function getOfficialPosts(limit = 4, locale?: Locale): Promise<ContentOfficialPost[]> {
@@ -908,8 +887,14 @@ export async function getAdSlots(): Promise<ContentAdSlot[]> {
 /**
  * AD-B：前台广告统一入口。D1 路径走 serveAd（设备端 + 上限 + 每日频次
  * 校验）；跨插槽去重：同一请求内其他插槽已投放的创意自动排除、取次优。
- * opts.device 显式指定时优先，否则按请求 UA 判断；无请求上下文时
- * 不过滤设备（与旧行为一致，保证无 UA 的调用仍能取到移动端专属投放）。
+ * 设备端：只用 opts.device 显式值，绝不读请求头 UA——
+ * 详情页 headers() 根治（2026-12-03）：旧的 UA 设备检测读 headers() 曾让
+ * 静态预渲染的详情页在运行时缓存未命中重渲染时抛
+ * "Page changed from static to dynamic at runtime" 而 500（8dd336da 回滚）。
+ * try/catch 挡不住（构建期 bailout 被吞，Next 误判全静态；运行期再调即抛）。
+ * opts.device 不传时 serveAd 不过滤设备（device=undefined 的既定回退）；
+ * 生产核实：194 个真实活动全为 device='all'，唯一 mobile-only 是 slot E
+ * 测试活动，slot G 本就无投放——不检测设备零行为影响。
  */
 export async function getAdForSlot(
   code: AdSlotCode,
@@ -917,7 +902,8 @@ export async function getAdForSlot(
   opts: { device?: "desktop" | "mobile" | "all"; excludeCreativeIds?: string[] } = {},
 ): Promise<ContentAd | null> {
   const db = await getSeededDb();
-  const device = opts.device ?? (await requestDevice());
+  // 静态安全：渲染期绝不读 headers()；device 未显式指定即不过滤设备。
+  const device = opts.device;
   // 跨插槽去重：排除其他插槽在本请求已登记的创意（不含本插槽自身，
   // 见 getClaimedCreatives 注释）与调用方显式排除的创意。
   const claimed = getClaimedCreatives();

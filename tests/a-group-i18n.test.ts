@@ -164,9 +164,8 @@ describe("404 / 错误页文案与字典一致", () => {
   it("404/错误页与铃铛、价格板源码（去注释后）无硬编码中文", () => {
     for (const p of [
       "app/[locale]/not-found.tsx",
-      "app/not-found.tsx",
+      "app/global-not-found.tsx",
       "app/[locale]/error.tsx",
-      "app/error.tsx",
       "components/NotificationBell.tsx",
       "components/PriceBoard.tsx",
     ]) {

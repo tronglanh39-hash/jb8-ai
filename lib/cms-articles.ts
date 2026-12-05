@@ -15,6 +15,12 @@ export type CmsStatus = (typeof CMS_STATUSES)[number];
  * 文章分类（合并后，2026-11-28）：原 7 个内容运营分类 + `announcements`（旧站内公告
  * 并入）+ `legal`（法律页，动态法律页依赖该分类，见 docs/ARTICLE_MERGE_PLAN.md §1.4）。
  * `legal` 不进前台文章列表/详情（由 /legal/<slug> 承载），见 CMS_PUBLIC_CATEGORIES。
+ *
+ * 旧值（2026-12-02 migration-077 起）：分类定义迁 DB 表 cms_categories，
+ * 主题频道（casino/exchange/dex/web3/news/tutorial/security/community/
+ * announcements/legal）为准，见 lib/cms-categories.ts。本常量仅作旧库回退
+ *（cms_categories 表不存在时写操作校验与既有测试仍认旧值）；新代码
+ * 读分类一律走 lib/cms-categories.ts，不许再以本常量为准。
  */
 export const CMS_CATEGORIES = [
   "news",
@@ -69,6 +75,67 @@ const TRANSITIONS: Record<CmsStatus, CmsStatus[]> = {
   withdrawn: ["draft"],
   rejected: ["draft"],
 };
+
+/* ---------------- 分级审核（决策包第 5 项，2026-12-05，Lane A） ---------------- */
+
+/**
+ * 常规类（自动发）：提交审核（draft → in_review）时由服务端同步自动批准，
+ * 与手动审核同门禁（≥1 已发布翻译行 + 原创检测关；未来排期进 scheduled）。
+ * 分类名与 lib/cms-categories.ts 的 DB 频道对齐：DB 频道 `community`
+ * 是旧值 `community-feature` 的后继（同一“社区精选”频道），两者都认；
+ * `news` / `tutorial` 新旧一致。
+ * 未列入本表的所有分类一律走人工审核（默认人工，fail closed），包括
+ * security / web3 等未在 D-A1 点名的频道。
+ */
+export const AUTO_APPROVE_CATEGORIES = ["news", "tutorial", "community-feature", "community"] as const;
+
+/**
+ * 人工审保留：评测类、法律页、站内公告。旧评测分类值（cex-review /
+ * dex-review / casino-review / exchange-review / fun-web-review /
+ * platform-review）与 DB 频道（casino / exchange / dex / web3，
+ * migration-077 合并口径：cex-review + exchange-review → exchange）
+ * 都列出，旧库数据与新频道数据同口径。本表只作说明与后台展示用；
+ * 是否自动批准只以 AUTO_APPROVE_CATEGORIES 为准，不以本表为准。
+ */
+export const MANUAL_REVIEW_CATEGORIES = [
+  "cex-review",
+  "dex-review",
+  "casino-review",
+  "exchange-review",
+  "fun-web-review",
+  "platform-review",
+  "casino",
+  "exchange",
+  "dex",
+  "web3",
+  "announcements",
+  "legal",
+] as const;
+
+/** 自动批准写入 cms_article_reviews 的 reviewer 标记（系统自动，非真人）。 */
+export const AUTO_APPROVE_REVIEWER = "system:auto";
+
+/** 批次抽查比例：自动发布中确定性抽取 10% 为抽查样本（见 isAutoApproveSample）。 */
+export const AUTO_SAMPLE_RATE = 10;
+
+/** 该分类是否走自动批准（常规类）。 */
+export function isAutoApproveCategory(category: string): boolean {
+  return (AUTO_APPROVE_CATEGORIES as readonly string[]).includes(category);
+}
+
+/**
+ * 确定性抽查：以文章 id 的 FNV-1a 哈希取模，不引入随机状态，同一文章
+ * 每次判定结果相同。样本查找方式：审核记录 comment 含“抽查样本”，
+ * 或审计日志 action = `cms_article.auto_sample`。
+ */
+export function isAutoApproveSample(articleId: string): boolean {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < articleId.length; i++) {
+    hash ^= articleId.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return Math.abs(hash) % AUTO_SAMPLE_RATE === 0;
+}
 
 export function canTransition(from: CmsStatus, to: CmsStatus): boolean {
   return (TRANSITIONS[from] ?? []).includes(to);
@@ -359,7 +426,11 @@ function isHttpUrl(s: string): boolean {
  * 顶层 locale 行 + 可选 translations[]（同 slug 的其他语言行；
  * 翻译行可省略 slug，继承主样稿的 slug）。
  */
-export function parseImportDraft(raw: unknown, inheritedSlug = ""): { draft: ImportDraft | null; errors: string[] } {
+export function parseImportDraft(
+  raw: unknown,
+  inheritedSlug = "",
+  allowedCategories: readonly string[] = CMS_CATEGORIES,
+): { draft: ImportDraft | null; errors: string[] } {
   const errors: string[] = [];
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
     return { draft: null, errors: ["样稿须为 JSON 对象"] };
@@ -368,7 +439,7 @@ export function parseImportDraft(raw: unknown, inheritedSlug = ""): { draft: Imp
   const slug = asStr(b.slug) || inheritedSlug;
   if (!SLUG_RE.test(slug)) errors.push("slug 须为小写字母、数字或连字符");
   const category = asStr(b.category) || "news";
-  if (!(CMS_CATEGORIES as readonly string[]).includes(category)) errors.push(`category 须为 ${CMS_CATEGORIES.join("、")}`);
+  if (!allowedCategories.includes(category)) errors.push(`category 须为 ${allowedCategories.join("、")}`);
   const locale = asStr(b.locale);
   if (!locale) errors.push("locale 为必填");
   const seoErrors = validateSeo(b);
@@ -409,7 +480,7 @@ export function parseImportDraft(raw: unknown, inheritedSlug = ""): { draft: Imp
       errors.push("translations 须为数组");
     } else {
       for (const [i, t] of b.translations.entries()) {
-        const parsed = parseImportDraft(t, slug);
+        const parsed = parseImportDraft(t, slug, allowedCategories);
         if (parsed.draft) {
           translations.push(parsed.draft);
         }
@@ -461,8 +532,8 @@ export function parseImportDraft(raw: unknown, inheritedSlug = ""): { draft: Imp
   return { draft, errors: [] };
 }
 
-/** 解析导入请求体：接受单篇对象或 { drafts: [...] }。 */
-export function parseImportBody(raw: unknown): { drafts: ImportDraft[]; errors: string[] } {
+/** 解析导入请求体：接受单篇对象或 { drafts: [...] }。allowedCategories 不传时认旧 CMS_CATEGORIES（既有调用与测试）；管理端导入路由传 DB 频道。 */
+export function parseImportBody(raw: unknown, allowedCategories?: readonly string[]): { drafts: ImportDraft[]; errors: string[] } {
   const list: unknown[] = Array.isArray(raw)
     ? raw
     : typeof raw === "object" && raw !== null && Array.isArray((raw as Record<string, unknown>).drafts)
@@ -474,7 +545,7 @@ export function parseImportBody(raw: unknown): { drafts: ImportDraft[]; errors: 
   const drafts: ImportDraft[] = [];
   const errors: string[] = [];
   for (const [i, item] of list.entries()) {
-    const parsed = parseImportDraft(item);
+    const parsed = parseImportDraft(item, "", allowedCategories ?? CMS_CATEGORIES);
     if (parsed.draft) drafts.push(parsed.draft);
     errors.push(...parsed.errors.map((e) => `drafts[${i}]: ${e}`));
   }
@@ -552,6 +623,25 @@ export function renderMarkdownToHtml(body: string): string {
       out.push("<hr>");
       continue;
     }
+    // 整行图片语法（2026-12-03 十二月大事记时间线图）：只接受站内相对路径
+    //（/api/uploads/file/ 等）或 http(s) 外链；其余回退为普通段落，不出 img。
+    const img = line.match(/^!\[([^\]]*)\]\(([^)\s]+)\)$/);
+    if (img) {
+      flushList();
+      const src = img[2];
+      const safe =
+        (src.startsWith("/") && !src.startsWith("//")) ||
+        src.startsWith("https://") ||
+        src.startsWith("http://");
+      if (safe) {
+        out.push(
+          `<img src="${escapeHtml(src)}" alt="${escapeHtml(img[1])}" class="my-6 w-full rounded-2xl" loading="lazy" />`,
+        );
+      } else {
+        out.push(`<p>${renderInline(line)}</p>`);
+      }
+      continue;
+    }
     const h3 = line.match(/^###\s+(.+)$/);
     const h2 = line.match(/^##\s+(.+)$/);
     const h1 = line.match(/^#\s+(.+)$/);
@@ -576,4 +666,58 @@ export function renderMarkdownToHtml(body: string): string {
   flushList();
   flushTable();
   return out.join("\n");
+}
+
+/**
+ * 文章披露文案按分类取词典 key（2026-12-04 articles-fix）。
+ * 披露正文走词典，不加分语言列；库内 risk_disclosure /
+ * affiliate_disclosure 只决定该段是否展示（非空才展示），正文一律取
+ * 词典对应分类文本。分桶依据生产 D1 2026-12-04 实测模板：
+ * - casino → disclosureGambling（18+ 博彩，19 篇同模板）；
+ * - exchange / dex → disclosureTrading（本金损失 + 杠杆风险；库内费率
+ *   尾巴按平台而异，词典版用通用“官网实时费率表”）；
+ * - web3 → disclosureAdult（现行唯一 web3 文章为成人专题，18+ 成人内容；
+ *   今后若有非成人 web3 文章，需重审此映射）；
+ * - 其余（news / community / security / tutorial 等）→ disclosureInfo
+ *   （资讯梳理、非投资建议）。
+ * 旧分类值（cms_categories 表迁移前的 cex-review / dex-review /
+ * casino-review / exchange-review，本地 D1 仍在用）同口径映射，
+ * 保证本地 preview 与生产一致。
+ * 未知分类回退 disclosureInfo，不漏披露。
+ */
+export type ArticleDisclosureKey =
+  | "disclosureGambling"
+  | "disclosureTrading"
+  | "disclosureAdult"
+  | "disclosureInfo";
+
+export function resolveArticleDisclosureKey(category: string): ArticleDisclosureKey {
+  if (category === "casino" || category === "casino-review") return "disclosureGambling";
+  if (
+    category === "exchange" ||
+    category === "dex" ||
+    category === "cex-review" ||
+    category === "dex-review" ||
+    category === "exchange-review"
+  )
+    return "disclosureTrading";
+  if (category === "web3") return "disclosureAdult";
+  return "disclosureInfo";
+}
+
+/**
+ * 文章首图 alt 回退（2026-12-04 articles-fix）：
+ * cms_articles.image_alt 为单值中文；非中文页优先用当语言翻译标题作 alt，
+ * 中文页（zh-CN / zh-TW）仍优先用库内 image_alt。
+ */
+export function resolveArticleImageAlt(
+  imageAlt: string | null | undefined,
+  h1: string | null | undefined,
+  slug: string,
+  locale: string,
+): string {
+  if (locale === "zh-CN" || locale === "zh-TW") {
+    return imageAlt || h1 || slug;
+  }
+  return h1 || slug;
 }

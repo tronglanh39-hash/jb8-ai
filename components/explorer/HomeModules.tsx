@@ -3,6 +3,8 @@
  *
  * 对标：Etherscan 首页（概览卡 + 最新区块 / 最新交易双栏各 6 条）、
  * Tronscan 首页（区块流 + TVL 表 + 热门代币表）。
+ * 2026-12-03：最新区块栏停止展示（用户定；渲染移除，API/取数不动），
+ * 本文件只剩概览卡 / 交易所储备三线图 / 最新交易栏 / 热门代币。
  *
  * 设计要点（见 docs/BATCH2_P2C_20261130.md）：
  * - 只做展示，不取数：全部数据由挂载页（Server Component）经 props 传入，
@@ -19,6 +21,8 @@
  *   正文 ≥16px、行触摸目标 ≥44px。
  */
 import Link from "next/link";
+import { CexReserves, type CexReservesLabels } from "./CexReserves";
+import type { CexReservesSnapshot } from "@/lib/cex-reserves";
 
 /** 首屏概览卡：每项可空；null = 无数据 / 失败，该卡不渲染。 */
 export interface ExplorerOverview {
@@ -40,21 +44,6 @@ export interface ExplorerOverview {
   latestBlock: number | null;
   /** 整组概览取数失败时为 true：显示失败提示，不渲染任何 $0 卡片。 */
   failed: boolean;
-}
-
-export interface LatestBlockItem {
-  height: number;
-  hash: string | null;
-  /** 挂载页预格式化的相对时间（如 "12 secs ago"）；null = 未提供。 */
-  age: string | null;
-  /** ISO 时间戳（供 <time dateTime>）；null = 未提供。 */
-  timestamp: string | null;
-  /** 交易数；null = 上游未提供（该行不显示笔数，不写 0）。 */
-  txCount: number | null;
-  /** 出块方 / 验证者；null = 未提供。 */
-  producer: string | null;
-  /** 数据来源展示名（如 "Ethereum public RPC"）。 */
-  source: string;
 }
 
 export interface LatestTxItem {
@@ -101,8 +90,6 @@ export interface HomeModulesLabels {
   gas: string;
   /** 最新块，如 "Latest block"。 */
   latestBlock: string;
-  /** 最新区块栏标题，如 "Latest blocks"。 */
-  latestBlocks: string;
   /** 最新交易栏标题，如 "Latest transactions"。 */
   latestTxs: string;
   /** 热门代币区标题，如 "Popular tokens"。 */
@@ -111,16 +98,10 @@ export interface HomeModulesLabels {
   noData: string;
   /** 模块取数失败提示，如 "Couldn't load this section. The data source may be down." */
   loadFailed: string;
-  /** 区块栏部分加载提示，如 "Some data didn't finish loading. Refresh to retry."（1–5 条时显示）。 */
-  loadPartial: string;
   /** 重试，如 "Retry"。 */
   retry: string;
   /** 查看全部，如 "View all"。 */
   viewAll: string;
-  /** 交易数，如 "Transactions"。 */
-  txCount: string;
-  /** 出块方，如 "Producer"。 */
-  producer: string;
   /** 发送方，如 "From"。 */
   from: string;
   /** 接收方，如 "To"。 */
@@ -147,12 +128,10 @@ export interface HomeModulesProps {
   chainId: string;
   /** 概览数据；null = 本链无概览数据，整区隐藏。 */
   overview: ExplorerOverview | null;
-  /** 最新区块（挂载页取至多 6 条真实数据；空数组 = 无数据，整栏隐藏）。 */
-  latestBlocks: LatestBlockItem[];
-  /** 最新区块取数失败时为 true：显示失败提示，不显示空表。 */
-  blocksFailed: boolean;
-  /** 最新区块部分加载时为 true（1–5 条）：列表下方显示部分提示小字 + 重试链接。 */
-  blocksPartial: boolean;
+  /** 交易所资产看板数据；有行时替换概览卡位置，无行时回退旧概览卡。 */
+  cexReserves?: CexReservesSnapshot | null;
+  /** 交易所资产看板文案；传 cexReserves 时必传。 */
+  cexLabels?: CexReservesLabels;
   /** 最新交易（至多 6 条真实数据；空数组 = 无数据，整栏隐藏）。 */
   latestTxs: LatestTxItem[];
   /** 最新交易取数失败时为 true。 */
@@ -207,9 +186,8 @@ export function HomeModules({
   locale,
   chainId,
   overview,
-  latestBlocks,
-  blocksFailed,
-  blocksPartial,
+  cexReserves,
+  cexLabels,
   latestTxs,
   txsFailed,
   hotTokens,
@@ -217,7 +195,6 @@ export function HomeModules({
   labels,
   basePath = "/explorer",
 }: HomeModulesProps) {
-  const blocks = latestBlocks.slice(0, MAX_ROWS);
   const txs = latestTxs.slice(0, MAX_ROWS);
   const tokens = hotTokens.slice(0, MAX_ROWS);
   const resultBase = `/${locale}${basePath}/result`;
@@ -253,16 +230,39 @@ export function HomeModules({
   }
 
   const showOverview = overview !== null;
-  const showBlocks = blocks.length > 0 || blocksFailed;
+  const showCex =
+    cexReserves !== null && cexReserves !== undefined && cexReserves.rows.length > 0;
   const showTxs = txs.length > 0 || txsFailed;
   const showTokens = tokens.length > 0 || tokensFailed;
-  if (!showOverview && !showBlocks && !showTxs && !showTokens) return null;
+  if (!showOverview && !showCex && !showTxs && !showTokens) return null;
   const ov = overview;
+  // 2026-12-03 视觉修复打包 lane ⑩：概览卡列数按实际卡数取——此前恒
+  // lg:grid-cols-5，实际常 3 卡（价格 / 市值 / 最新块，TPS 与 Gas 无数据
+  // 源），右侧两列空白；现 3 卡取 3 列占满桌面宽。类名全字面量（Tailwind
+  // 需静态扫描，不可拼接变量）。
+  const overviewColsClass =
+    overviewCards.length >= 5
+      ? "grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5"
+      : overviewCards.length === 4
+        ? "grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4"
+        : overviewCards.length === 3
+          ? "grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3"
+          : overviewCards.length === 2
+            ? "grid-cols-1 gap-3 sm:grid-cols-2"
+            : "grid-cols-1 gap-3";
 
   return (
     <div className="mt-10 min-w-0 space-y-10">
-      {showOverview && ov !== null && (
-        <section aria-label={labels.overviewTitle} className="min-w-0">
+      {showCex && cexReserves !== null && cexReserves !== undefined && cexLabels !== undefined ? (
+        <CexReserves
+          snapshotDate={cexReserves.snapshotDate}
+          rows={cexReserves.rows}
+          labels={cexLabels}
+        />
+      ) : (
+        showOverview &&
+        ov !== null && (
+          <section aria-label={labels.overviewTitle} className="min-w-0">
           <h2 className="text-xl font-semibold text-slate-100">
             {labels.overviewTitle} — {ov.chainName} ({ov.chainSymbol})
           </h2>
@@ -276,7 +276,7 @@ export function HomeModules({
           ) : overviewCards.length === 0 ? (
             <p className="mt-4 text-base text-slate-400">{labels.noData}</p>
           ) : (
-            <dl className="mt-4 grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+            <dl className={`mt-4 grid min-w-0 ${overviewColsClass}`}>
               {overviewCards.map((card) => (
                 <div key={card.key} className="card min-w-0">
                   <dt className="text-sm text-slate-400">{card.label}</dt>
@@ -286,64 +286,11 @@ export function HomeModules({
               ))}
             </dl>
           )}
-        </section>
+          </section>
+        )
       )}
 
-      {(showBlocks || showTxs) && (
-        <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2">
-          {showBlocks && (
-            <section aria-label={labels.latestBlocks} className="card min-w-0">
-              <h2 className="text-lg font-semibold text-slate-100">{labels.latestBlocks}</h2>
-              {blocksFailed ? (
-                <p className="mt-4 text-base text-slate-400">
-                  {labels.loadFailed}{" "}
-                  <a href={retryHref} className="text-sky-300 hover:underline">
-                    {labels.retry}
-                  </a>
-                </p>
-              ) : (
-                <>
-                  <ul className="mt-4 space-y-3">
-                    {blocks.map((block) => (
-                      <li key={block.height} className="min-w-0 border-t border-white/10 pt-3 first:border-t-0 first:pt-0">
-                        <Link
-                          href={`${resultBase}?q=${block.height}&chain=${encodeURIComponent(chainId)}&type=block`}
-                          className="flex min-h-11 min-w-0 flex-col gap-0.5 rounded-lg text-base hover:bg-white/5"
-                        >
-                          <span className="flex min-w-0 items-baseline justify-between gap-2">
-                            <span className="font-mono font-semibold break-words text-sky-300">#{block.height.toLocaleString("en-US")}</span>
-                            {block.age !== null && <span className="shrink-0 text-sm text-slate-400">{block.age}</span>}
-                          </span>
-                          <span className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5 text-sm text-slate-400">
-                            {block.txCount !== null && (
-                              <span>
-                                {labels.txCount}: {block.txCount.toLocaleString("en-US")}
-                              </span>
-                            )}
-                            {block.producer !== null && (
-                              <span className="min-w-0 truncate">
-                                {labels.producer}: {block.producer}
-                              </span>
-                            )}
-                          </span>
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                  {blocksPartial ? (
-                    <p className="mt-4 text-sm text-slate-400">
-                      {labels.loadPartial}{" "}
-                      <a href={retryHref} className="text-sky-300 hover:underline">
-                        {labels.retry}
-                      </a>
-                    </p>
-                  ) : null}
-                </>
-              )}
-            </section>
-          )}
-
-          {showTxs && (
+      {showTxs && (
             <section aria-label={labels.latestTxs} className="card min-w-0">
               <h2 className="text-lg font-semibold text-slate-100">{labels.latestTxs}</h2>
               {txsFailed ? (
@@ -399,8 +346,6 @@ export function HomeModules({
                 </ul>
               )}
             </section>
-          )}
-        </div>
       )}
 
       {showTokens && (

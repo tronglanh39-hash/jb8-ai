@@ -63,7 +63,34 @@
 `pending` / `done` / `failed` / `reviewed`，`provider` 默认为
 `mymemory`）。
 
-## 6. 未完成 / 待用户决定
+## 6. 平台动态自动翻译：Workers AI（2026-12-03，迁移 080）
+
+- 提供方：Cloudflare Workers AI `@cf/meta/m2m100-1.2b`（同 Cloudflare 账号，
+  无新密钥；`wrangler.toml` / `wrangler.staging.toml` 的 `[ai]` 绑定，
+  实现见 `lib/workers-ai.ts`）。免费计划含 10,000 Neurons/天；实测单条
+  短译约 1.1–1.2 Neurons，满量（约 40 条/天 × 9 语种）约 1,100 Neurons/天，
+  约 $0.02/天，无需付费计划。2026-12-03 实测 REST API 三组语对
+  （zh→en、ko→en、zh→ja）均 200。
+- 与 MyMemory 无关：动态翻译**不用** MyMemory（匿名额度 5,000 字/天，
+  流量约 72,000 字/天，不可行；2026-11-25 已在 Workers 共享 IP 上 429），
+  无 MyMemory 回退——回退即原文。
+- 设计：入库/发布时翻译一次、按语种存行（`evaluation_update_translations`
+  表，`update_id` + `locale` 主键；每条动态 9 行，除源语种外全部语种；
+  源语种读原文不存行；zh-CN 源文的 zh-TW 行直接抄原文、反之亦然，
+  模型无繁简区分码）。读取按语种取 `published` 行、缺行回退原文；
+  **绝不在请求路径翻译**（首页 SSR / SSE / 轮询只读 D1）。
+- 写路径：导入（批量）与单条发布时同步译完（每请求最多 2 条；
+  免费计划每请求 50 子请求上限，单条最多 18 次 AI 调用）；超出部分插
+  `pending` 行，由每 30 分钟定时扫（`lib/worker-scheduled.ts`）补译，
+  每次最多 2 条、只处理最近 7 天内发布的动态。AI 不可用 / 翻译失败时记
+  `failed` 行，发布本身不阻塞；已有 `published` 行的语种不再重译。
+- 读路径：`lib/featured-feed.ts` 的 `getLiveFeaturedUpdates`
+  全语种进流（原 `FEATURED_UPDATE_LOCALES` 门已删除），`app/api/home/
+  featured/stream/route.ts` 水位检查同口径。
+- 质量：m2m100-1.2b 为免费小模型，短标题可读、偶有生硬译法；动态为
+  官方公告原文链接的摘要展示，译文仅作初稿，不承诺人工审校水平。
+
+## 7. 未完成 / 待用户决定
 
 - MyMemory 当日匿名额度已用完（见第 1 节实测）：额度恢复前自动翻译
   均会失败；如需立即恢复使用，需用户提供 MyMemory key 或改用其他

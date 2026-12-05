@@ -80,6 +80,7 @@ export default function UpdatesFeed({
       if (filters.brand) q.set("brand", filters.brand);
       if (filters.channel) q.set("channel", filters.channel);
       if (filters.kind) q.set("kind", filters.kind);
+      q.set("locale", locale);
       const res = await fetch(`/api/evaluation/updates?${q.toString()}`);
       const body = (await res.json()) as {
         ok: boolean;

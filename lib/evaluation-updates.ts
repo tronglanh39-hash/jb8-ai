@@ -17,6 +17,7 @@
  */
 import type { D1Like } from "./d1";
 import { isMissingColumnError } from "./d1";
+import { isResearchDaily } from "./featured-feed";
 import type { ModuleId } from "./evaluation";
 
 /** 契约文件 re-export ModuleId：公开 API 与 Feed 组件可直接从此处取类型。 */
@@ -53,6 +54,12 @@ export interface UpdateItem {
   publishedAt: string; // ISO
   isPinned: boolean;
   accountHandle: string | null;
+  /**
+   * 研报日报（展示层判定，与首页动态流同口径，见 lib/featured-feed.ts
+   * isResearchDaily）：标题 "X Research:" + 摘要含 "daily"，用入库原文判定。
+   * UpdateCard 据此打“日报 · 昨日回顾”徽章 + 标覆盖日；不参与排序。
+   */
+  isResearchDaily?: boolean;
 }
 
 export interface UpdatesPage {
@@ -67,11 +74,18 @@ export interface ListPublishedUpdatesOpts {
   kind?: UpdateKind;
   limit?: number;
   cursor?: string | null;
+  /**
+   * 请求语言：非中文时账号 handle 按品牌域 `account_handle:<accountId>`
+   * 译文行覆盖（evaluation_translations，迁移 074），缺译文回退中文原文。
+   * 不传 / zh-CN 时不查译文，行为不变。
+   */
+  locale?: string | null;
 }
 
 const FEED_SELECT = `SELECT u.id, u.platform_slug AS platformSlug, u.module, u.channel,
   u.kind, u.title, u.summary, u.url, u.media_url AS mediaUrl,
   u.published_at AS publishedAt, u.sort_order AS sortOrder, u.is_pinned AS isPinned,
+  u.account_id AS accountId,
   a.handle AS accountHandle
 FROM evaluation_updates u LEFT JOIN evaluation_accounts a ON a.id = u.account_id`;
 
@@ -82,7 +96,13 @@ export function isUpdatesUnavailableError(e: unknown): boolean {
   return /no such table: evaluation_(accounts|updates)/i.test(m);
 }
 
-function toUpdateItem(r: Record<string, unknown>): UpdateItem {
+function toUpdateItem(r: Record<string, unknown>, handleTranslations?: Map<string, string>): UpdateItem {
+  const accountHandle = r.accountHandle == null ? null : String(r.accountHandle);
+  // 账号 handle 译文覆盖：key 为 `${platformSlug}|${accountId}`；无译文回退原文。
+  const translated =
+    handleTranslations && r.accountId != null && accountHandle !== null
+      ? handleTranslations.get(`${String(r.platformSlug)}|${Number(r.accountId)}`)
+      : undefined;
   return {
     id: Number(r.id),
     platformSlug: String(r.platformSlug),
@@ -95,8 +115,70 @@ function toUpdateItem(r: Record<string, unknown>): UpdateItem {
     mediaUrl: r.mediaUrl == null ? null : String(r.mediaUrl),
     publishedAt: String(r.publishedAt),
     isPinned: Number(r.isPinned) === 1,
-    accountHandle: r.accountHandle == null ? null : String(r.accountHandle),
+    accountHandle: translated ?? accountHandle,
+    // 研报日报判定用入库原文（翻译前），与首页动态流同一口径。
+    isResearchDaily: isResearchDaily(
+      String(r.title),
+      r.summary == null ? null : String(r.summary),
+    ),
   };
+}
+
+/**
+ * 账号 handle 按语言译文（evaluation_translations 品牌域行，
+ * field = `account_handle:<accountId>`）。
+ * 迁移 074 的 CHECK 只允许 brand / fund_risk / history_snapshot 三种
+ * entity_type，account 无法单独建实体——账号本身挂在品牌下
+ * （evaluation_accounts.platform_slug），故译文行挂 brand 域，key 含
+ * accountId 以区分同一品牌下的多个账号。
+ * 无 locale / zh-CN / 无行 / 表未建时返回空 Map，调用方回退原文，不抛错。
+ */
+export async function getAccountHandleTranslations(
+  db: D1Like,
+  locale: string | null | undefined,
+  keys: Array<{ brand: string; accountId: number }>,
+): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  if (!db || !locale || locale === "zh-CN" || keys.length === 0) return out;
+  const brands = [...new Set(keys.map((k) => k.brand))];
+  try {
+    const placeholders = brands.map(() => "?").join(", ");
+    const { results } = await db
+      .prepare(
+        `SELECT entity_key, field, text FROM evaluation_translations
+         WHERE status = 'published' AND locale = ? AND entity_type = 'brand'
+         AND field LIKE 'account_handle:%' AND entity_key IN (${placeholders})`,
+      )
+      .bind(locale, ...brands)
+      .all<Record<string, unknown>>();
+    for (const r of results) {
+      const accountId = Number(String(r.field).slice("account_handle:".length));
+      if (!Number.isFinite(accountId)) continue;
+      out.set(`${String(r.entity_key)}|${accountId}`, String(r.text));
+    }
+  } catch {
+    return out;
+  }
+  return out;
+}
+
+/**
+ * 原始行 → UpdateItem（locale 非中文时覆盖 accountHandle 译文；公开 API
+ * 与 SSE 流共用同一口径）。rows 须含 FEED_SELECT 的 accountId 列。
+ */
+export async function toLocalizedUpdateItems(
+  db: D1Like,
+  locale: string | null | undefined,
+  rows: Array<Record<string, unknown>>,
+): Promise<UpdateItem[]> {
+  const translations = await getAccountHandleTranslations(
+    db,
+    locale,
+    rows
+      .filter((r) => r.accountId != null)
+      .map((r) => ({ brand: String(r.platformSlug), accountId: Number(r.accountId) })),
+  );
+  return rows.map((r) => toUpdateItem(r, translations));
 }
 
 function cursorOf(r: Record<string, unknown>): string {
@@ -200,7 +282,7 @@ export async function listPublishedUpdates(
       .bind(...timeArgs, limit)
       .all<Record<string, unknown>>();
 
-    const items = [...pinned, ...timeRows].map(toUpdateItem);
+    const items = await toLocalizedUpdateItems(db, opts.locale, [...pinned, ...timeRows]);
     const nextCursor =
       timeRows.length === limit ? cursorOf(timeRows[timeRows.length - 1]) : null;
     return { items, nextCursor };

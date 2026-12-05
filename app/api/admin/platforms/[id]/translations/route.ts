@@ -33,7 +33,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
  * 返回保存后的行 + 该平台完整性（缺语言警告清单供发布界面展示）。
  */
 export async function PUT(req: Request, ctx: { params: Promise<{ id: string }> }) {
-  const g = await guard("translations");
+  const g = await guard("translations", "write");
   if ("res" in g) return g.res;
   const { id } = await ctx.params;
   const { db, user } = g;

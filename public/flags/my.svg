@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" id="flag-icons-my" viewBox="0 0 640 480">
+  <defs>
+    <clipPath id="my-a">
+      <path fill-opacity=".7" d="M0 0h640v480H0z"/>
+    </clipPath>
+  </defs>
+  <g clip-path="url(#my-a)">
+    <path fill="#cc0001" d="M0 0.0h640v34.8H0z"/><path fill="#fff" d="M0 34.3h640v34.8H0z"/><path fill="#cc0001" d="M0 68.6h640v34.8H0z"/><path fill="#fff" d="M0 102.9h640v34.8H0z"/><path fill="#cc0001" d="M0 137.1h640v34.8H0z"/><path fill="#fff" d="M0 171.4h640v34.8H0z"/><path fill="#cc0001" d="M0 205.7h640v34.8H0z"/><path fill="#fff" d="M0 240.0h640v34.8H0z"/><path fill="#cc0001" d="M0 274.3h640v34.8H0z"/><path fill="#fff" d="M0 308.6h640v34.8H0z"/><path fill="#cc0001" d="M0 342.9h640v34.8H0z"/><path fill="#fff" d="M0 377.1h640v34.8H0z"/><path fill="#cc0001" d="M0 411.4h640v34.8H0z"/><path fill="#fff" d="M0 445.7h640v34.8H0z"/>
+    <path fill="#010066" d="M0 0h320v274.3H0z"/>
+    <circle cx="106" cy="137.1" r="76" fill="#fc0"/>
+    <circle cx="128" cy="137.1" r="72" fill="#010066"/>
+    <polygon fill="#fc0" points="252.0,53.1 259.6,104.0 288.4,61.5 273.2,110.6 317.7,84.8 282.6,122.4 333.9,118.5 286.0,137.1 333.9,155.8 282.6,151.9 317.7,189.5 273.2,163.7 288.4,212.8 259.6,170.3 252.0,221.1 244.4,170.3 215.6,212.8 230.8,163.7 186.3,189.5 221.4,151.9 170.1,155.8 218.0,137.1 170.1,118.5 221.4,122.4 186.3,84.8 230.8,110.6 215.6,61.5 244.4,104.0"/>
+  </g>
+</svg>

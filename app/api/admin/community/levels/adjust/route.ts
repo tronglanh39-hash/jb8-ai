@@ -4,13 +4,13 @@
  * - level 为 null：解除手动锁定，恢复按累计积分自动升级。
  */
 import { guard, ok, fail, parseBody, asStr, asInt, audit, nowIso } from "../../../_lib";
-import { getUserLevel } from "@/lib/community";
+import { getUserLevel } from "@/lib/user-points";
 import { notifyUserTemplated } from "@/lib/notify";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(req: Request) {
-  const g = await guard("communities");
+  const g = await guard("communities", "write");
   if ("res" in g) return g.res;
   const body = await parseBody(req);
   if (!body) return fail("VALIDATION", "请求体须为 JSON 对象", 400);

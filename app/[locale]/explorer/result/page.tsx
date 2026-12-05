@@ -357,7 +357,7 @@ export default async function ExplorerResultPage({ params, searchParams }: Resul
         )}
         {type === 'tx' && <TxResult data={data as TxInfo20} labels={labels} locale={locale} />}
         {type === 'token' && <TokenResult data={data as TokenInfo20} labels={labels} locale={locale} />}
-        {type === 'block' && <BlockResult data={data as BlockInfo20} labels={labels} locale={locale} />}
+        {type === 'block' && <BlockResult data={data as BlockInfo20} labels={labels} locale={locale} query={query} enabledChains={enabledChains} />}
       </div>
 
       <Link href={explorerHref} className="mt-6 inline-block text-sm text-slate-400">

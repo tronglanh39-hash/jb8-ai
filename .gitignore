@@ -46,3 +46,7 @@ cloudflare-env.d.ts
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# internal coordination (lane claim registry — local only, never publish)
+.claims.json
+.claims.json.bak

@@ -10,7 +10,7 @@
  * 已处理过的申请返回 409。处理人/时间/备注写回申请表。
  */
 import { guardSuperAdmin, ok, fail, parseBody, asStr, audit, nowIso } from "../../../_lib";
-import { revokeAllUserSessions } from "@/lib/community";
+import { revokeAllUserSessions } from "@/lib/user-auth";
 import { notifyUserTemplated } from "@/lib/notify";
 
 export const dynamic = "force-dynamic";

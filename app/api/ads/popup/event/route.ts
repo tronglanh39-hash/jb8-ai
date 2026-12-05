@@ -5,7 +5,7 @@
  */
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/d1";
-import { getPopupAdForDay, recordPopupEvent, viewerHash } from "@/lib/popup";
+import { getPopupAdForDay, recordPopupEvent, viewerHashForRequest } from "@/lib/popup";
 
 export const dynamic = "force-dynamic";
 
@@ -38,7 +38,24 @@ export async function POST(req: Request) {
   const ad = await getPopupAdForDay(db);
   if (!ad) return fail("弹窗广告暂不可用", 404);
   const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "";
-  const hash = await viewerHash(ip, ua);
+  // 浏览器侧 viewer token（2026-12-01 挂载修复）：与 serve 侧用同一哈希
+  // 口径（viewerHashForRequest），否则曝光记不到频控要查的那一行、
+  // 频控永远拦不住。body.viewer 优先，未带时读 jb8_viewer Cookie。
+  const cookieToken = req.headers
+    .get("cookie")
+    ?.split(";")
+    .map((c) => c.trim())
+    .find((c) => c.startsWith("jb8_viewer="))
+    ?.slice("jb8_viewer=".length);
+  let viewerToken = typeof b.viewer === "string" ? b.viewer : "";
+  if (!viewerToken && cookieToken) {
+    try {
+      viewerToken = decodeURIComponent(cookieToken);
+    } catch {
+      viewerToken = cookieToken;
+    }
+  }
+  const hash = await viewerHashForRequest(ip, ua, viewerToken);
   const recorded = await recordPopupEvent(db, { popupId: ad.id, type: type as EventType, viewerHash: hash });
   return NextResponse.json({ ok: true, data: { recorded } });
 }

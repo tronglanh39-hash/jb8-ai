@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { PlatformReview, ReviewSummary } from "@/lib/reviews";
+import { parseMeResponse } from "@/lib/header-auth";
 import { RatingDistributionRow, RatingStars } from "@/components/RatingStars";
 
 /** Cloudflare Turnstile widget 全局类型（P1 A-5；api.js 显式渲染模式）。 */
@@ -138,10 +139,13 @@ export default function ReviewSection({
   /**
    * 前台登录态（P1 A-5）：未登录时评论表单改为登录提示、提交按钮不渲染，
    * 服务端 /api/platform-reviews 同样会 401 拦截（前端拦截只是体验层）。
+   * GSP 根治（2026-12-03）：以下两 prop 只作初始值，挂载后由客户端
+   * fetch /api/auth/me 自取会话（与 Header 同款模式，见 lib/header-auth.ts
+   * parseMeResponse）；服务端不再读 cookies()，详情页方可静态预生成。
    */
-  loggedIn = false,
+  loggedIn: initialLoggedIn = false,
   /** 登录用户的账号昵称：提交时服务端以会话昵称为准，此处仅作展示/预填。 */
-  displayName = "",
+  displayName: initialDisplayName = "",
   /** 登录页链接（带当前语言前缀）。 */
   loginUrl = "/login",
   /**
@@ -164,7 +168,33 @@ export default function ReviewSection({
   const [reviews, setReviews] = useState(initialReviews);
   const [summary, setSummary] = useState(initialSummary);
   const [rating, setRating] = useState(5);
-  const [nickname, setNickname] = useState(displayName);
+  // 登录态（客户端自取，见上方 prop 注释）：初始值来自服务端 prop（详情页
+  // 不再传，恒为未登录），挂载后 fetch /api/auth/me 刷新；未登录 / 401 /
+  // 失败一律当未登录，不阻塞评论区。
+  const [loggedIn, setLoggedIn] = useState(initialLoggedIn);
+  const [displayName, setDisplayName] = useState(initialDisplayName);
+  useEffect(() => {
+    let alive = true;
+    void fetch("/api/auth/me")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        if (!alive) return;
+        const me = parseMeResponse(j);
+        if (me) {
+          setLoggedIn(true);
+          setDisplayName(me.displayName);
+        } else {
+          setLoggedIn(false);
+          setDisplayName("");
+        }
+      })
+      .catch(() => {
+        // 未登录或网络失败都当未登录处理，不阻塞评论区。
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
   const [body, setBody] = useState("");
   const [notice, setNotice] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -277,7 +307,7 @@ export default function ReviewSection({
           slug,
           rating,
           body,
-          displayName: nickname,
+          displayName,
           locale,
           // Turnstile token（配置启用时必填；未配置时为 undefined，服务端跳过校验）。
           turnstileToken: turnstileToken ?? undefined,
@@ -465,8 +495,8 @@ export default function ReviewSection({
                 onClick={() => {
                   const opening = replyOpenId !== r.id;
                   setReplyOpenId(opening ? r.id : null);
-                  // 打开时用主表单已填的昵称预填，免得用户重复输入。
-                  if (opening && nickname.trim()) setReplyNickname(nickname.trim());
+                  // 打开时用已取回的会话昵称预填，免得用户重复输入。
+                  if (opening && displayName.trim()) setReplyNickname(displayName.trim());
                 }}
                 className="text-slate-400 hover:text-slate-200"
               >
@@ -577,11 +607,11 @@ export default function ReviewSection({
           </label>
           <input
             id="review-nickname"
-            value={nickname}
-            onChange={(e) => setNickname(e.target.value)}
+            value={displayName}
             placeholder={labels.nicknamePh}
             maxLength={40}
             disabled
+            readOnly
             title={labels.nickname}
             className="mt-1 w-full max-w-xs rounded-md border border-white/15 bg-transparent px-3 py-2 text-sm text-slate-200 placeholder:text-slate-500 disabled:opacity-70"
           />

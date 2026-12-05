@@ -6,7 +6,7 @@ const STATUSES = ["open", "reviewing", "resolved", "dismissed"];
 
 /** PATCH /api/admin/fun-sites/reports/[id] — 处理举报（状态/处理人/结论）。 */
 export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }> }) {
-  const g = await guard("fun_sites");
+  const g = await guard("fun_sites", "write");
   if ("res" in g) return g.res;
   const { id } = await ctx.params;
   const { db, user } = g;

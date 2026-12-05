@@ -46,3 +46,84 @@ export const PERMISSION_LABELS: Record<string, string> = {
 export function describePermissions(role: AdminRole): string {
   return (ROLE_PERMISSIONS[role] ?? []).map((p) => PERMISSION_LABELS[p] ?? p).join("、");
 }
+
+/**
+ * 角色权限矩阵（迁移 068，D1 role_permissions 表）：
+ * 角色 × 模块 × 动作（读 / 写）。表里只存“有权限”的行，无行 = 无权限。
+ * 服务端判定见 lib/auth.ts：读库，表不存在或某角色无行时回退上面的代码矩阵，
+ * 故迁移前后行为一致；后台改完下一请求即生效。
+ */
+export interface MatrixCell {
+  read: boolean;
+  write: boolean;
+}
+
+export type RoleMatrix = Record<AdminRole, Record<string, MatrixCell>>;
+
+/** 矩阵模块清单：全仓 requireAdmin/guard 实际在用的 12 个权限键（audit:read 归为 audit 模块）。 */
+export const ROLE_MATRIX_MODULES: string[] = [
+  "dashboard",
+  "platforms",
+  "fun_sites",
+  "communities",
+  "articles",
+  "translations",
+  "ads",
+  "affiliate",
+  "seo",
+  "chains",
+  "settings",
+  "audit",
+];
+
+/** 空矩阵：全部角色 × 全部模块均无权限（API 补全缺失行时用）。 */
+export function emptyMatrix(): RoleMatrix {
+  const m = {} as RoleMatrix;
+  for (const role of Object.keys(ROLE_PERMISSIONS) as AdminRole[]) {
+    m[role] = {};
+    for (const mod of ROLE_MATRIX_MODULES) m[role][mod] = { read: false, write: false };
+  }
+  return m;
+}
+
+/**
+ * 代码矩阵 → D1 矩阵的等价转换（迁移 068 种子与回退逻辑共用）：
+ * 不带 :read 后缀的键 → 读+写；"audit:read" → audit 模块只读；
+ * super_admin（"*"）→ 全部模块读+写。
+ */
+export function codeRoleToMatrix(role: AdminRole): Record<string, MatrixCell> {
+  const row: Record<string, MatrixCell> = {};
+  for (const mod of ROLE_MATRIX_MODULES) row[mod] = { read: false, write: false };
+  for (const key of ROLE_PERMISSIONS[role] ?? []) {
+    if (key === "*") {
+      for (const mod of ROLE_MATRIX_MODULES) row[mod] = { read: true, write: true };
+      continue;
+    }
+    if (key.endsWith(":read")) {
+      const mod = key.slice(0, -":read".length);
+      if (row[mod]) row[mod] = { read: true, write: false };
+      continue;
+    }
+    if (row[key]) row[key] = { read: true, write: true };
+  }
+  return row;
+}
+
+/** 全部角色的代码矩阵（等价转换后）。 */
+export function codeMatrix(): RoleMatrix {
+  const m = {} as RoleMatrix;
+  for (const role of Object.keys(ROLE_PERMISSIONS) as AdminRole[]) m[role] = codeRoleToMatrix(role);
+  return m;
+}
+
+/** 矩阵一行 → 展示文案（审计日志页用）：有权限的模块列出“读/写”或“只读”，无权限的不列。 */
+export function describeMatrixRow(row: Record<string, MatrixCell>): string {
+  const parts: string[] = [];
+  for (const mod of ROLE_MATRIX_MODULES) {
+    const cell = row[mod];
+    if (!cell || (!cell.read && !cell.write)) continue;
+    const label = PERMISSION_LABELS[mod] ?? mod;
+    parts.push(cell.write ? `${label}（读/写）` : `${label}（只读）`);
+  }
+  return parts.join("、") || "无权限";
+}

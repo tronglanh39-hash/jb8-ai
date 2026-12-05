@@ -92,8 +92,10 @@ export default function AdminPopupPage() {
       setErr("落地链接须为 http(s) 地址。");
       return;
     }
-    if (ad.image_url && !/^https?:\/\//.test(ad.image_url)) {
-      setErr("素材地址须为 http(s) 地址。");
+    // 素材地址：http(s) 外链或以 / 开头的站内路径均可（如 /articles/….svg，
+    // 与平台 Logo 地址口径一致）；相对路径在本站渲染正常，不再误判为违规。
+    if (ad.image_url && !/^https?:\/\//.test(ad.image_url) && !ad.image_url.startsWith("/")) {
+      setErr("素材地址须为 http(s) 地址或以 / 开头的站内路径。");
       return;
     }
     const payload = { ...ad, locale, enabled: publish ? 1 : ad.enabled };
@@ -177,7 +179,7 @@ export default function AdminPopupPage() {
             <Toggle label="启用" checked={ad.enabled === 1} onChange={(v) => setAd({ ...ad, enabled: v ? 1 : 0 })} />
             <Field label="标题" value={ad.title} onChange={(v) => setAd({ ...ad, title: v })} required placeholder="弹窗标题" />
             <Area label="文案" value={ad.body} onChange={(v) => setAd({ ...ad, body: v })} rows={2} placeholder="弹窗短文案" />
-            <Field label="素材地址（图片/视频 URL，须为 http(s) 地址）" value={ad.image_url} onChange={(v) => setAd({ ...ad, image_url: v })} placeholder="https://…" hint="素材须为 http(s) 地址；弹窗素材懒加载，不计入首屏关键资源" />
+            <Field label="素材地址（图片/视频 URL，http(s) 地址或站内路径）" value={ad.image_url} onChange={(v) => setAd({ ...ad, image_url: v })} placeholder="https://… 或 /articles/….svg" hint="素材须为 http(s) 地址或以 / 开头的站内路径；弹窗素材懒加载，不计入首屏关键资源" />
             {ad.image_url ? (
               <div className="overflow-hidden rounded-xl border border-white/10 bg-[#050914]">
                 {/* eslint-disable-next-line @next/next/no-img-element */}

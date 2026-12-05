@@ -3,31 +3,20 @@
  * 须填原因（至少 2 个字符）；未被手动锁定过的字段报 409。
  */
 import { guard, ok, fail, parseBody, asStr, audit } from "../../_lib";
-import { PLATFORM_FIELDS, POST_FIELDS, type DisplayEntityType, type DisplayField } from "../../../_lib/display-overrides";
+import { PLATFORM_FIELDS, type DisplayEntityType, type DisplayField } from "../../../_lib/display-overrides";
 import { seededDisplayClicks, seededDisplayHotness, seededDisplayViews } from "@/lib/display-views";
-import type { D1Like } from "@/lib/d1";
 
 export const dynamic = "force-dynamic";
 
-const FIELD_SET: Record<DisplayEntityType, readonly string[]> = {
-  community_post: POST_FIELDS,
+const FIELD_SET: Record<string, readonly string[]> = {
   platform: PLATFORM_FIELDS,
 };
 
-async function autoValue(db: D1Like, entityType: DisplayEntityType, entityId: string, field: DisplayField): Promise<number> {
-  if (entityType === "platform") {
-    if (field === "views") return seededDisplayViews(entityId);
-    if (field === "clicks") return seededDisplayClicks(entityId);
-    return seededDisplayHotness(entityId);
-  }
-  if (field === "favorites") {
-    const row = await db.prepare("SELECT COUNT(*) AS n FROM community_favorites WHERE post_id = ?").bind(entityId).first<{ n: number }>().catch(() => null);
-    return Number(row?.n ?? 0);
-  }
-  if (field === "shares") return 0;
-  const col = field === "views" ? "views_count" : field === "likes" ? "likes_count" : "comments_count";
-  const row = await db.prepare(`SELECT ${col} AS n FROM community_posts WHERE id = ?`).bind(entityId).first<{ n: number }>().catch(() => null);
-  return Number(row?.n ?? 0);
+// 2026-12-05 趣社区下架阶段 1：community_post 实体已下线，只留平台自动值。
+async function autoValue(entityId: string, field: DisplayField): Promise<number> {
+  if (field === "views") return seededDisplayViews(entityId);
+  if (field === "clicks") return seededDisplayClicks(entityId);
+  return seededDisplayHotness(entityId);
 }
 
 export async function POST(req: Request) {
@@ -35,13 +24,13 @@ export async function POST(req: Request) {
   if (!body) return fail("VALIDATION", "请求体须为 JSON 对象", 400);
   const entityType = asStr(body.entity_type) as DisplayEntityType;
   const field = asStr(body.field) as DisplayField;
-  if (entityType !== "community_post" && entityType !== "platform") {
-    return fail("VALIDATION", "entity_type 只支持 community_post（帖子）或 platform（平台）", 400);
+  if (entityType !== "platform") {
+    return fail("VALIDATION", "entity_type 只支持 platform（平台）", 400);
   }
   if (!FIELD_SET[entityType].includes(field)) {
     return fail("VALIDATION", `该实体不支持字段 ${field || "（空）"}`, 400);
   }
-  const g = await guard(entityType === "community_post" ? "communities" : "platforms");
+  const g = await guard("platforms", "write");
   if ("res" in g) return g.res;
   const entityId = asStr(body.entity_id);
   const reason = asStr(body.reason).trim();
@@ -53,7 +42,7 @@ export async function POST(req: Request) {
     .first<{ manual_value: number; reason: string }>()
     .catch(() => null);
   if (!row) return fail("CONFLICT", "该字段当前为自动统计，没有手动锁定值可恢复", 409);
-  const auto = await autoValue(g.db, entityType, entityId, field);
+  const auto = await autoValue(entityId, field);
   await g.db
     .prepare("DELETE FROM display_overrides WHERE entity_type = ? AND entity_id = ? AND field = ?")
     .bind(entityType, entityId, field)

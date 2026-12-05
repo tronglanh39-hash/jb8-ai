@@ -29,7 +29,7 @@ async function getCreativeRow(db: D1Like, id: string) {
  * 取广告主标准名双写；只改 advertiser 文本时按名自动关联；advertiser_id
  * 传 null/"" 为解除关联。 */
 export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }> }) {
-  const g = await guard("ads");
+  const g = await guard("ads", "write");
   if ("res" in g) return g.res;
   const { id } = await ctx.params;
   const { db, user } = g;
@@ -99,7 +99,7 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
 
 /** DELETE /api/admin/ads/creatives/[id] — 被活动引用时拒绝删除，提示关联。 */
 export async function DELETE(req: Request, ctx: { params: Promise<{ id: string }> }) {
-  const g = await guard("ads");
+  const g = await guard("ads", "write");
   if ("res" in g) return g.res;
   const { id } = await ctx.params;
   const { db, user } = g;

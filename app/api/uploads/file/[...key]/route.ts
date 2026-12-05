@@ -1,6 +1,6 @@
 /**
  * GET /api/uploads/file/<key> — R2 图片读取（公开读，不记名）。
- * key 须严格符合 uploads/<purpose>/<yyyy>/<mm>/<32 hex>.<ext>，否则 404；
+ * key 须严格符合 uploads/<purpose>/<yyyy>/<mm>/<32 hex>[.en].<ext>，否则 404；
  * 响应带长期缓存头（public, max-age=31536000, immutable，key 随机不可变）。
  * 不校验登录：帖子/文章/广告里的图片须对未登录访客可见。
  */

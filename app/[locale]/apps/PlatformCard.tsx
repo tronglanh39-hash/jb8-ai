@@ -19,7 +19,6 @@
  * strings.noRating“暂无评分”；有评分时显示星级 + 分数 + 评价数。
  */
 import Link from "next/link";
-import { Fragment } from "react";
 import { countParts, fmt, type PlatformCardStrings } from "@/lib/apps-strings";
 import { getLogoDims } from "@/lib/logo-dims";
 import { logoNeedsLightChip, logoNeedsTextChip, resolveLogoPath } from "@/lib/logo-manifest";
@@ -297,7 +296,11 @@ export default function PlatformCard({
       {/* 数字区（P1 A-1 + 方案 A W-D 2026-11-30）：星级、评价数、浏览、热度、点击各为
           独立元素，带单位与 aria-label，之间以 "·" 分隔；无评分（rating null，
           即连 35 人模拟默认都没有）时评价数位只显示一次 strings.noRating
-          “暂无评分”，不渲染空星星、不显示“评价不足”。 */}
+          “暂无评分”，不渲染空星星、不显示“评价不足”。
+          2026-12-03 视觉修复打包 lane ⑦：每个“分隔符 + 指标”包成
+          whitespace-nowrap 的 inline-flex 单元——换行只发生在单元之间，
+          分隔符不再孤悬行尾、指标不再被拦腰截断（“浏览 ·”尾带点、
+          “热度 742 / 651 点击”掉行即此因）。 */}
       <div className="mt-auto flex flex-wrap items-center gap-2 pt-2">
         <span className="chip">{categoryLabel ?? platform.category}</span>
         {subcategoryName ? (
@@ -317,27 +320,29 @@ export default function PlatformCard({
             label={evaluationLabel}
           />
         ) : null}
-        <Stars value={rating} />
-        <MetricSep />
-        {rating !== null ? (
-          <Metric template={strings.reviews} count={reviewCount} />
-        ) : (
-          <span className="text-xs text-slate-400">{strings.noRating}</span>
-        )}
+        <span className="inline-flex items-center gap-2 whitespace-nowrap">
+          <Stars value={rating} />
+          <MetricSep />
+          {rating !== null ? (
+            <Metric template={strings.reviews} count={reviewCount} />
+          ) : (
+            <span className="text-xs text-slate-400">{strings.noRating}</span>
+          )}
+        </span>
         {views > 0 ? (
-          <Fragment>
+          <span className="inline-flex items-center gap-2 whitespace-nowrap">
             <MetricSep />
             <Metric template={strings.views} count={views} />
-          </Fragment>
+          </span>
         ) : null}
         {hotness > 0 && hotness !== clicks ? (
-          <Fragment>
+          <span className="inline-flex items-center gap-2 whitespace-nowrap">
             <MetricSep />
             <Metric template={strings.hotness} count={hotness} />
-          </Fragment>
+          </span>
         ) : null}
         {clicks > 0 ? (
-          <span className="ml-auto flex items-center gap-2">
+          <span className="ml-auto inline-flex items-center gap-2 whitespace-nowrap">
             <MetricSep />
             <Metric template={strings.clicks} count={clicks} />
           </span>

@@ -133,7 +133,11 @@ async function insertCompetitor(
 
 async function createArticle(slug: string, scheduledAt?: string) {
   const route = await import("@/app/api/admin/cms-articles/route");
-  const body: Record<string, unknown> = { slug, category: "news", author: "Tester" };
+  // 用评测类（仍走人工审核）：本文件测的是原创检测关本身，流程为
+  // 提交审核 → 跑检测 → 发布/拦截；常规类（news）提交时已同步自动批准
+  // （分级审核，2026-12-05），未检测就提交会被退回 draft，走不通本
+  // 文件的流程，故不用 news。分类本身不是本文件的断言对象。
+  const body: Record<string, unknown> = { slug, category: "casino-review", author: "Tester" };
   if (scheduledAt) body.scheduled_at = scheduledAt;
   const created = await call(route.POST(json(body)));
   expect(created.status).toBe(201);

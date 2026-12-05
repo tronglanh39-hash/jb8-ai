@@ -1,7 +1,8 @@
 /** POST /api/community/posts/[id]/follow — 关注切换（需登录；每人每帖一次，可取消）。 */
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/d1";
-import { getPostById, getSessionUser, isUserBanned, toggleFollow } from "@/lib/community";
+import { getPostById, isUserBanned, toggleFollow } from "@/lib/community";
+import { getSessionUser } from "@/lib/user-auth";
 
 export const dynamic = "force-dynamic";
 

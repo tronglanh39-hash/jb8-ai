@@ -1,21 +1,21 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { getLogoDims } from "@/lib/logo-dims";
 import { logoNeedsLightChip, logoNeedsTextChip, resolveLogoPath } from "@/lib/logo-manifest";
 import LogoTextChip from "@/components/LogoTextChip";
 
-// JB8 Web3 Partners 单排轮播（A 组，V3.7 §3.3 / §2.3 全站动效规范）。
-//  - 31 家平台 Logo 一排横向轮播：列表渲染两份，CSS marquee 60 秒一圈无缝循环；
-//  - 悬停暂停（.logo-track:hover .track-inner，见 globals.css；键盘 Tab 进
-//    轨道时 :focus-within 同样暂停）；
-//  - 点击点亮：描边高亮 1.5 秒后跳转平台详情页；
-//  - H5 / RTL：marquee 关闭，容器横向滑动（.h-scroll，iOS 惯性滚动，见 rtl.css）；
-//  - 尊重 prefers-reduced-motion（动画关闭，改为横向滑动）。
-// 平台品牌牌：按平台自带的 logo_path 渲染（G 组 2026-11-27：此前硬编码
-// `/platforms/{slug}.svg`，XNXX 的官方 Logo 是 .png（/platforms/xnxx.png），
-// 硬编码导致 XNXX 与后续 PNG 官方 Logo 无法显示；无 logo_path 时回退 .svg）。
+// JB8 Web3 Partners 单排轨道（2026-12-01 首页卡顿修复 home-lag，静态化）。
+//  此前是 CSS 跑马灯 60 秒一圈无缝循环（列表渲染两份）：点击瞬间卡片仍在
+//  移动，mousedown 与 mouseup 常落在两张不同卡片上，点击丢失或点错
+//  （云端浏览器复现：Binance 两次点不开，Phemex 点中 Jupiter）。
+//  现默认静止：单份列表横向滚动（手指滑动 / 箭头按钮），卡片只在用户主动
+//  操作时移动，点按时位置稳定；滚动贴合卡片边界（scroll-snap，见
+//  globals.css 的 .logo-track），不留半截卡片在边缘。
+//  平台品牌牌：按平台自带的 logo_path 渲染（G 组 2026-11-27：此前硬编码
+//  `/platforms/{slug}.svg`，XNXX 的官方 Logo 是 .png（/platforms/xnxx.png），
+//  硬编码导致 XNXX 与后续 PNG 官方 Logo 无法显示；无 logo_path 时回退 .svg）。
 // B 组 2026-11-25：去掉卡片的辉光阴影（hover/lit 的 box-shadow 发光在真机上
 // 与品牌牌的细线装饰叠加，糊成彩色光晕）；点亮只留描边。品牌牌本身加一层
 // 极淡的底衬圆角，加载中/局部渲染时不露碎片。首卡左缘裁切已由 rtl.css 的
@@ -35,7 +35,6 @@ function PartnerCard({
   lit,
   onLight,
   eager,
-  decorative,
 }: {
   platform: TrackPlatform;
   locale: string;
@@ -43,10 +42,6 @@ function PartnerCard({
   onLight: (slug: string) => void;
   /** 首屏可见的前几张传 true：立即加载，不走 lazy。 */
   eager?: boolean;
-  /** 跑马灯第二份复制列表传 true：仅视觉复制，链接移出 Tab 顺序
-   *  （父级已有 aria-hidden="true" 屏蔽读屏；tabIndex={-1} 再屏蔽键盘，
-   *  否则读屏/键盘会遇到 43 个重复链接）。 */
-  decorative?: boolean;
 }) {
   // Logo 替换轮 B 组：manifest 内 ready 品牌走新 PNG（D1 logo_path 不动）；
   // 黑字新 PNG（surface="light"）在深底卡片上垫白底瓷砖，否则隐形。
@@ -59,8 +54,10 @@ function PartnerCard({
       href={`/${locale}/platform/${platform.slug}`}
       onClick={() => onLight(platform.slug)}
       aria-label={platform.name}
-      tabIndex={decorative ? -1 : undefined}
-      className={`flex w-36 shrink-0 snap-start flex-col items-center gap-2 rounded-2xl border bg-white/[0.04] p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#7cc4ff]/40 active:scale-[0.96] ${
+      // 2026-12-03 换色 B 视觉修复 ②：卡片 w-36 改 w-44——内容宽由约 110px
+      // 增至约 142px，最长展示名“Cwallet（1000X）”实测需 126px 不再截断
+      // （1280 与 390 均复现）；全卡统一加宽，条带节奏不变。
+      className={`flex w-44 shrink-0 snap-start flex-col items-center gap-2 rounded-2xl border bg-white/[0.04] p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#7cc4ff]/40 active:scale-[0.96] ${
         lit ? "border-[#7cc4ff]" : "border-white/10"
       }`}
     >
@@ -134,6 +131,27 @@ export default function LogoTrack({
 }) {
   const [litSlug, setLitSlug] = useState<string | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const trackRef = useRef<HTMLDivElement | null>(null);
+  const [canPrev, setCanPrev] = useState(false);
+  const [canNext, setCanNext] = useState(false);
+
+  // 箭头可用态：跟随滚动位置（到头禁用），挂载/尺寸变化时重算。
+  useEffect(() => {
+    const el = trackRef.current;
+    if (!el) return;
+    const update = () => {
+      const max = el.scrollWidth - el.clientWidth;
+      setCanPrev(el.scrollLeft > 4);
+      setCanNext(el.scrollLeft < max - 4);
+    };
+    update();
+    el.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update);
+    return () => {
+      el.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+    };
+  }, []);
 
   if (platforms.length === 0) return null;
 
@@ -143,34 +161,52 @@ export default function LogoTrack({
     timerRef.current = setTimeout(() => setLitSlug(null), 1500);
   }
 
+  /** 箭头滚动一屏（80% 视口宽）；RTL 下方向取反（内容自右向左排）。 */
+  function scrollByPage(dir: 1 | -1) {
+    const el = trackRef.current;
+    if (!el) return;
+    const rtl = getComputedStyle(el).direction === "rtl";
+    el.scrollBy({ left: (rtl ? -dir : dir) * el.clientWidth * 0.8, behavior: "smooth" });
+  }
+
   return (
     <section aria-label={title} className="w-full min-w-0">
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-xl font-semibold text-slate-100">{title}</h2>
-        {subtitle ? <p className="text-xs text-slate-400">{subtitle}</p> : null}
+        <div className="flex items-center gap-2">
+          {subtitle ? <p className="text-xs text-slate-400">{subtitle}</p> : null}
+          <div className="flex shrink-0 gap-1.5" role="group" aria-label={title}>
+            <button
+              type="button"
+              onClick={() => scrollByPage(-1)}
+              disabled={!canPrev}
+              aria-label="Scroll partners backward"
+              className="flex h-11 w-11 items-center justify-center rounded-full border border-white/15 text-slate-200 transition hover:border-[#7cc4ff]/50 hover:text-white disabled:cursor-default disabled:opacity-30 sm:h-9 sm:w-9"
+            >
+              <span aria-hidden="true" className="dir-arrow text-lg leading-none">←</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => scrollByPage(1)}
+              disabled={!canNext}
+              aria-label="Scroll partners forward"
+              className="flex h-11 w-11 items-center justify-center rounded-full border border-white/15 text-slate-200 transition hover:border-[#7cc4ff]/50 hover:text-white disabled:cursor-default disabled:opacity-30 sm:h-9 sm:w-9"
+            >
+              <span aria-hidden="true" className="dir-arrow text-lg leading-none">→</span>
+            </button>
+          </div>
+        </div>
       </div>
-      {/* 桌面：overflow-hidden + marquee 动画；移动端/RTL：.h-scroll 横向拖动（rtl.css）。 */}
-      <div className="logo-track h-scroll w-full min-w-0 overflow-x-auto md:overflow-hidden">
+      {/* 静态轨道：全端横向滚动（手指滑动 / 箭头），不再自动跑马灯；
+          卡片只在用户主动操作时移动，点按时位置稳定，不点错。 */}
+      <div
+        ref={trackRef}
+        className="logo-track h-scroll w-full min-w-0 overflow-x-auto"
+      >
         <div className="track-inner flex w-max gap-3 pe-3">
-          <div className="flex gap-3">
-            {platforms.map((p, i) => (
-              <PartnerCard key={p.slug} platform={p} locale={locale} lit={litSlug === p.slug} onLight={light} eager={i < 8} />
-            ))}
-          </div>
-          {/* 第二份复制列表：marquee 位移 -50% 时无缝衔接；仅视觉复制，读屏与键盘跳过
-              （aria-hidden + 复制卡片 tabIndex={-1}，见 PartnerCard decorative）。 */}
-          <div className="flex gap-3" aria-hidden="true">
-            {platforms.map((p) => (
-              <PartnerCard
-                key={`${p.slug}-dup`}
-                platform={p}
-                locale={locale}
-                lit={litSlug === p.slug}
-                onLight={light}
-                decorative
-              />
-            ))}
-          </div>
+          {platforms.map((p, i) => (
+            <PartnerCard key={p.slug} platform={p} locale={locale} lit={litSlug === p.slug} onLight={light} eager={i < 8} />
+          ))}
         </div>
       </div>
     </section>

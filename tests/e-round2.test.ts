@@ -9,6 +9,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it, vi, beforeAll } from "vitest";
+import { getAdminDict } from "@/lib/admin-i18n";
 
 vi.mock("@opennextjs/cloudflare", async () => {
   const m = await import("./fake-d1");
@@ -241,10 +242,16 @@ describe("E 组：后台对应补齐（内存 D1 实测）", () => {
 
   it("奖励表单提示（I 组口径，静态）：CEX/DEX 显示返佣禁写提示与用户向占位文案", () => {
     const src = read("app/admin/platforms/rewards/page.tsx");
-    expect(src).toContain("交易所奖励展示口径");
-    expect(src).toContain("返佣 / 佣金分成计划不在前台展示");
-    expect(src).toContain("不要写返佣 / 佣金分成");
+    // 词典迁移（wave ③B）后提示文案住在词典 rewards 分区、页面只走 t.* 接线：
+    // 断言页面接线 + 词典 zh 值（同 admin-high4 修法，不改回页面硬编码中文）。
+    expect(src).toContain("t.exchangeTitle");
+    expect(src).toContain("t.exchangeDesc");
+    expect(src).toContain("t.bodyPlaceholderExchange");
     expect(src).toContain('current?.category === "cex"');
     expect(src).toContain('current?.category === "dex"');
+    const zh = getAdminDict("zh").rewards;
+    expect(zh.exchangeTitle).toContain("交易所奖励展示口径");
+    expect(zh.exchangeDesc).toContain("返佣 / 佣金分成计划不在前台展示");
+    expect(zh.bodyPlaceholderExchange).toContain("不要写返佣 / 佣金分成");
   });
 });

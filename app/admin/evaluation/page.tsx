@@ -18,7 +18,9 @@ import { WeightsEditor } from "./_components/WeightsEditor";
 import { ImportPanel } from "./_components/ImportPanel";
 import { UpdatesPanel } from "./_components/UpdatesPanel";
 import { AccountsPanel } from "./_components/AccountsPanel";
+import { TranslationsPanel } from "./_components/TranslationsPanel";
 import { AuditList } from "./_components/AuditList";
+import { getAdminDict, resolveAdminLocale } from "@/lib/admin-i18n";
 
 type ModuleId = "betting" | "cex" | "dex";
 
@@ -33,6 +35,7 @@ export default function AdminEvaluationPage() {
   const [auditRefresh, setAuditRefresh] = useState(0);
   const [okMsg, setOkMsg] = useState("");
   const { err, run } = useErr();
+  const t = getAdminDict(resolveAdminLocale()).evaluation;
 
   const loadModules = useCallback(async () => {
     const d = await api<{ items: ModuleDef[] }>("/api/admin/evaluation/modules");
@@ -77,7 +80,7 @@ export default function AdminEvaluationPage() {
   // 图表分布：与下方品牌列表同筛选口径（评级/状态过滤后），全部来自已加载的 brands。
   const gradeOrder = ["A", "A-", "B+", "B", "C+", "C", "D"];
   const gradeDonut = gradeOrder
-    .map((g) => ({ label: `${g} 档`, value: brands.filter((b) => b.grade === g).length }))
+    .map((g) => ({ label: t.page.gradeTier(g), value: brands.filter((b) => b.grade === g).length }))
     .filter((d) => d.value > 0);
   const compositeBuckets = [
     { label: "90+", value: brands.filter((b) => b.composite !== null && b.composite >= 90).length },
@@ -85,11 +88,11 @@ export default function AdminEvaluationPage() {
     { label: "70–80", value: brands.filter((b) => b.composite !== null && b.composite >= 70 && b.composite < 80).length },
     { label: "60–70", value: brands.filter((b) => b.composite !== null && b.composite >= 60 && b.composite < 70).length },
     { label: "<60", value: brands.filter((b) => b.composite !== null && b.composite < 60).length },
-    { label: "待评分", value: brands.filter((b) => b.composite === null).length },
+    { label: t.unscored, value: brands.filter((b) => b.composite === null).length },
   ];
   const statusDonut = [
-    { label: "已发布", value: brands.filter((b) => b.status === "published").length },
-    { label: "草稿", value: brands.filter((b) => b.status !== "published").length },
+    { label: t.published, value: brands.filter((b) => b.status === "published").length },
+    { label: t.draft, value: brands.filter((b) => b.status !== "published").length },
   ];
   const refreshAll = () => {
     setAuditRefresh((x) => x + 1);
@@ -100,14 +103,14 @@ export default function AdminEvaluationPage() {
   return (
     <div>
       <PageHead
-        title="六维评测"
-        intro="Betting / CEX / DEX 三模块品牌评测：六维评分、权重、牌照、资金保障、国家列表、导入与发布管理。综合分与评级由后台自动重算，永不手填；每次写操作都记审计。"
-        source="公开数据、第三方评测资料及用户反馈（统一框架，广告合作不影响评分）"
+        title={t.page.title}
+        intro={t.page.intro}
+        source={t.page.source}
       />
       <Err text={err} />
       <Ok text={okMsg} />
       {modules.length === 0 && !err ? (
-        <p className="mt-4 text-sm text-zinc-400">加载中…（若持续为空，可能是迁移 063 未应用到当前库。）</p>
+        <p className="mt-4 text-sm text-zinc-400">{t.page.loading}</p>
       ) : null}
 
       <div className="mt-6">
@@ -128,31 +131,31 @@ export default function AdminEvaluationPage() {
 
       <div className="mt-6 grid gap-4 lg:grid-cols-3">
         <Card className="p-5">
-          <h3 className="font-semibold text-white">评级分布</h3>
-          <p className="mt-0.5 text-xs text-zinc-500">来源：本模块品牌列表 · 与下方列表同筛选口径</p>
+          <h3 className="font-semibold text-white">{t.page.gradeDist}</h3>
+          <p className="mt-0.5 text-xs text-zinc-500">{t.page.gradeDistSrc}</p>
           <div className="mt-4">
-            <DonutChart data={gradeDonut} size={160} thickness={24} centerLabel="品牌" />
+            <DonutChart data={gradeDonut} size={160} thickness={24} centerLabel={t.page.brandsCenter} />
           </div>
         </Card>
         <Card className="p-5">
-          <h3 className="font-semibold text-white">综合分分布</h3>
-          <p className="mt-0.5 text-xs text-zinc-500">来源：本模块品牌列表 · 按综合分段统计</p>
+          <h3 className="font-semibold text-white">{t.page.compositeDist}</h3>
+          <p className="mt-0.5 text-xs text-zinc-500">{t.page.compositeDistSrc}</p>
           <div className="mt-4">
             <HBarList rows={compositeBuckets} />
           </div>
         </Card>
         <Card className="p-5">
-          <h3 className="font-semibold text-white">发布状态</h3>
-          <p className="mt-0.5 text-xs text-zinc-500">来源：本模块品牌列表 · 已发布 / 草稿</p>
+          <h3 className="font-semibold text-white">{t.page.publishStatus}</h3>
+          <p className="mt-0.5 text-xs text-zinc-500">{t.page.publishStatusSrc}</p>
           <div className="mt-4">
-            <DonutChart data={statusDonut} size={160} thickness={24} centerLabel="品牌" />
+            <DonutChart data={statusDonut} size={160} thickness={24} centerLabel={t.page.brandsCenter} />
           </div>
         </Card>
       </div>
 
       <Section
-        title={`品牌列表（${brands.length}）`}
-        desc="仅 A 档 / 仅低风险等前台筛选由排行榜提供；此处按评级与状态过滤。未上架品牌（无品牌页）显示“待上架”，不可发布。"
+        title={t.page.brandList(brands.length)}
+        desc={t.page.brandListDesc}
         actions={
           <span className="flex items-center gap-2">
             <SelectField
@@ -160,8 +163,8 @@ export default function AdminEvaluationPage() {
               value={gradeFilter}
               onChange={setGradeFilter}
               options={[
-                { value: "", label: "全部评级" },
-                ...["A", "A-", "B+", "B", "C+", "C", "D"].map((g) => ({ value: g, label: `${g} 档` })),
+                { value: "", label: t.page.allGrades },
+                ...["A", "A-", "B+", "B", "C+", "C", "D"].map((g) => ({ value: g, label: t.page.gradeTier(g) })),
               ]}
             />
             <SelectField
@@ -169,41 +172,42 @@ export default function AdminEvaluationPage() {
               value={statusFilter}
               onChange={setStatusFilter}
               options={[
-                { value: "", label: "全部状态" },
-                { value: "draft", label: "草稿" },
-                { value: "published", label: "已发布" },
+                { value: "", label: t.allStatuses },
+                { value: "draft", label: t.draft },
+                { value: "published", label: t.published },
               ]}
             />
           </span>
         }
       >
         <Table
-          headers={["品牌", "综合分", "评级", "资金风险", "状态", "评测日期", "操作"]}
+          headers={t.page.tableHeaders}
           rows={brands.map((b) => [
             <span key="n">
               {b.name}
-              {!b.onSite ? <span className="block text-xs text-amber-300">待上架（草稿）</span> : null}
+              {!b.onSite ? <span className="block text-xs text-amber-300">{t.page.notListed}</span> : null}
               <span className="block text-xs text-zinc-500">{b.slug}</span>
             </span>,
-            b.composite === null ? "待评分" : b.composite.toFixed(1),
+            b.composite === null ? t.unscored : b.composite.toFixed(1),
             <GradeBadge key="g" grade={b.grade} composite={b.composite} />,
             b.fundRisk ?? "—",
-            <StatusPill key="s" text={b.status === "published" ? "已发布" : "草稿"} />,
+            <StatusPill key="s" text={b.status === "published" ? t.published : t.draft} />,
             b.reviewDate,
-            <Btn key="e" kind={selectedSlug === b.slug ? "primary" : "subtle"} onClick={() => setSelectedSlug(b.slug)}>
-              {selectedSlug === b.slug ? "编辑中" : "编辑"}
+            // 再点一次收起编辑表单：selectedSlug 清空后详情区同步收起，按钮回到“编辑”。
+            <Btn key="e" kind={selectedSlug === b.slug ? "primary" : "subtle"} onClick={() => setSelectedSlug(selectedSlug === b.slug ? "" : b.slug)}>
+              {selectedSlug === b.slug ? t.editing : t.edit}
             </Btn>,
           ])}
         />
       </Section>
 
       {detail ? (
-        <Section title={`编辑品牌：${detail.slug}`} desc="保存后按当前权重重算（草稿）；已发布品牌锁定综合分/评级，须重新发布才生效。">
+        <Section title={t.page.editBrand(detail.slug)} desc={t.page.editBrandDesc}>
           <div className="p-4">
             <BrandEditor
               detail={detail}
               onSaved={() => {
-                setOkMsg("品牌已保存。");
+                setOkMsg(t.page.brandSaved);
                 refreshAll();
               }}
             />
@@ -213,8 +217,8 @@ export default function AdminEvaluationPage() {
 
       {currentModule ? (
         <Section
-          title={`${currentModule.name} 权重管理`}
-          desc="六维权重合计必须为 100；保存即重算该模块全部草稿品牌综合分与评级，并写审计。"
+          title={t.page.weightsTitle(currentModule.name)}
+          desc={t.page.weightsDesc}
         >
           <div className="p-4">
             <WeightsEditor moduleDef={currentModule} onSaved={refreshAll} />
@@ -222,22 +226,19 @@ export default function AdminEvaluationPage() {
         </Section>
       ) : null}
 
-      <Section title="导入数据" desc="上传评测 JSON 文档（格式见设计文档 §10）。先校验（dryRun），确认统计无误后再确认导入；导入落库全部为草稿，需逐家审核后发布。">
+      <Section title={t.page.importTitle} desc={t.page.importDesc}>
         <div className="p-4">
           <ImportPanel onImported={refreshAll} />
         </div>
       </Section>
 
-      <Section
-        title="最新动态"
-        desc="各平台官方动态 + 网络热帖：审核 / 发布 / 下架 / 置顶 / 排序 / 批量导入与官方账号登记。自动发布仅对已登记官方账号 + 已核实 + 自动发布开启的条目生效；热帖与未核实项一律先入草稿。动态只做内容流，不参与、不影响任何评分。"
-      >
+      <Section title={t.page.updatesTitle} desc={t.page.updatesDesc}>
         <div className="p-4">
           <UpdatesPanel onChanged={() => setAuditRefresh((x) => x + 1)} />
           <div className="mt-8 border-t border-white/10 pt-6">
-            <h4 className="text-sm font-semibold text-white">官方账号登记</h4>
+            <h4 className="text-sm font-semibold text-white">{t.page.accountsTitle}</h4>
             <p className="mt-1 text-xs text-zinc-500">
-              43 家品牌的官方账号（渠道、handle、URL、是否官方、自动发布开关）。v1 先导 349 条，赌场 15 家与补充批次随后同样走批量导入。
+              {t.page.accountsDesc}
             </p>
             <div className="mt-4">
               <AccountsPanel onChanged={() => setAuditRefresh((x) => x + 1)} />
@@ -246,7 +247,13 @@ export default function AdminEvaluationPage() {
         </div>
       </Section>
 
-      <Section title="审计日志" desc="每次保存、发布、下架、改权重、导入都记一行，最新在前。">
+      <Section title={t.page.translationsTitle} desc={t.page.translationsDesc}>
+        <div className="p-4">
+          <TranslationsPanel onChanged={() => setAuditRefresh((x) => x + 1)} />
+        </div>
+      </Section>
+
+      <Section title={t.page.auditTitle} desc={t.page.auditDesc}>
         <div className="p-4">
           <AuditList refreshKey={auditRefresh} />
         </div>

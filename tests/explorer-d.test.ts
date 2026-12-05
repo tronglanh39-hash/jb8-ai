@@ -77,26 +77,20 @@ describe("报价引擎：USDT / USDC 稳定币备用报价（D 组）", () => {
     expect(res.prices.tether).toEqual({ usd: 0.9985, change24h: 0.01, volume24h: 1000 });
   });
 
-  it("CoinLore 按 symbol 补 USDT", async () => {
+  it("CoinLore 已踢出：只剩 CoinLore 会答时无报价、且不再请求 coinlore（2026-12-04）", async () => {
+    const seen: string[] = [];
     vi.stubGlobal(
       "fetch",
       vi.fn(async (url: string) => {
-        if (String(url).includes("coinlore")) {
-          return jsonResponse({
-            data: [
-              { symbol: "USDT", price_usd: "0.9977", percent_change_24h: "0", volume24: 100 },
-              { symbol: "USDC", price_usd: "1.00", percent_change_24h: "0", volume24: 200 },
-            ],
-          });
-        }
+        seen.push(String(url));
         throw new Error("network down");
       }),
     );
     // 缓存隔离：用 ["tether", "bitcoin"] 组合（bitcoin 在本 mock 中无价）。
     const res = await getPrices(["tether", "bitcoin"]);
-    expect(res.source).toBe("coinlore");
-    expect(res.prices.tether?.usd).toBeCloseTo(0.9977);
-    expect(res.prices["usd-coin"]).toBeUndefined();
+    expect(res.source).toBe("none");
+    expect(res.prices.tether).toBeNull();
+    expect(seen.some((u) => u.includes("coinlore"))).toBe(false);
   });
 
   it("Binance 补 USDT（USDTUSDT 交易对，稳定币不在 CHAIN_METAS 里）", async () => {

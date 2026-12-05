@@ -56,7 +56,7 @@ export async function GET(req: Request) {
  * 有则只生成该关键词的目标行。返回 { created, skipped }。
  */
 export async function POST(req: Request) {
-  const g = await guard("seo");
+  const g = await guard("seo", "write");
   if ("res" in g) return g.res;
   const body = await parseBody(req);
   if (!body) return fail("VALIDATION", "请求体须为 JSON 对象", 400);

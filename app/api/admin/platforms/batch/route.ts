@@ -4,7 +4,7 @@ export const dynamic = "force-dynamic";
 
 /** POST /api/admin/platforms/batch — 批量启用/停用/归档，返回逐条结果。 */
 export async function POST(req: Request) {
-  const g = await guard("platforms");
+  const g = await guard("platforms", "write");
   if ("res" in g) return g.res;
   const body = await parseBody(req);
   if (!body) return fail("VALIDATION", "请求体须为 JSON 对象", 400);

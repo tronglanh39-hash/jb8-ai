@@ -3,12 +3,19 @@
  *
  * 与主页 PriceBoard 同款内容的 2 列卡片网格（一排两个）：简称（币图标在前）、
  * 全名、价格、24h 涨跌、24h 成交量；无 sparkline（浏览器页的批量报价无
- * sparkline 数据，不编）。数据全部由挂载页传入（复用页内 batchPrices，
- * 不新增上游调用），本组件不取数、不编数；无报价显示 noQuote，无成交量
- * 时隐藏该字段（与主页 PriceBoard 同规则：成交量源存在、只是本次未返回，
- * 属取数缺口而非“不支持”）。
+ * sparkline 数据，不编）。数据全部由挂载页传入（与主页同一快照函数，
+ * 见 lib/market.ts getMarketSnapshotForCoins，不新增上游调用），本组件
+ * 不取数、不编数；无报价显示 noQuote，无成交量时隐藏该字段（与主页
+ * PriceBoard 同规则：成交量源存在、只是本次未返回，属取数缺口而非“不支持”）。
+ * 2026-12-02 行情统一：卡片改走共用组件 components/market/MarketCoinCard
+ * （与主页同一张卡片），本文件只剩外壳（标题 + 2 列网格）与空态规则。
+ * 2026-12-03 视觉修复打包 lane ⑨⑩：6 张卡全部首屏可见，图标一律 eager
+ * （此前 lazy 致首屏 5 个空白、数秒后才出现）；桌面 3 列（移动 2 列），
+ * 6 币排 3×2（此前桌面恒 2 列）。
  */
-import CoinIcon from "./CoinIcon";
+import MarketCoinCard from "@/components/market/MarketCoinCard";
+import StaleNote from "@/components/market/StaleNote";
+import type { VolumeScope } from "@/lib/chains/price";
 
 export interface MarketGridItem {
   id: string;
@@ -20,6 +27,8 @@ export interface MarketGridItem {
   change24h: number | null;
   /** 24h 成交额（美元）；null = 源未提供（该卡隐藏成交量字段）。 */
   volume24h: number | null;
+  /** 24h 成交额口径（2026-12-04 A2）：单所时卡片标“单所”；不传则不标注。 */
+  volumeScope?: VolumeScope | null;
 }
 
 export interface MarketGridLabels {
@@ -29,74 +38,60 @@ export interface MarketGridLabels {
   volume24h: string;
   /** 无报价，如 "No quote"。 */
   noQuote: string;
-}
-
-/** 价格格式：与主页 PriceBoard.formatPrice 同规则（≥1000 两位小数；≥1 两到四位；<1 四到六位）。 */
-function formatPrice(value: number, locale: string): string {
-  const fmt = (min: number, max: number): string =>
-    new Intl.NumberFormat(locale, { minimumFractionDigits: min, maximumFractionDigits: max }).format(value);
-  if (value >= 1000) return fmt(2, 2);
-  if (value >= 1) return fmt(2, 4);
-  return fmt(4, 6);
-}
-
-/** 成交量格式：与主页 PriceBoard.formatVolume 同规则（$x.xxB / M / K）。 */
-function formatVolume(value: number, locale: string): string {
-  const num = (v: number): string =>
-    new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v);
-  if (value >= 1e9) return `$${num(value / 1e9)}B`;
-  if (value >= 1e6) return `$${num(value / 1e6)}M`;
-  if (value >= 1e3) return `$${num(value / 1e3)}K`;
-  return `$${num(value)}`;
-}
-
-function formatChange(value: number): string {
-  return `${value >= 0 ? "+" : ""}${value.toFixed(2)}%`;
+  /**
+   * 旧价提示模板（2026-12-05 stale 提示接线），含 {time} 占位，如
+   * "行情延迟 · 数据截至 {time}"；未传时用英文默认值兜底（向后兼容）。
+   */
+  stale?: string;
 }
 
 export default function MarketGrid({
   items,
   labels,
   locale = "en",
+  stale = false,
+  updatedAt,
 }: {
   items: MarketGridItem[];
   labels: MarketGridLabels;
   locale?: string;
+  /** 旧价复用标记：为真时本区价格是 5 分钟内的上次好快照，标题下提示“行情延迟”。 */
+  stale?: boolean;
+  /** 快照时间（stale 时为原快照时间），进提示文案的 {time}。 */
+  updatedAt?: string;
 }) {
   if (items.length === 0) return null;
   return (
     <section aria-label={labels.title} className="mt-8 min-w-0">
       <h2 className="text-xl font-semibold text-slate-100">{labels.title}</h2>
-      <div className="mt-4 grid min-w-0 grid-cols-2 gap-3">
-        {items.map((item) => {
-          const up = item.change24h === null ? null : item.change24h >= 0;
-          return (
-            <article key={item.id} className="card flex min-w-0 flex-col gap-1 p-4">
-              <div className="flex items-center justify-between gap-2">
-                <span className="flex min-w-0 items-center gap-2">
-                  <CoinIcon symbol={item.symbol} size={24} />
-                  <span className="truncate text-sm font-semibold text-slate-100">{item.symbol}</span>
-                </span>
-                {item.change24h !== null ? (
-                  <span className={`shrink-0 text-xs font-semibold ${up ? "text-emerald-400" : "text-red-400"}`}>
-                    {formatChange(item.change24h)}
-                  </span>
-                ) : null}
-              </div>
-              <p className="min-w-0 truncate text-xs font-normal text-slate-400">{item.name}</p>
-              <p className="min-w-0 truncate text-lg font-bold tabular-nums text-slate-100" dir="ltr">
-                {item.priceUsd !== null ? `$${formatPrice(item.priceUsd, locale)}` : labels.noQuote}
-              </p>
-              {/* 无成交量数据时隐藏该字段，不显示“—”（与主页 PriceBoard 同规则）。 */}
-              {item.volume24h !== null ? (
-                <span className="mt-auto min-w-0 text-xs leading-tight text-slate-400">
-                  <span className="block text-[10px]">{labels.volume24h}</span>
-                  <span className="block whitespace-nowrap tabular-nums">{formatVolume(item.volume24h, locale)}</span>
-                </span>
-              ) : null}
-            </article>
-          );
-        })}
+      {/* 旧价提示走客户端组件 StaleNote：时间须在浏览器本地时区渲染，
+          与首页 PriceBoard 同口径（服务端渲染会走 Worker 的 UTC，
+          2026-12-05 小修复 lane 任务二）。 */}
+      <StaleNote
+        stale={stale}
+        template={labels.stale ?? "Delayed quotes · data as of {time}"}
+        updatedAt={updatedAt}
+        locale={locale}
+      />
+      <div className="mt-4 grid min-w-0 grid-cols-2 gap-3 sm:grid-cols-3">
+        {items.map((item) => (
+          <MarketCoinCard
+            key={item.id}
+            coin={{
+              id: item.id,
+              symbol: item.symbol,
+              name: item.name,
+              price: item.priceUsd,
+              change24h: item.change24h,
+              volume24h: item.volume24h,
+              volumeScope: item.volumeScope,
+            }}
+            locale={locale}
+            noQuote={labels.noQuote}
+            volumeLabel={labels.volume24h}
+            eager
+          />
+        ))}
       </div>
     </section>
   );

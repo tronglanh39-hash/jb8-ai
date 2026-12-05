@@ -239,16 +239,33 @@ export interface AffiliatePostbackResult {
 
 /**
  * 处理一次合作方回传：按 click_id 找到原点击行并推进状态。
+ * - 未配置回传密钥 → 拒绝写入（不记录；路由层已先行拦截，本函数
+ *   再作纵深防御，直接调用方同样不得绕过）。
  * - click_id 不存在 → { ok:false, error:'click_id 未找到' }（不凭空建转化）；
  * - 同一事件重复回传 → deduped:true，不重复计；
  * - 已是 conversion 时不再降级为 register；
- * - 未提供密钥时不校验签名，记 status='pending' 并标注签名未校验。
+ * - 签名通过记 status='confirmed'；密钥已配但签名无效时调用方
+ *   （路由层）已在调用前返回 401，不会走到这里。
  */
 export async function handleAffiliatePostback(
   db: D1Like,
   input: AffiliatePostbackInput,
   opts: { secretConfigured: boolean; signatureValid: boolean },
 ): Promise<AffiliatePostbackResult> {
+  if (!opts.secretConfigured) {
+    return {
+      ok: false,
+      clickId: input.clickId,
+      eventType: input.eventType,
+      platformSlug: "",
+      status: "pending",
+      signatureVerified: false,
+      signatureNote: "回传密钥未配置",
+      deduped: false,
+      code: "POSTBACK_NOT_CONFIGURED",
+      error: "回传密钥未配置，暂不接受回传。",
+    };
+  }
   const existing = await findAffiliateEventByClickId(db, input.clickId);
   if (!existing) {
     return {

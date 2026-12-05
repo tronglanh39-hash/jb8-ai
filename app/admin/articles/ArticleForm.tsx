@@ -5,14 +5,59 @@
  * 正文为 Markdown 文本域（body_markdown）；FAQ 与内外链用结构化文本输入，
  * 保存时转 JSON；图片目前只填 URL（本站无上传接口，与平台 Logo 一致）。
  */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api, Area, Field, SelectField } from "../client";
-import ImageUploader, { DEFAULT_UPLOAD_LABELS_ZH } from "@/components/ImageUploader";
+import ImageUploader from "@/components/ImageUploader";
 import { CMS_CATEGORIES, CMS_CATEGORY_LABELS, BRAND_LINK_KEYS, type BrandLinkKey } from "@/lib/cms-articles";
+import { getAdminDict, resolveAdminLocale } from "@/lib/admin-i18n";
 
 export const CMS_LOCALES = ["zh-CN", "zh-TW", "en", "ja", "ko", "es", "ar", "th", "fr"];
 /** 下拉选项由 lib/cms-articles.ts 的 CMS_CATEGORIES 派生（合并后 9 值，含站内公告/法律页）。 */
 export const CMS_CATEGORY_OPTIONS = CMS_CATEGORIES.map((value) => ({ value, label: CMS_CATEGORY_LABELS[value] }));
+
+export interface CategoryOption {
+  value: string;
+  label: string;
+}
+
+interface CategoryAdminItem {
+  slug: string;
+  labels: Record<string, string>;
+  sortOrder: number;
+  isActive: boolean;
+  isPublic: boolean;
+  usageCount: number;
+}
+
+/**
+ * 分类下拉选项（2026-12-02，migration-077）：客户端读
+ * /api/admin/cms-categories（后台可管的频道，中文名优先、缺中文回退英文），
+ * 失败时（旧库/077 未部署）回退旧 CMS_CATEGORY_OPTIONS。
+ * 供 ArticleForm 与文章列表页共用，不另抄一份。
+ */
+export function useCategoryOptions(): { options: CategoryOption[]; labels: Record<string, string> } {
+  const [options, setOptions] = useState<CategoryOption[]>(CMS_CATEGORY_OPTIONS);
+  const [labels, setLabels] = useState<Record<string, string>>(
+    Object.fromEntries(CMS_CATEGORY_OPTIONS.map((o) => [o.value, o.label])),
+  );
+  useEffect(() => {
+    let alive = true;
+    api<{ items: CategoryAdminItem[] }>("/api/admin/cms-categories")
+      .then((d) => {
+        if (!alive) return;
+        const items = d.items;
+        setOptions(items.map((c) => ({ value: c.slug, label: c.labels["zh-CN"] || c.labels.en || c.slug })));
+        setLabels(Object.fromEntries(items.map((c) => [c.slug, c.labels["zh-CN"] || c.labels.en || c.slug])));
+      })
+      .catch(() => {
+        // 旧库/未部署时保持旧下拉，不阻塞表单。
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
+  return { options, labels };
+}
 /** 品牌链接键（专题五家；标签与前端组约定一致）。 */
 export const BRAND_LINK_LABELS: Record<BrandLinkKey, string> = {
   m88: "M88",
@@ -275,7 +320,7 @@ export async function saveTranslation(articleId: string, t: TranslationFormValue
     });
     return "";
   } catch (e) {
-    return e instanceof Error ? e.message : "保存翻译失败";
+    return e instanceof Error ? e.message : getAdminDict(resolveAdminLocale()).articleForm.saveTranslationFailed;
   }
 }
 
@@ -289,33 +334,36 @@ export default function ArticleForm({
   /** 切换语言时先加载该语言已保存的行（编辑页用；新建页不传）。 */
   onLocaleChange?: (locale: string) => void;
 }) {
-  const [faqHelp] = useState("每条 FAQ 用“问题换行答案”写，多条之间用单独一行 --- 分隔。");
+  const t = getAdminDict(resolveAdminLocale()).articleForm;
+  const uploadLabels = getAdminDict(resolveAdminLocale()).imageUploader;
+  // 分类下拉：读后台频道（失败回退旧分类）。
+  const { options: categoryOptions } = useCategoryOptions();
   return (
     <div className="space-y-4 p-4">
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Slug" value={article.slug} onChange={(v) => setArticle({ ...article, slug: v })} placeholder="如 bc-game-casino-review-2026" required hint="小写字母、数字、连字符，全站唯一" />
-        <SelectField label="分类" value={article.category} onChange={(v) => setArticle({ ...article, category: v })} options={CMS_CATEGORY_OPTIONS} />
-        <Field label="作者" value={article.author} onChange={(v) => setArticle({ ...article, author: v })} />
-        <Field label="编辑" value={article.editor} onChange={(v) => setArticle({ ...article, editor: v })} hint="编辑署名（与作者并列展示）" />
-        <Field label="收录平台 slug" value={article.platform_card_slug} onChange={(v) => setArticle({ ...article, platform_card_slug: v })} placeholder="如 bc-game（详情页展示平台卡片）" />
-        <Field label="相关文章 slug" value={article.related_articles} onChange={(v) => setArticle({ ...article, related_articles: v })} placeholder="逗号分隔，如 bc-game-casino-review-2026" />
-        <Field label="头图 URL" value={article.featured_image} onChange={(v) => setArticle({ ...article, featured_image: v })} placeholder="https://… 或 /platforms/….svg" />
+        <Field label="Slug" value={article.slug} onChange={(v) => setArticle({ ...article, slug: v })} placeholder={t.slugPlaceholder} required hint={t.slugHint} />
+        <SelectField label={t.category} value={article.category} onChange={(v) => setArticle({ ...article, category: v })} options={categoryOptions} />
+        <Field label={t.author} value={article.author} onChange={(v) => setArticle({ ...article, author: v })} />
+        <Field label={t.editor} value={article.editor} onChange={(v) => setArticle({ ...article, editor: v })} hint={t.editorHint} />
+        <Field label={t.platformCardSlug} value={article.platform_card_slug} onChange={(v) => setArticle({ ...article, platform_card_slug: v })} placeholder={t.platformCardSlugPlaceholder} />
+        <Field label={t.relatedArticles} value={article.related_articles} onChange={(v) => setArticle({ ...article, related_articles: v })} placeholder={t.relatedPlaceholder} />
+        <Field label={t.featuredImage} value={article.featured_image} onChange={(v) => setArticle({ ...article, featured_image: v })} placeholder={t.featuredImagePlaceholder} hint={t.featuredImageHint} />
         <div>
-          <p className="mb-1.5 text-sm font-medium text-zinc-200">头图本地上传（R2）</p>
+          <p className="mb-1.5 text-sm font-medium text-zinc-200">{t.uploadTitle}</p>
           <ImageUploader
             purpose="article"
             value={article.featured_image ? [article.featured_image] : []}
             onChange={(next) => setArticle({ ...article, featured_image: next[0] ?? "" })}
-            labels={DEFAULT_UPLOAD_LABELS_ZH}
+            labels={uploadLabels}
             maxFiles={1}
           />
         </div>
-        <Field label="图片 ALT" value={article.image_alt} onChange={(v) => setArticle({ ...article, image_alt: v })} hint="有头图时必填" />
-        <Field label="排期发布时间" value={article.scheduled_at} onChange={(v) => setArticle({ ...article, scheduled_at: v })} placeholder="ISO 时间，如 2026-12-01T10:00:00Z" hint="审核通过后按此时间排期；留空则通过即发布" />
-        <Field label="失效日" value={article.expires_at} onChange={(v) => setArticle({ ...article, expires_at: v })} placeholder="ISO 时间，过期后列表标红提醒复核" />
+        <Field label={t.imageAlt} value={article.image_alt} onChange={(v) => setArticle({ ...article, image_alt: v })} hint={t.imageAltHint} />
+        <Field label={t.scheduledAt} value={article.scheduled_at} onChange={(v) => setArticle({ ...article, scheduled_at: v })} placeholder={t.scheduledPlaceholder} hint={t.scheduledHint} />
+        <Field label={t.expiresAt} value={article.expires_at} onChange={(v) => setArticle({ ...article, expires_at: v })} placeholder={t.expiresPlaceholder} />
       </div>
       <div>
-        <p className="mb-2 text-sm font-medium text-zinc-300">品牌官网链接（专题五家；后台可编辑，后续换推广链接走同一入口）</p>
+        <p className="mb-2 text-sm font-medium text-zinc-300">{t.brandLinksTitle}</p>
         <div className="grid gap-4 sm:grid-cols-2">
           {BRAND_LINK_KEYS.map((k) => (
             <Field
@@ -328,31 +376,31 @@ export default function ArticleForm({
           ))}
         </div>
       </div>
-      <Area label="内容更新记录（每行：YYYY-MM-DD|说明）" value={article.update_log} onChange={(v) => setArticle({ ...article, update_log: v })} rows={3} placeholder="2026-11-28|首版发布" />
-      <Area label="Affiliate 披露" value={article.affiliate_disclosure} onChange={(v) => setArticle({ ...article, affiliate_disclosure: v })} rows={2} placeholder="本页包含联盟佣金链接……" />
-      <Area label="风险披露" value={article.risk_disclosure} onChange={(v) => setArticle({ ...article, risk_disclosure: v })} rows={2} placeholder="加密货币交易/博彩存在资金损失风险……" />
+      <Area label={t.updateLog} value={article.update_log} onChange={(v) => setArticle({ ...article, update_log: v })} rows={3} placeholder={t.updateLogPlaceholder} />
+      <Area label={t.affiliateDisclosure} value={article.affiliate_disclosure} onChange={(v) => setArticle({ ...article, affiliate_disclosure: v })} rows={2} placeholder={t.affiliatePlaceholder} />
+      <Area label={t.riskDisclosure} value={article.risk_disclosure} onChange={(v) => setArticle({ ...article, risk_disclosure: v })} rows={2} placeholder={t.riskPlaceholder} />
       <hr className="border-white/10" />
       <div className="grid gap-4 sm:grid-cols-2">
-        <SelectField label="翻译语言" value={translation.locale} onChange={(v) => { if (onLocaleChange) onLocaleChange(v); else setTranslation({ ...translation, locale: v }); }} options={CMS_LOCALES.map((l) => ({ value: l, label: l }))} />
-        <SelectField label="翻译状态" value={translation.status} onChange={(v) => setTranslation({ ...translation, status: v })} options={[{ value: "draft", label: "草稿" }, { value: "reviewed", label: "已校对" }, { value: "published", label: "已发布" }]} hint="发布文章前至少一个语言版本须为已发布" />
-        <Field label="SEO 标题" value={translation.seo_title} onChange={(v) => setTranslation({ ...translation, seo_title: v })} hint="必填，不超过 70 字" />
-        <Field label="H1" value={translation.h1} onChange={(v) => setTranslation({ ...translation, h1: v })} hint="必填" />
-        <Field label="副标题" value={translation.subtitle} onChange={(v) => setTranslation({ ...translation, subtitle: v })} hint="不超过 200 字，按语言本地化" />
+        <SelectField label={t.locale} value={translation.locale} onChange={(v) => { if (onLocaleChange) onLocaleChange(v); else setTranslation({ ...translation, locale: v }); }} options={CMS_LOCALES.map((l) => ({ value: l, label: l }))} />
+        <SelectField label={t.status} value={translation.status} onChange={(v) => setTranslation({ ...translation, status: v })} options={[{ value: "draft", label: t.statusLabels.draft }, { value: "reviewed", label: t.statusLabels.reviewed }, { value: "published", label: t.statusLabels.published }]} hint={t.statusHint} />
+        <Field label={t.seoTitle} value={translation.seo_title} onChange={(v) => setTranslation({ ...translation, seo_title: v })} hint={t.seoTitleHint} />
+        <Field label="H1" value={translation.h1} onChange={(v) => setTranslation({ ...translation, h1: v })} hint={t.requiredHint} />
+        <Field label={t.subtitle} value={translation.subtitle} onChange={(v) => setTranslation({ ...translation, subtitle: v })} hint={t.subtitleHint} />
       </div>
-      <Area label="赞助图片（每行：品牌|图片地址|图注|来源地址|版权状态 official/licensed/cc0/pending，最多 5 项；图注按语言本地化）" value={translation.sponsor_images} onChange={(v) => setTranslation({ ...translation, sponsor_images: v })} rows={3} placeholder="m88|https://…/m88.jpg|M88 品牌赞助|https://m88.com/|official" />
-      <Area label="Meta 描述" value={translation.meta_description} onChange={(v) => setTranslation({ ...translation, meta_description: v })} rows={2} hint="必填，不超过 160 字" />
-      <Area label="正文（Markdown，支持 #/##/###、列表、粗体、链接）" value={translation.body_markdown} onChange={(v) => setTranslation({ ...translation, body_markdown: v })} rows={12} />
+      <Area label={t.sponsorImages} value={translation.sponsor_images} onChange={(v) => setTranslation({ ...translation, sponsor_images: v })} rows={3} placeholder={t.sponsorImagesPlaceholder} />
+      <Area label={t.metaDescription} value={translation.meta_description} onChange={(v) => setTranslation({ ...translation, meta_description: v })} rows={2} hint={t.metaDescriptionHint} />
+      <Area label={t.bodyMarkdown} value={translation.body_markdown} onChange={(v) => setTranslation({ ...translation, body_markdown: v })} rows={12} />
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="关键词（逗号分隔，1–10 个）" value={translation.keywords} onChange={(v) => setTranslation({ ...translation, keywords: v })} />
-        <Field label="长尾词（逗号分隔，不超过 10 个）" value={translation.longtail} onChange={(v) => setTranslation({ ...translation, longtail: v })} />
+        <Field label={t.keywords} value={translation.keywords} onChange={(v) => setTranslation({ ...translation, keywords: v })} />
+        <Field label={t.longtail} value={translation.longtail} onChange={(v) => setTranslation({ ...translation, longtail: v })} />
       </div>
-      <Area label="搜索意图" value={translation.search_intent} onChange={(v) => setTranslation({ ...translation, search_intent: v })} rows={2} />
-      <Area label="FAQ" value={translation.faq} onChange={(v) => setTranslation({ ...translation, faq: v })} rows={5} hint={faqHelp} />
+      <Area label={t.searchIntent} value={translation.search_intent} onChange={(v) => setTranslation({ ...translation, search_intent: v })} rows={2} />
+      <Area label="FAQ" value={translation.faq} onChange={(v) => setTranslation({ ...translation, faq: v })} rows={5} hint={t.faqHint} />
       <div className="grid gap-4 sm:grid-cols-2">
-        <Area label="内链（每行：文案|站内路径）" value={translation.internal_links} onChange={(v) => setTranslation({ ...translation, internal_links: v })} rows={3} />
-        <Area label="外链来源（每行：标题|https://…）" value={translation.external_sources} onChange={(v) => setTranslation({ ...translation, external_sources: v })} rows={3} />
+        <Area label={t.internalLinks} value={translation.internal_links} onChange={(v) => setTranslation({ ...translation, internal_links: v })} rows={3} />
+        <Area label={t.externalSources} value={translation.external_sources} onChange={(v) => setTranslation({ ...translation, external_sources: v })} rows={3} />
       </div>
-      <p className="text-xs text-zinc-500">编辑页切换语言将丢弃当前语言未保存的修改，切换时会先弹出确认；新建页切换语言只切换当前填写语言，不会丢弃内容。</p>
+      <p className="text-xs text-zinc-500">{t.localeSwitchNote}</p>
     </div>
   );
 }

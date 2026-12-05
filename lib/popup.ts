@@ -19,6 +19,7 @@
  *   回退到旧的单行查询（见 getPopupAd / upsertPopupAd 的 catch 分支）；
  *   迁移应用后各处走 locale 列。旧库回退分支可在全量部署后删除。
  */
+import { isAdsEnabled } from "./ads";
 import { sha256Hex } from "./auth";
 import { nowIso, type D1Like } from "./d1";
 import { isLocale, LOCALES, type Locale } from "./i18n";
@@ -102,6 +103,35 @@ export function dayStr(d = new Date()): string {
 
 export async function viewerHash(ip: string, ua: string): Promise<string> {
   return sha256Hex(`${ip}||${ua}`);
+}
+
+/**
+ * 浏览器侧 viewer token 的哈希（2026-12-01 悬浮条/弹窗挂载修复）：
+ * 与 viewerHash(ip, ua) 分属不同命名空间（前缀 `viewer||`），两者永不
+ * 碰撞。客户端在 localStorage + Cookie 里持久化一个随机 UUID（见
+ * lib/floating-ad.ts getOrCreateViewerToken），同一浏览器每次请求带
+ * 同一个 token；不同浏览器即使共用出口 IP（云端浏览器、NAT、CGNAT、
+ * 办公室网络）也不会被算成同一个 viewer。
+ * 频控规则本身不变（仍每天 1 次 / 每周 1 次，按 viewer 计）；只修
+ * viewer 的识别方式，不改频次上限、不改弹窗全站规则。
+ */
+export async function viewerTokenHash(token: string): Promise<string> {
+  return sha256Hex(`viewer||${token}`);
+}
+
+/**
+ * 本次请求的 viewer 哈希：优先用客户端传来的 viewer token（共享出口 IP
+ * 下各浏览器互不干扰）；未传 token 时回退到 IP+UA（老客户端 / 直接调
+ * 接口的兼容行为）。token 只存哈希，不存原始值。
+ */
+export async function viewerHashForRequest(
+  ip: string,
+  ua: string,
+  viewerToken?: string | null,
+): Promise<string> {
+  const token = (viewerToken ?? "").trim();
+  if (token) return viewerTokenHash(token);
+  return viewerHash(ip, ua);
 }
 
 /**
@@ -198,9 +228,13 @@ export async function hasShownRecently(
   today = dayStr(),
 ): Promise<boolean> {
   if (frequency === "session") return false;
+  // week 窗口从 today 派生（不用 Date.now()），与注入的 today 口径一致；
+  // 生产调用 today 即当天，与旧行为同一天。
   const since =
     frequency === "week"
-      ? new Date(Date.now() - 6 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+      ? new Date(new Date(`${today}T00:00:00.000Z`).getTime() - 6 * 24 * 60 * 60 * 1000)
+          .toISOString()
+          .slice(0, 10)
       : today;
   const row = await db
     .prepare(
@@ -216,16 +250,21 @@ export async function hasShownRecently(
  * 再取不到时默认 en（根路径不带语言信息时不猜中文，宁可不弹中文广告）。 */
 export async function resolveServe(
   db: D1Like,
-  opts: { pathname: string; device: string; ip: string; ua: string; locale?: string; now?: Date },
+  opts: { pathname: string; device: string; ip: string; ua: string; locale?: string; now?: Date; viewerToken?: string },
 ): Promise<{ ad: PopupServeAd | null; reason: string }> {
+  // 广告总开关关闭时不弹（2026-12-03 用户令，全站广告全关）。
+  if (!isAdsEnabled()) return { ad: null, reason: "ads_disabled" };
+  const now = opts.now ?? new Date();
   const locale = opts.locale ?? localeFromPathname(opts.pathname) ?? "en";
-  const ad = await getPopupAdForDay(db, locale, opts.now ?? new Date());
+  const ad = await getPopupAdForDay(db, locale, now);
   if (!ad) return { ad: null, reason: "no_ad" };
-  if (!isWithinSchedule(ad, opts.now ?? new Date())) return { ad: null, reason: "disabled_or_out_of_schedule" };
+  if (!isWithinSchedule(ad, now)) return { ad: null, reason: "disabled_or_out_of_schedule" };
   if (!matchesPage(ad, opts.pathname)) return { ad: null, reason: "page_mismatch" };
   if (!matchesDevice(ad, opts.device)) return { ad: null, reason: "device_mismatch" };
-  const hash = await viewerHash(opts.ip, opts.ua);
-  if (await hasShownRecently(db, ad.id, hash, ad.frequency)) {
+  const hash = await viewerHashForRequest(opts.ip, opts.ua, opts.viewerToken);
+  // 频控日期与轮换/排期共用同一个 now（注入的 now 须全程生效，见
+  // ad-viewer-token 测试；生产不传 now 时即当天，与旧行为一致）。
+  if (await hasShownRecently(db, ad.id, hash, ad.frequency, dayStr(now))) {
     return { ad: null, reason: "frequency_limited" };
   }
   return {
@@ -258,7 +297,7 @@ export async function resolveServe(
  */
 export async function resolveFloatingBarGate(
   db: D1Like,
-  opts: { pathname: string; device: string; ip: string; ua: string; locale?: string },
+  opts: { pathname: string; device: string; ip: string; ua: string; locale?: string; viewerToken?: string },
 ): Promise<{ popupWillShow: boolean; popupReason: string }> {
   const { ad, reason } = await resolveServe(db, opts);
   return { popupWillShow: ad !== null, popupReason: reason };
@@ -402,6 +441,21 @@ function asOptIso(v: unknown): string | null {
   return Number.isNaN(d.getTime()) ? null : d.toISOString();
 }
 
+/**
+ * 素材地址口径（与后台 popup 页一致）：http(s) 外链，或以 / 开头的站内路径
+ *（如 /articles/….svg，与平台 Logo 地址口径一致；// 开头的协议相对地址不算，
+ * 防止借站内路径之名跳到外站）。target_url 仍只认 http(s)，与页面指引一致。
+ */
+export function isHttpUrlOrSitePath(v: string): boolean {
+  if (v.startsWith("/") && !v.startsWith("//")) return true;
+  try {
+    const u = new URL(v);
+    return u.protocol === "http:" || u.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
 /** 校验后台 PUT 的弹窗字段；非法值返回错误信息（调用方转 400）。 */
 export function validatePopupInput(body: unknown): { value: PopupInput } | { error: string } {
   if (!body || typeof body !== "object" || Array.isArray(body)) {
@@ -426,12 +480,7 @@ export function validatePopupInput(body: unknown): { value: PopupInput } | { err
   }
   const imageUrl = asStr(b.image_url);
   if (imageUrl) {
-    try {
-      const u = new URL(imageUrl);
-      if (u.protocol !== "http:" && u.protocol !== "https:") return { error: "素材须为 http(s) 地址" };
-    } catch {
-      return { error: "素材地址格式不正确" };
-    }
+    if (!isHttpUrlOrSitePath(imageUrl)) return { error: "素材须为 http(s) 地址或以 / 开头的站内路径" };
   }
   const position = asStr(b.position) || "bottom-right";
   if (!(POSITIONS as string[]).includes(position)) return { error: "position 须为 center 或 bottom-right" };

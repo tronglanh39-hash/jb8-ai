@@ -168,16 +168,16 @@ export const UPDATE_CHANNELS = [
   { value: "x", label: "X" },
   { value: "telegram", label: "Telegram" },
   { value: "youtube", label: "YouTube" },
-  { value: "blog", label: "博客" },
+  { value: "blog", label: "Blog" },
   { value: "discord", label: "Discord" },
   { value: "medium", label: "Medium" },
   { value: "reddit", label: "Reddit" },
-  { value: "other", label: "其他" },
+  { value: "other", label: "Other" },
 ] as const;
 
 export const UPDATE_KINDS = [
-  { value: "official", label: "官方动态" },
-  { value: "hot", label: "热帖" },
+  { value: "official", label: "Official" },
+  { value: "hot", label: "Hot post" },
 ] as const;
 
 export const UPDATE_MODULES = [

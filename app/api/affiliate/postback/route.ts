@@ -8,11 +8,12 @@
  * 规则：
  * - 按 click_id 找到原点击行并推进状态（click → register → conversion），
  *   同一事件重复回传去重，不重复计；click_id 不存在时返回 404，不凭空建转化。
- * - 签名校验仅当服务端配置了 AFFILIATE_POSTBACK_SECRET 时执行：
- *   签名 = HMAC-SHA256(secret, `${click_id}|${event_type}|${amount}|${currency}`)
- *   （十六进制小写），校验失败返回 401，不记录。
- * - 未提供密钥时不校验签名，记录 status='pending'，并在响应中标注
- *   “签名未校验”。点击绝不被当作注册/收入。
+ * - 服务端未配置 AFFILIATE_POSTBACK_SECRET 时拒绝回传（503，不记录）：
+ *   此前 fail-open（无签名记 pending）可被匿名伪造任意金额转化，违反
+ *   “Affiliate 结算数据严格真实”红线。
+ * - 已配置时签名校验：签名 = HMAC-SHA256(secret, `${click_id}|${event_type}|${amount}|${currency}`)
+ *   （十六进制小写），缺签名或校验失败返回 401，不记录；通过记 status='confirmed'。
+ * - 点击绝不被当作注册/收入。
  */
 import { NextResponse } from "next/server";
 import { apiFail } from "@/lib/api-errors";
@@ -58,6 +59,11 @@ export async function POST(request: Request) {
 
   const secret = process.env.AFFILIATE_POSTBACK_SECRET;
   const secretConfigured = Boolean(secret);
+  if (!secretConfigured) {
+    // 未配置回传密钥时拒绝写入（不记录）：fail-open 下匿名 POST 任意
+    // amount 即可伪造转化（click_id 可自取），违反结算真实红线。
+    return apiFail("POSTBACK_NOT_CONFIGURED", "回传密钥未配置，暂不接受回传", 503, { signature_verified: false });
+  }
   const providedSig =
     request.headers.get("x-affiliate-signature") ??
     (typeof sig === "string" ? sig : typeof signature === "string" ? signature : "");

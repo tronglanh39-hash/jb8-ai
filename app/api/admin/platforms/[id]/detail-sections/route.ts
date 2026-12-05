@@ -92,7 +92,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
  * 行 id 沿用 D 组种子约定 ds-{slug}-{section}-{locale}，保证幂等。
  */
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
-  const g = await guard("platforms");
+  const g = await guard("platforms", "write");
   if ("res" in g) return g.res;
   const { id } = await ctx.params;
   const { db, user } = g;

@@ -4,6 +4,13 @@
    与 [data-logo-animation="off"] 开关（与 globals.css 口径一致）。 */
 
 @media (prefers-reduced-motion: no-preference) {
+  /* 发光 lockup 呼吸（2026-12-04 视觉修复）：3.2 秒缩放 + 明暗起伏，克制可见。
+     放 img 上（transform + brightness，不外溢、不被 .logo-shine 的 overflow
+     裁切；与点击点亮 .logo-lit 的 span 级辉光不冲突，各在不同元素上）。 */
+  .logo-lockup-breathe {
+    animation: logo-lockup-breathe 3.2s ease-in-out infinite;
+  }
+
   /* 点亮：紫色辉光增强 + 卫星加速（与 .logo-glow 的径向辉光同色系） */
   .logo-lit {
     filter: drop-shadow(0 0 10px rgb(124 196 255 / 0.6))
@@ -48,9 +55,26 @@
   }
 }
 
+/* 发光 lockup 呼吸：缩放 1→1.02 + 明亮 1→1.12，3.2 秒一周期（见上）。 */
+@keyframes logo-lockup-breathe {
+  0%,
+  100% {
+    transform: scale(1);
+    filter: brightness(1);
+  }
+  50% {
+    transform: scale(1.02);
+    filter: brightness(1.12);
+  }
+}
+
 /* 动效关闭开关：点亮辉光与光泽扫过均禁用（优先级高于悬停规则） */
 [data-logo-animation="off"] .logo-lit {
   filter: none;
+}
+
+[data-logo-animation="off"] .logo-lockup-breathe {
+  animation: none;
 }
 
 [data-logo-animation="off"] .logo-lit .logo-spin {

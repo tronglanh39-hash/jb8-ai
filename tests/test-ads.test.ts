@@ -6,9 +6,10 @@
  *（全设备可投）、弹窗一条
  *（延迟 5 秒、每天 1 次、关闭后当天不再展示）、种子 SQL 幂等重放。
  */
-import { describe, expect, it, vi, beforeAll } from "vitest";
+import { describe, expect, it, vi, beforeAll, beforeEach, afterEach } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
+import { setAdsEnabled } from "@/lib/ads";
 
 vi.mock("@opennextjs/cloudflare", async () => {
   const m = await import("./fake-d1");
@@ -25,6 +26,10 @@ const apply = (file: string) =>
   db.exec(fs.readFileSync(path.join(process.cwd(), "database", file), "utf8"));
 
 describe("测试广告投放（内存 D1 实测）", () => {
+  // 广告总开关默认关闭（2026-12-03）：投放逻辑测试须显式开启，用完关回；
+  // 开关本身的默认关闭行为由 tests/ads-shutdown.test.ts 断言。
+  beforeEach(() => setAdsEnabled(true));
+  afterEach(() => setAdsEnabled(false));
   beforeAll(async () => {
     apply("migration-003-v38.sql");
     apply("migration-007-locale-columns.sql");

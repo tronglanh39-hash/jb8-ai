@@ -21,8 +21,12 @@
  *   当日计数，达上限不请求、不展示；条首次可见时计数加 1，次日归零）。
  * - 不挡操作：键盘打开（visualViewport < innerHeight × 0.75，focusin /
  *   focusout 备用）时隐藏、关闭后恢复；横屏视口高度 < 500px 时隐藏；
- *   条可见时渲染页面底部补偿 spacer（高 = --jb8-floating-bar-h + 安全区），
- *   使页尾内容不被横条盖住；viewport-fit=cover 见 app/layout.tsx。
+ *   条可见时在文档末尾渲染 .floating-ad-spacer 占位（高 = 条高 + 底偏移
+ *   + 安全区，见 globals.css），使页尾内容能滚动到横条上方、不被盖住；
+ *   横条隐藏/收起/关闭时不渲染，不留永久空白。占位 div 是 in-flow 内容，
+ *   1:1 扩展滚动区；html padding-bottom 不用——2026-12-02 Playwright
+ *   实测其在 Chromium 下不扩展滚动区（160px 时 scrollHeight 变化为 0），
+ *   是本次遮挡的根因；viewport-fit=cover 见三根布局（[locale]/admin/(root)）。
  * - 互斥：本组件只在 DeferredExtras 判定为 floating 会话时才挂载；
  *   弹窗符合展示条件时本组件根本不挂载，同一会话只出现一种。
  */
@@ -137,38 +141,54 @@ export default function FloatingAdClient({
     // 每日每用户上限（2026-11-30 第二阶段）：当日已达上限不请求、不展示。
     if (readShownCount() >= freqCap) return;
     let cancelled = false;
+    let controller: AbortController | null = null;
+    let timer: number | null = null;
+    let retryTimer: number | null = null;
     const device: "mobile" | "desktop" = window.innerWidth < 768 ? "mobile" : "desktop";
     deviceRef.current = device;
     const locale = localeFromPath(pathname ?? "/") ?? document.documentElement.lang ?? "en";
     localeRef.current = locale;
-    const controller = new AbortController();
-    const timer = window.setTimeout(() => controller.abort(), FLOATING_AD_SERVE_TIMEOUT_MS);
-    fetch(buildServeUrl(locale, device), { signal: controller.signal })
-      .then((r) => r.json())
-      .then((j: { ok: boolean; ad?: ServedAdJson | null }) => {
-        if (cancelled || !j.ok || !j.ad) return;
-        setAd({
-          creativeId: j.ad.creativeId,
-          campaignId: j.ad.campaignId,
-          title: j.ad.title,
-          body: j.ad.body ?? "",
-          imageUrl: j.ad.imageUrl ?? "",
-          targetUrl: j.ad.targetUrl,
-          advertiser: j.ad.advertiser ?? "",
+    // 投放查询失败时重试一次（2026-12-01 挂载修复）：单次网络抖动/边缘冷
+    // 启动不应让整页永久无浮条；重试仍失败才放弃（不展示、不报错）。
+    const load = (attempt: number) => {
+      if (cancelled) return;
+      controller = new AbortController();
+      timer = window.setTimeout(() => controller?.abort(), FLOATING_AD_SERVE_TIMEOUT_MS);
+      fetch(buildServeUrl(locale, device), { signal: controller.signal })
+        .then((r) => r.json())
+        .then((j: { ok: boolean; ad?: ServedAdJson | null }) => {
+          if (cancelled || !j.ok || !j.ad) return;
+          setAd({
+            creativeId: j.ad.creativeId,
+            campaignId: j.ad.campaignId,
+            title: j.ad.title,
+            body: j.ad.body ?? "",
+            imageUrl: j.ad.imageUrl ?? "",
+            targetUrl: j.ad.targetUrl,
+            advertiser: j.ad.advertiser ?? "",
+          });
+        })
+        .catch((err: unknown) => {
+          // 投放查询失败时不展示、不报错打扰用户；超时输出诊断以便定位触发失败。
+          if (cancelled) return;
+          if (attempt === 0) {
+            retryTimer = window.setTimeout(() => load(1), 1000);
+            return;
+          }
+          if (err instanceof Error && err.name === "AbortError") {
+            console.warn("[jb8 ads] floating ad serve timeout");
+          }
+        })
+        .finally(() => {
+          if (timer) window.clearTimeout(timer);
         });
-      })
-      .catch((err: unknown) => {
-        // 投放查询失败时不展示、不报错打扰用户；超时输出诊断以便定位触发失败。
-        if (cancelled) return;
-        if (err instanceof Error && err.name === "AbortError") {
-          console.warn("[jb8 ads] floating ad serve timeout");
-        }
-      })
-      .finally(() => window.clearTimeout(timer));
+    };
+    load(0);
     return () => {
       cancelled = true;
-      window.clearTimeout(timer);
-      controller.abort();
+      if (timer) window.clearTimeout(timer);
+      if (retryTimer) window.clearTimeout(retryTimer);
+      controller?.abort();
     };
   }, [pathname, days, freqCap]);
 
@@ -265,6 +285,15 @@ export default function FloatingAdClient({
     };
   }, []);
 
+  // ⑥ 文档末尾补偿占位（2026-12-02 悬浮条遮挡修复）：横条可见时在文档末尾
+  // 渲染 .floating-ad-spacer（高 = 条高 + 底偏移 + 安全区，见 globals.css），
+  // 使页尾内容能滚动到横条上方；横条隐藏/收起/关闭时不渲染，不留永久空白。
+  // 呈现层改动：出现时机、关闭记忆、收起、频控、弹窗互斥一律不动。
+  // 注意：此处不用 html padding-bottom——Playwright 实测
+  // 其在 Chromium 下不扩展滚动区（160px 时 scrollHeight 变化为 0），
+  // 2026-12-01 走查改用 padding 的版本因此仍遮挡页尾 16–20px。
+  const shown = Boolean(ad && visible && !collapsed && !keyboardOpen && !shortLandscape);
+
   const close = useCallback(() => {
     if (!ad) return;
     dismissedThisSession = true;
@@ -317,15 +346,9 @@ export default function FloatingAdClient({
         onExpand={() => setCollapsed(false)}
         onCtaClick={onCtaClick}
       />
-      {/*
-        页面底部补偿（§6.4）：横条/浮钮可见时，页尾留出横条高 + 安全区，
-        使页脚内容不被固定横条盖住。横条隐藏（键盘/横屏/关闭）时不留白。
-        只在 DeferredExtras 挂载点后渲染，随页面滚动到底部才起作用。
-      */}
-      <div
-        aria-hidden="true"
-        style={{ height: "calc(var(--jb8-floating-bar-h, 60px) + env(safe-area-inset-bottom, 0px))" }}
-      />
+      {/* 底部补偿占位：仅条展开可见时渲染（收起只剩 44px 浮钮时不留白）；
+          DeferredExtras 挂在 Footer 之后，故本 div 落在文档最末。 */}
+      {shown ? <div aria-hidden="true" className="floating-ad-spacer" /> : null}
     </>
   );
 }

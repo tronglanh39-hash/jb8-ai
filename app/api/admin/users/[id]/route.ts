@@ -1,5 +1,6 @@
 import { guard, guardSuperAdmin, ok, fail, parseBody, asStr, strongPassword, nowIso, audit } from '../../_lib';
 import { hashPassword } from "@/lib/auth";
+import { revokeAllSessions } from "@/lib/mfa";
 
 export const dynamic = "force-dynamic";
 
@@ -57,8 +58,14 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
   if (Object.keys(patch).length === 0) return fail("VALIDATION", "没有可更新的字段", 400);
   patch.updated_at = nowIso();
   await db.prepare(`UPDATE admin_users SET ${Object.keys(patch).map((k) => `${k} = ?`).join(", ")} WHERE id = ?`).bind(...Object.values(patch), id).run();
+  // 改密码后吊销该账号全部会话（含正在用的）：被盗会话不再有最长 7 天有效期，
+  // 与 DELETE / mfa/revoke 的处理一致；改自己密码时自己也须重新登录。
+  let revokedSessions = 0;
+  if (patch.password_hash !== undefined) {
+    revokedSessions = await revokeAllSessions(db, id);
+  }
   const after = await db.prepare("SELECT id, email, display_name, role, status, created_at, updated_at, last_login_at FROM admin_users WHERE id = ?").bind(id).first<Record<string, unknown>>();
-  await audit(db, user, "admin_user.update", "admin_users", id, before, { role: patch.role ?? before.role, status: patch.status ?? before.status }, req);
+  await audit(db, user, "admin_user.update", "admin_users", id, before, { role: patch.role ?? before.role, status: patch.status ?? before.status, ...(patch.password_hash !== undefined ? { passwordChanged: true, revokedSessions } : {}) }, req);
   return ok(after);
 }
 

@@ -4,7 +4,9 @@
  */
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/d1";
-import { doCheckin, getCheckinStatus, getSessionUser, isUserBanned } from "@/lib/community";
+import { doCheckin, isUserBanned } from "@/lib/community";
+import { getCheckinStatus } from "@/lib/user-points";
+import { getSessionUser } from "@/lib/user-auth";
 
 export const dynamic = "force-dynamic";
 

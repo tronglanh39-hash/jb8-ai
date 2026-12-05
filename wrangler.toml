@@ -22,11 +22,29 @@ name = "jb8-ai"
 compatibility_date = "2026-11-01"
 compatibility_flags = ["nodejs_compat", "global_fetch_strictly_public"]
 
-main = ".open-next/worker.js"
+main = "worker-entry.mjs"
+
+# Cloudflare Cron Trigger：originality-scan（每 30 分钟）+ cex-reserves
+#（每日 02:00 UTC = 10:00 CST，轻采集）。
+# 注意：opennextjs-cloudflare 生成的 `.open-next/worker.js` 没有 scheduled
+# 处理器且每次构建都会被模板覆盖，故 main 指到仓库内的 worker-entry.mjs，
+# 由它 re-export 生成 worker 并挂 scheduled 处理器（lib/worker-scheduled.ts，
+# 直接调函数）。cex-reserves 于 2026-12-04 接线：瘦身后每家只拉 /tvl（约
+# 18 字节），5 家共 88 字节，Worker 免费计划 CPU 10ms 内可跑完（旧全量路径
+# 约 250MB、两次 POST 均 503 error 1102，已弃用）；30D 净流入 Worker 内无
+# 值，须 VM 侧全量补（见检查点 data-files/cex-reserves-slim-20261204/）。
+[triggers]
+crons = ["*/30 * * * *", "0 2 * * *"]
 
 [assets]
 binding = "ASSETS"
 directory = ".open-next/assets"
+
+# Workers 可观测性（修法 A 2026-12-04）：DO 再验证的 debug/error 日志
+#（Revalidating / failed after 6 retries）须进 Workers Logs，否则下次卡住
+# 时无日志可查；Dashboard → Workers → jb8-ai → Logs 可搜。
+[observability]
+enabled = true
 
 # OpenNext 增量缓存的自引用服务绑定（模板默认值，无需额外资源）。
 [[services]]
@@ -40,6 +58,13 @@ binding = "DB"
 database_name = "jb8-ai"
 database_id = "31ac45d1-16c7-4019-9e15-c8cfbe007b0f"
 
+# Cloudflare Workers AI（平台动态自动翻译，迁移 080，2026-12-03）：
+# 模型 @cf/meta/m2m100-1.2b，绑定名 AI，供 lib/workers-ai.ts 读取。
+# 免费计划含 10,000 Neurons/天；满量约 1,100 Neurons/天，约 $0.02/天，
+# 无需付费计划（2026-12-03 实测 REST API 三组语对均 200）。
+[ai]
+binding = "AI"
+
 # Cloudflare R2：图片上传存储（A 组，2026-11-28，migration-042）。
 # Bucket 名 jb8-ai-uploads；绑定名 UPLOADS，供 lib/uploads.ts 读取。
 # 注意：桶须先在 Dashboard 启用 R2 后创建（账号未启用时 API 报 403/10042，
@@ -50,9 +75,41 @@ database_id = "31ac45d1-16c7-4019-9e15-c8cfbe007b0f"
 binding = "UPLOADS"
 bucket_name = "jb8-ai-uploads"
 
+# OpenNext R2 增量缓存（页面缓存 2026-12-01，page-cache lane）：
+# 桶 jb8-ai-opennext-cache 已建（2026-12-01）；open-next.config.ts 的
+# r2IncrementalCache 读它。没有这个绑定时增量缓存回退 dummy，revalidate=60
+# 的页面每请求全量重渲染（首页 TTFB 约 1.6s 的根因之一）。
+[[r2_buckets]]
+binding = "NEXT_INC_CACHE_R2_BUCKET"
+bucket_name = "jb8-ai-opennext-cache"
+
+# OpenNext DO 队列（页面缓存 2026-12-01）：过期命中时后台重验证。
+# DOQueueHandler 由 Worker 模板无条件导出（无需改代码）；本绑定 + 下方
+# [[migrations]] 让该类在部署时注册。只开 R2 不开队列会在首次过期命中
+# 时抛错（dummy 队列的 send() 会 throw）。
+[[durable_objects.bindings]]
+name = "NEXT_CACHE_DO_QUEUE"
+class_name = "DOQueueHandler"
+
+# OpenNext D1 标签缓存（页面缓存 2026-12-01）：revalidatePath /
+# revalidateTag 的失效记录写 D1 的 revalidations 表（迁移 069）。
+# 复用运营库 jb8-ai（与 DB 同库、不同绑定名），不另建库。
+[[d1_databases]]
+binding = "NEXT_TAG_CACHE_D1"
+database_name = "jb8-ai"
+database_id = "31ac45d1-16c7-4019-9e15-c8cfbe007b0f"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["DOQueueHandler"]
+
 [vars]
 # 首次部署后改成实际的 workers.dev 地址并重新部署。
 NEXT_PUBLIC_SITE_URL = "https://jb8-ai.tronglanh39.workers.dev"
+# OpenNext DO 队列再验证超时（修法 A 2026-12-04）：DO 默认 10 秒，首页重渲染
+# 实测 14.6–16.3 秒，每次必被掐断、6 次重试丢弃、冻结 3 小时以上；抬到 30 秒
+#（Worker 单次调用墙钟上限），让再验证跑完。渲染超 30 秒会被平台掐断，再高无意义。
+NEXT_CACHE_DO_QUEUE_REVALIDATION_TIMEOUT_MS = "30000"
 # NEXT_PUBLIC_SUPABASE_URL = "https://<project>.supabase.co"
 # NEXT_PUBLIC_SUPABASE_ANON_KEY = "<anon key>"
 # ETH_RPC_URL = "https://ethereum.publicnode.com"

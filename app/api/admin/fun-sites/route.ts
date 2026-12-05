@@ -33,7 +33,7 @@ export async function GET(req: Request) {
 
 /** POST /api/admin/fun-sites — 管理员新增趣站（默认 pending，须审核后才公开）。 */
 export async function POST(req: Request) {
-  const g = await guard("fun_sites");
+  const g = await guard("fun_sites", "write");
   if ("res" in g) return g.res;
   const body = await parseBody(req);
   if (!body) return fail("VALIDATION", "请求体须为 JSON 对象", 400);

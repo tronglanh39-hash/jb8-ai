@@ -11,10 +11,18 @@
  */
 import { cookies } from "next/headers";
 import { getDb, newId, nowIso, type D1Like } from "./d1";
-import { ROLE_PERMISSIONS, type AdminRole } from "./role-permissions";
+import {
+  ROLE_PERMISSIONS,
+  codeMatrix,
+  codeRoleToMatrix,
+  type AdminRole,
+  type MatrixCell,
+  type RoleMatrix,
+} from "./role-permissions";
 
 export type { AdminRole };
 export { ROLE_PERMISSIONS };
+export type { MatrixCell, RoleMatrix };
 
 export interface AdminUser {
   id: string;
@@ -91,15 +99,89 @@ export async function getSessionUser(db: D1Like, token: string | null | undefine
   return user;
 }
 
-export async function requireAdmin(permission?: string): Promise<{ db: D1Like; user: AdminUser } | { error: string; status: number }> {
+/**
+ * 角色权限矩阵（迁移 068，D1 role_permissions 表）：
+ * - 表存在且有行 → 以库为准（后台改完下一请求即生效）；
+ * - 表不存在（迁移未应用）或全表 0 行（种子未跑）→ 回退代码矩阵；
+ * - 某角色 0 行但其他角色有行 → 该角色 genuinely 无权限，不回退
+ *   （否则后台清空某角色权限后会被代码矩阵“复活”）。
+ * 读库失败（表不存在时查询抛错）同样回退代码矩阵，永不因矩阵缺失而 500。
+ */
+export async function getRoleMatrix(
+  db: D1Like,
+  role: AdminRole,
+): Promise<{ matrix: Record<string, MatrixCell>; source: "db" | "code" }> {
+  try {
+    const { results } = await db
+      .prepare("SELECT module, can_read, can_write FROM role_permissions WHERE role = ?")
+      .bind(role)
+      .all<{ module: string; can_read: number; can_write: number }>();
+    if (results.length > 0) {
+      const matrix: Record<string, MatrixCell> = {};
+      for (const r of results) {
+        matrix[r.module] = { read: r.can_read === 1, write: r.can_write === 1 };
+      }
+      return { matrix, source: "db" };
+    }
+    const total = await db
+      .prepare("SELECT COUNT(*) AS n FROM role_permissions")
+      .first<{ n: number }>();
+    if ((total?.n ?? 0) === 0) return { matrix: codeRoleToMatrix(role), source: "code" };
+    const empty: Record<string, MatrixCell> = {};
+    return { matrix: empty, source: "db" };
+  } catch {
+    return { matrix: codeRoleToMatrix(role), source: "code" };
+  }
+}
+
+/** 全角色矩阵（后台编辑页 / 审计日志页用）：按角色逐行取，来源取“库/代码”中较弱的一方。 */
+export async function getFullMatrix(db: D1Like): Promise<{ matrix: RoleMatrix; source: "db" | "code" }> {
+  const matrix = {} as RoleMatrix;
+  let source: "db" | "code" = "db";
+  for (const role of Object.keys(ROLE_PERMISSIONS) as AdminRole[]) {
+    const r = await getRoleMatrix(db, role);
+    matrix[role] = r.matrix;
+    if (r.source === "code") source = "code";
+  }
+  // 补全：库模式下各行只含表里有的模块，缺的模块补“无权限”，保证 5×12 完整。
+  const full = codeMatrix();
+  for (const role of Object.keys(ROLE_PERMISSIONS) as AdminRole[]) {
+    for (const mod of Object.keys(full[role])) {
+      matrix[role][mod] = matrix[role][mod] ?? { read: false, write: false };
+    }
+  }
+  return { matrix, source };
+}
+
+/** 代码矩阵判定（回退路径）：与迁移前的 requireAdmin 语义一致。 */
+function codeAllows(role: AdminRole, module: string, action: "read" | "write"): boolean {
+  const perms = ROLE_PERMISSIONS[role] ?? [];
+  if (perms.includes("*")) return true;
+  if (action === "write") return perms.includes(module);
+  return perms.includes(module) || perms.includes(`${module}:read`);
+}
+
+export async function requireAdmin(
+  permission?: string,
+  action: "read" | "write" = "read",
+): Promise<{ db: D1Like; user: AdminUser } | { error: string; status: number }> {
   const db = getDb();
   if (!db) return { error: "数据库未接通", status: 503 };
   const store = await cookies();
   const user = await getSessionUser(db, store.get(SESSION_COOKIE)?.value);
   if (!user) return { error: "未登录", status: 401 };
   if (permission) {
-    const perms = ROLE_PERMISSIONS[user.role] ?? [];
-    if (!perms.includes("*") && !perms.includes(permission) && !perms.includes(`${permission}:read`)) {
+    // "audit:read" 这类后缀显式指定读动作；无后缀时用 action 参数（默认读，与现行语义一致）。
+    const [module, suffix] = permission.split(":");
+    const effectiveAction = suffix === "read" ? "read" : action;
+    const { matrix, source } = await getRoleMatrix(db, user.role);
+    const allowed =
+      source === "code"
+        ? codeAllows(user.role, module, effectiveAction)
+        : effectiveAction === "write"
+          ? matrix[module]?.write === true
+          : matrix[module]?.read === true;
+    if (!allowed) {
       return { error: "无权操作该模块", status: 403 };
     }
   }

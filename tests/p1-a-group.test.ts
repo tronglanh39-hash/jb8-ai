@@ -72,16 +72,17 @@ describe("A-2：分类页排序（评分 → sort_order → 评价数，用户�
 });
 
 describe("A-3：榜单最小样本阈值", () => {
-  it("阈值常量为 10；<10 不可展示，>=10 可展示", async () => {
+  it("阈值常量为 3；<3 不可展示，>=3 可展示", async () => {
     const { LEADERBOARD_MIN_CLICKS_TO_SHOW, isLeaderboardClickVisible } = await import("@/lib/leaderboard");
-    expect(LEADERBOARD_MIN_CLICKS_TO_SHOW).toBe(10);
-    expect(isLeaderboardClickVisible(6)).toBe(false);
-    expect(isLeaderboardClickVisible(9)).toBe(false);
-    expect(isLeaderboardClickVisible(10)).toBe(true);
+    expect(LEADERBOARD_MIN_CLICKS_TO_SHOW).toBe(3);
+    expect(isLeaderboardClickVisible(2)).toBe(false);
+    expect(isLeaderboardClickVisible(3)).toBe(true);
+    expect(isLeaderboardClickVisible(7)).toBe(true);
+    expect(isLeaderboardClickVisible(9)).toBe(true);
     expect(isLeaderboardClickVisible(1021)).toBe(true);
   });
 
-  it("Leaderboard 渲染：小样本行隐藏数字（只显示排名 + 占位），达标行显示数字", async () => {
+  it("Leaderboard 渲染：小样本行隐藏数字（只显示排名 + 占位），达标行显示数字；最大点击 <10 时下方显示小样本说明", async () => {
     const { renderToStaticMarkup } = await import("react-dom/server");
     const { createElement } = await import("react");
     const { default: Leaderboard } = await import("@/components/Leaderboard");
@@ -99,26 +100,71 @@ describe("A-3：榜单最小样本阈值", () => {
       rankUp: "Up {count}",
       rankDown: "Down {count}",
       smallSample: "Sample too small to show",
+      smallSampleNote: "Click sample is still small — numbers are for reference only.",
     };
+    // 生产周榜口径：BC.GAME 7、Shuffle 5、Stake 2。
     const html = renderToStaticMarkup(
       createElement(Leaderboard, {
         locale: "en",
         initialItems: [
-          { slug: "stake", name: "Stake", clicks: 6 },
-          { slug: "bc-game", name: "BC.GAME", clicks: 12 },
+          { slug: "bc-game", name: "BC.GAME", clicks: 7 },
+          { slug: "shuffle", name: "Shuffle", clicks: 5 },
+          { slug: "stake", name: "Stake", clicks: 2 },
         ],
         initialRange: "week",
         defaultRange: "week",
         strings,
       }),
     );
-    expect(html).toContain("Stake");
     expect(html).toContain("BC.GAME");
-    // 小样本行：数字 6 不出现，显示占位 + aria-label。
-    expect(html).not.toContain(">6<");
+    expect(html).toContain("Shuffle");
+    expect(html).toContain("Stake");
+    // 达标行：数字 7、5 出现。
+    expect(html).toContain(">7<");
+    expect(html).toContain(">5<");
+    // 小样本行：数字 2 只出现一次（第 2 名的排名），不作点击数显示；
+    // 显示占位 + aria-label。
+    expect(html.split(">2<").length - 1).toBe(1);
     expect(html).toContain("Sample too small to show");
-    // 达标行：数字 12 出现。
-    expect(html).toContain("12");
+    // 最大点击 7 < 10：榜单下方显示可见的小样本说明。
+    expect(html).toContain("Click sample is still small");
+  });
+
+  it("Leaderboard 渲染：最大点击 >=10 时不显示小样本说明", async () => {
+    const { renderToStaticMarkup } = await import("react-dom/server");
+    const { createElement } = await import("react");
+    const { default: Leaderboard } = await import("@/components/Leaderboard");
+    const strings = {
+      title: "Click Leaderboard",
+      rangeToday: "Today",
+      rangeWeek: "This week",
+      rangeMonth: "This month",
+      rangeAria: "Time range",
+      collapse: "Collapse",
+      expand: "Expand",
+      loading: "Loading…",
+      noData: "No data yet",
+      note: "Ranked by deduplicated clicks. Default range: {range}.",
+      rankUp: "Up {count}",
+      rankDown: "Down {count}",
+      smallSample: "Sample too small to show",
+      smallSampleNote: "Click sample is still small — numbers are for reference only.",
+    };
+    const html = renderToStaticMarkup(
+      createElement(Leaderboard, {
+        locale: "en",
+        initialItems: [
+          { slug: "bc-game", name: "BC.GAME", clicks: 12 },
+          { slug: "shuffle", name: "Shuffle", clicks: 5 },
+        ],
+        initialRange: "week",
+        defaultRange: "week",
+        strings,
+      }),
+    );
+    expect(html).toContain(">12<");
+    expect(html).toContain(">5<");
+    expect(html).not.toContain("Click sample is still small");
   });
 });
 
@@ -190,7 +236,8 @@ describe("P0 遗留 1 + A-1：PlatformCard 数字区", () => {
     expect(rated).toContain('aria-label="643 clicks"');
     expect(rated).toContain("4.5");
     expect(rated).not.toContain("Not enough reviews");
-  });
+    // 30s：用例内动态 import PlatformCard 组件，全量并行负载下转换偶超默认 5s，断言本身不变。
+  }, 30000);
 });
 
 describe("A-7 已作废（2026-11-30 用户纠正）：前台不再显示来源域名", () => {

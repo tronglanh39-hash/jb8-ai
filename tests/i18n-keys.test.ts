@@ -24,10 +24,17 @@ const readJson = (locale: string) =>
     Record<string, string>
   >;
 
-function flatten(dict: Record<string, Record<string, string>>): Map<string, string> {
+// 递归展平为 `section.key[.subkey]` 叶子映射（platform.updates.eventType.*
+// 为三层嵌套；其余两层）。中间对象不进 map，叶子一律为字符串。
+function flatten(dict: Record<string, unknown>, prefix = ""): Map<string, string> {
   const out = new Map<string, string>();
-  for (const [section, entries] of Object.entries(dict)) {
-    for (const [key, value] of Object.entries(entries)) out.set(`${section}.${key}`, value);
+  for (const [key, value] of Object.entries(dict)) {
+    const path = prefix ? `${prefix}.${key}` : key;
+    if (value !== null && typeof value === "object" && !Array.isArray(value)) {
+      for (const [k, v] of flatten(value as Record<string, unknown>, path)) out.set(k, v);
+    } else {
+      out.set(path, value as string);
+    }
   }
   return out;
 }
@@ -94,14 +101,13 @@ describe("词典十语言齐 key（缺 key 在 CI 报错）", () => {
   it("en/es/fr/ar/th/ru 词典不得含汉字；platform.reward* 十语言全部实译", async () => {
     for (const locale of ["en", "ko", "th", "es", "fr", "ar", "ru"] as const) {
       const dict = readJson(locale);
-      for (const [section, entries] of Object.entries(dict)) {
-        for (const [key, value] of Object.entries(entries)) {
-          // 合法例外：evaluation.methodology 是用户决定的方法论声明原文
-          // （D7，2026-11-30 18:16：一字不改，各语种均展示中文原文），
-          // 不是漏翻，故不在此断言内。
-          if (section === "evaluation" && key === "methodology") continue;
-          expect(CJK.test(value), `${locale}.${section}.${key} 不应含汉字: ${value}`).toBe(false);
-        }
+      // 递归展平后逐叶子检查（含 platform.updates.eventType.* 三层嵌套值）。
+      for (const [key, value] of flatten(dict)) {
+        // 合法例外：evaluation.methodology 是用户决定的方法论声明原文
+        // （D7，2026-11-30 18:16：一字不改，各语种均展示中文原文），
+        // 不是漏翻，故不在此断言内。
+        if (key === "evaluation.methodology") continue;
+        expect(CJK.test(value), `${locale}.${key} 不应含汉字: ${value}`).toBe(false);
       }
     }
     for (const locale of LOCALES) {

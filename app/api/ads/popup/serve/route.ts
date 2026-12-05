@@ -20,6 +20,23 @@ export async function GET(req: Request) {
   const ua = req.headers.get("user-agent") ?? "";
   const device = deviceParam === "pc" || deviceParam === "h5" ? deviceParam : MOBILE_UA.test(ua) ? "h5" : "pc";
   const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "";
-  const { ad, reason } = await resolveServe(db, { pathname, device, ip, ua });
+  // 浏览器侧 viewer token（2026-12-01 挂载修复）：优先用 ?viewer= 参数，
+  // 未带时读 jb8_viewer Cookie；都没有则回退 IP+UA（见 lib/popup.ts
+  // viewerHashForRequest）。共享出口 IP 下各浏览器互不干扰。
+  const cookieToken = req.headers
+    .get("cookie")
+    ?.split(";")
+    .map((c) => c.trim())
+    .find((c) => c.startsWith("jb8_viewer="))
+    ?.slice("jb8_viewer=".length);
+  let viewerToken = sp.get("viewer") ?? "";
+  if (!viewerToken && cookieToken) {
+    try {
+      viewerToken = decodeURIComponent(cookieToken);
+    } catch {
+      viewerToken = cookieToken;
+    }
+  }
+  const { ad, reason } = await resolveServe(db, { pathname, device, ip, ua, viewerToken });
   return NextResponse.json({ ok: true, data: { ad, reason } });
 }

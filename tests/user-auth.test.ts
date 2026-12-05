@@ -122,7 +122,8 @@ describe("用户中心与通知（内存 D1 实测）", () => {
     const good = await call(login.POST(json({ email: "user@test.local", password: "Test1234" })));
     expect(good.status).toBe(200);
     tokenA = cookieJar.get("jb8-user") ?? "";
-  });
+    // 30s：用例内动态 import 登录/注册路由，全量并行负载下转换偶超默认 5s，断言本身不变。
+  }, 30000);
 
   it("会话：第二次登录产生新会话；撤销旧会话后旧 token 的 me 返回 401", async () => {
     const login = await import("@/app/api/auth/email/login/route");
@@ -227,24 +228,17 @@ describe("用户中心与通知（内存 D1 实测）", () => {
     tokenA = cookieJar.get("jb8-user") ?? "";
   });
 
-  it("我的内容：帖子/评论/点赞/评分按用户 id（或昵称）查到；封禁后登录 403、me 401", async () => {
+  it("我的内容：只剩评分（2026-12-05 阶段 1：帖子/评论/点赞查询已删）；封禁后登录 403、me 401", async () => {
     const d1 = makeD1(db);
-    db.exec(
-      `INSERT INTO community_posts (id, category, title, body, author_user_id, author_label, status, created_at, updated_at) VALUES ('post1', 'daily', '我的测试帖', '正文', '${userId}', '新昵称', 'published', datetime('now'), datetime('now'))`,
-    );
-    db.exec(
-      `INSERT INTO community_comments (id, post_id, author_user_id, author_label, body, status, created_at, updated_at) VALUES ('cmt1', 'post1', '${userId}', '新昵称', '我的测试评论', 'published', datetime('now'), datetime('now'))`,
-    );
-    db.exec(`INSERT INTO community_likes (id, target_type, target_id, user_key, created_at) VALUES ('like1', 'post', 'post1', '${userId}', datetime('now'))`);
     db.exec(
       `INSERT INTO platform_reviews (id, platform_slug, rating, body, user_label, status, created_at) VALUES ('rev1', 'binance', 5, '很好', '新昵称', 'approved', datetime('now'))`,
     );
     const lib = await import("@/lib/user-auth");
     const content = await lib.getMyContent(d1 as never, userId, "新昵称");
-    expect(content.posts.length).toBe(1);
-    expect(content.comments.length).toBe(1);
-    expect(content.likedPosts.length).toBe(1);
     expect(content.ratings.length).toBe(1);
+    expect("posts" in content).toBe(false);
+    expect("comments" in content).toBe(false);
+    expect("likedPosts" in content).toBe(false);
     // 封禁：登录 403，当前会话 me 401（getCurrentUser 校验封禁）。
     db.exec(`INSERT INTO user_bans (id, user_id, reason, created_by, created_at) VALUES ('ban1', '${userId}', '测试封禁', 'admin', datetime('now'))`);
     const login = await import("@/app/api/auth/email/login/route");
@@ -253,5 +247,22 @@ describe("用户中心与通知（内存 D1 实测）", () => {
     const me = await import("@/app/api/auth/me/route");
     const meBanned = await call(me.GET());
     expect(meBanned.status).toBe(401);
+  });
+});
+
+describe("clientIp（2026-12-02）：cf-connecting-ip 优先，与管理端同口径", () => {
+  it("只有 cf-connecting-ip 时取它；两者都有时 cf 优先", async () => {
+    const { clientIp } = await import("@/lib/user-auth");
+    const reqWith = (headers: Record<string, string>) => new Request("http://localhost/", { headers });
+    expect(clientIp(reqWith({ "cf-connecting-ip": "1.2.3.4" }))).toBe("1.2.3.4");
+    expect(clientIp(reqWith({ "cf-connecting-ip": "1.2.3.4", "x-forwarded-for": "5.6.7.8" }))).toBe("1.2.3.4");
+  });
+
+  it("无 cf 时回退 x-forwarded-for 首项，再回退 x-real-ip；都没有为空串", async () => {
+    const { clientIp } = await import("@/lib/user-auth");
+    const reqWith = (headers: Record<string, string>) => new Request("http://localhost/", { headers });
+    expect(clientIp(reqWith({ "x-forwarded-for": "5.6.7.8, 9.9.9.9" }))).toBe("5.6.7.8");
+    expect(clientIp(reqWith({ "x-real-ip": "2.3.4.5" }))).toBe("2.3.4.5");
+    expect(clientIp(reqWith({}))).toBe("");
   });
 });

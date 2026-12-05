@@ -87,7 +87,7 @@ interface LedgerResult {
 
 async function xrplCall<T>(method: string, params: Record<string, unknown>, options?: { maxAttempts?: number }): Promise<T> {
   const { urls, timeoutMs } = await resolveEndpoints("xrp");
-  const rpcUrls = urls.filter((u) => u.includes("ripple.com"));
+  const rpcUrls = urls.filter((u) => u.includes("ripple.com") || u.includes("xrplcluster.com"));
   const candidates = rpcUrls.length > 0 ? rpcUrls : urls;
   // maxAttempts=1（首页批量取数）时只试首选节点：单次调用子请求上限 50。
   const limit = Math.max(1, Math.min(candidates.length, options?.maxAttempts ?? candidates.length));

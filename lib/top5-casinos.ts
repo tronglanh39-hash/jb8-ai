@@ -24,36 +24,34 @@ import { LOCALES } from "./i18n";
 export const TOP5_SLUG = "top-5-asian-online-casinos-2026";
 export const TOP5_CATEGORY = "casino-review";
 
-export const TOP5_BRAND_KEYS = ["m88", "bk8", "fun88", "pinnacle", "mk"] as const;
+/** 2026-12-02：BK8 已下线（2026-11-28 用户决定），从本专题移除；替补品牌待 CTO 定，定后补回第五家。 */
+export const TOP5_BRAND_KEYS = ["m88", "fun88", "pinnacle", "mk"] as const;
 export type Top5BrandKey = (typeof TOP5_BRAND_KEYS)[number];
 
 export const TOP5_BRAND_NAMES: Record<Top5BrandKey, string> = {
   m88: "M88",
-  bk8: "BK8",
   fun88: "FUN88",
   pinnacle: "平博888",
   mk: "MK体育",
 };
 
-/** 品牌官网公开链接默认值。BK8 一律 bk8.io；MK 官网为用户 2026-11-30 确认的 mkusdt.com。 */
+/** 品牌官网公开链接默认值。MK 官网为用户 2026-11-30 确认的 mkusdt.com。 */
 export const TOP5_DEFAULT_BRAND_LINKS: Record<Top5BrandKey, string> = {
   m88: "https://www.m88.io/",
-  bk8: "https://bk8.io/",
   fun88: "https://global.fun88.com/",
   pinnacle: "https://www.pinnacle.com/",
   mk: "https://mkusdt.com/",
 };
 
-/** SEO 标题 / 描述 / 关键词 —— zh-CN 为任务书给定准确值，一字不改。 */
+/** SEO 标题 / 描述 / 关键词 —— zh-CN 为任务书给定准确值；2026-12-02 因 BK8 下线删去 BK8 名称（替补定后随新品牌名一起补）。 */
 export const TOP5_SEO_ZH_CN = {
-  title: "2026年亚洲五大在线赌场评测：M88、BK8、FUN88、平博与MK体育",
+  title: "2026年亚洲五大在线赌场评测：M88、FUN88、平博与MK体育",
   description:
-    "深入评测2026年亚洲五大在线娱乐品牌，分析M88、BK8、FUN88、平博与MK体育的品牌发展、体育赞助、支持地区、货币及市场趋势。",
+    "深入评测2026年亚洲五大在线娱乐品牌，分析M88、FUN88、平博与MK体育的品牌发展、体育赞助、支持地区、货币及市场趋势。",
   keywords: [
     "2026年亚洲在线赌场",
     "亚洲在线赌场评测",
     "M88",
-    "BK8",
     "FUN88",
     "平博",
     "Pinnacle",
@@ -73,58 +71,58 @@ export interface Top5Seo {
 export const TOP5_SEO: Record<string, Top5Seo> = {
   "zh-CN": { ...TOP5_SEO_ZH_CN, keywords: [...TOP5_SEO_ZH_CN.keywords] },
   "zh-TW": {
-    title: "2026年亞洲五大線上賭場評測：M88、BK8、FUN88、平博與MK體育",
+    title: "2026年亞洲五大線上賭場評測：M88、FUN88、平博與MK體育",
     description:
-      "深入評測2026年亞洲五大線上娛樂品牌，分析M88、BK8、FUN88、平博與MK體育的品牌發展、體育贊助、支持地區、貨幣及市場趨勢。",
-    keywords: ["2026年亞洲線上賭場", "亞洲線上賭場評測", "M88", "BK8", "FUN88", "平博", "Pinnacle", "MK體育", "阿拉維斯贊助", "亞洲體育博彩"],
+      "深入評測2026年亞洲五大線上娛樂品牌，分析M88、FUN88、平博與MK體育的品牌發展、體育贊助、支持地區、貨幣及市場趨勢。",
+    keywords: ["2026年亞洲線上賭場", "亞洲線上賭場評測", "M88", "FUN88", "平博", "Pinnacle", "MK體育", "阿拉維斯贊助", "亞洲體育博彩"],
   },
   en: {
-    title: "Top 5 Asian Online Casinos 2026: M88, BK8, FUN88, Pinnacle & MK Sports Reviewed",
+    title: "Top 5 Asian Online Casinos 2026: M88, FUN88, Pinnacle & MK Sports Reviewed",
     description:
-      "In-depth review of the five biggest Asian online entertainment brands in 2026 — M88, BK8, FUN88, Pinnacle and MK Sports: brand history, sports sponsorships, regions, currencies and market trends.",
-    keywords: ["top Asian online casinos 2026", "Asian online casino review", "M88", "BK8", "FUN88", "Pinnacle", "MK Sports", "Alaves sponsorship", "Asian sports betting"],
+      "In-depth review of the five biggest Asian online entertainment brands in 2026 — M88, FUN88, Pinnacle and MK Sports: brand history, sports sponsorships, regions, currencies and market trends.",
+    keywords: ["top Asian online casinos 2026", "Asian online casino review", "M88", "FUN88", "Pinnacle", "MK Sports", "Alaves sponsorship", "Asian sports betting"],
   },
   ja: {
-    title: "2026年アジアのオンラインカジノTOP5を徹底レビュー：M88・BK8・FUN88・Pinnacle・MK体育",
+    title: "2026年アジアのオンラインカジノTOP5を徹底レビュー：M88・FUN88・Pinnacle・MK体育",
     description:
-      "2026年のアジア主要オンラインエンターテインメントブランド5社（M88、BK8、FUN88、Pinnacle、MK体育）の歴史、スポーツスポンサーシップ、対応地域、通貨、市場トレンドを詳しく解説します。",
-    keywords: ["2026年アジアオンラインカジノ", "アジアオンラインカジノレビュー", "M88", "BK8", "FUN88", "Pinnacle", "MK体育", "アラベススポンサー", "アジアスポーツベッティング"],
+      "2026年のアジア主要オンラインエンターテインメントブランド5社（M88、FUN88、Pinnacle、MK体育）の歴史、スポーツスポンサーシップ、対応地域、通貨、市場トレンドを詳しく解説します。",
+    keywords: ["2026年アジアオンラインカジノ", "アジアオンラインカジノレビュー", "M88", "FUN88", "Pinnacle", "MK体育", "アラベススポンサー", "アジアスポーツベッティング"],
   },
   ko: {
-    title: "2026년 아시아 5대 온라인 카지노 리뷰: M88, BK8, FUN88, 피나클, MK스포츠",
+    title: "2026년 아시아 5대 온라인 카지노 리뷰: M88, FUN88, 피나클, MK스포츠",
     description:
-      "2026년 아시아 주요 온라인 엔터테인먼트 브랜드 5곳(M88, BK8, FUN88, 피나클, MK스포츠)의 브랜드 역사, 스포츠 스폰서십, 지원 지역, 통화, 시장 트렌드를 심층 분석합니다.",
-    keywords: ["2026년 아시아 온라인 카지노", "아시아 온라인 카지노 리뷰", "M88", "BK8", "FUN88", "Pinnacle", "MK스포츠", "알라베스 스폰서십", "아시아 스포츠 베팅"],
+      "2026년 아시아 주요 온라인 엔터테인먼트 브랜드 5곳(M88, FUN88, 피나클, MK스포츠)의 브랜드 역사, 스포츠 스폰서십, 지원 지역, 통화, 시장 트렌드를 심층 분석합니다.",
+    keywords: ["2026년 아시아 온라인 카지노", "아시아 온라인 카지노 리뷰", "M88", "FUN88", "Pinnacle", "MK스포츠", "알라베스 스폰서십", "아시아 스포츠 베팅"],
   },
   th: {
-    title: "รีวิว 5 คาสิโนออนไลน์ชั้นนำของเอเชีย 2026: M88, BK8, FUN88, Pinnacle และ MK Sports",
+    title: "รีวิว 5 คาสิโนออนไลน์ชั้นนำของเอเชีย 2026: M88, FUN88, Pinnacle และ MK Sports",
     description:
-      "เจาะลึก 5 แบรนด์ความบันเทิงออนไลน์ชั้นนำของเอเชียในปี 2026 — M88, BK8, FUN88, Pinnacle และ MK Sports: ประวัติแบรนด์ การสนับสนุนกีฬา ภูมิภาคที่รองรับ สกุลเงิน และแนวโน้มตลาด",
-    keywords: ["คาสิโนออนไลน์เอเชีย 2026", "รีวิวคาสิโนออนไลน์เอเชีย", "M88", "BK8", "FUN88", "Pinnacle", "MK Sports", "สปอนเซอร์อลาเบส", "พนันกีฬาเอเชีย"],
+      "เจาะลึก 5 แบรนด์ความบันเทิงออนไลน์ชั้นนำของเอเชียในปี 2026 — M88, FUN88, Pinnacle และ MK Sports: ประวัติแบรนด์ การสนับสนุนกีฬา ภูมิภาคที่รองรับ สกุลเงิน และแนวโน้มตลาด",
+    keywords: ["คาสิโนออนไลน์เอเชีย 2026", "รีวิวคาสิโนออนไลน์เอเชีย", "M88", "FUN88", "Pinnacle", "MK Sports", "สปอนเซอร์อลาเบส", "พนันกีฬาเอเชีย"],
   },
   es: {
-    title: "Los 5 mejores casinos en línea de Asia en 2026: M88, BK8, FUN88, Pinnacle y MK Sports",
+    title: "Los 5 mejores casinos en línea de Asia en 2026: M88, FUN88, Pinnacle y MK Sports",
     description:
-      "Análisis en profundidad de las cinco grandes marcas de entretenimiento en línea de Asia en 2026: historia, patrocinios deportivos, regiones, monedas y tendencias del mercado de M88, BK8, FUN88, Pinnacle y MK Sports.",
-    keywords: ["mejores casinos en línea de Asia 2026", "reseña de casinos en línea de Asia", "M88", "BK8", "FUN88", "Pinnacle", "MK Sports", "patrocinio del Alavés", "apuestas deportivas en Asia"],
+      "Análisis en profundidad de las cinco grandes marcas de entretenimiento en línea de Asia en 2026: historia, patrocinios deportivos, regiones, monedas y tendencias del mercado de M88, FUN88, Pinnacle y MK Sports.",
+    keywords: ["mejores casinos en línea de Asia 2026", "reseña de casinos en línea de Asia", "M88", "FUN88", "Pinnacle", "MK Sports", "patrocinio del Alavés", "apuestas deportivas en Asia"],
   },
   fr: {
-    title: "Top 5 des casinos en ligne asiatiques 2026 : M88, BK8, FUN88, Pinnacle et MK Sports",
+    title: "Top 5 des casinos en ligne asiatiques 2026 : M88, FUN88, Pinnacle et MK Sports",
     description:
-      "Analyse approfondie des cinq grandes marques de divertissement en ligne en Asie en 2026 : histoire, parrainages sportifs, régions couvertes, devises et tendances du marché de M88, BK8, FUN88, Pinnacle et MK Sports.",
-    keywords: ["meilleurs casinos en ligne d'Asie 2026", "avis casino en ligne Asie", "M88", "BK8", "FUN88", "Pinnacle", "MK Sports", "sponsoring d'Alavés", "paris sportifs en Asie"],
+      "Analyse approfondie des cinq grandes marques de divertissement en ligne en Asie en 2026 : histoire, parrainages sportifs, régions couvertes, devises et tendances du marché de M88, FUN88, Pinnacle et MK Sports.",
+    keywords: ["meilleurs casinos en ligne d'Asie 2026", "avis casino en ligne Asie", "M88", "FUN88", "Pinnacle", "MK Sports", "sponsoring d'Alavés", "paris sportifs en Asie"],
   },
   ar: {
-    title: "أفضل 5 كازينوهات على الإنترنت في آسيا 2026: M88 وBK8 وFUN88 وPinnacle وMK Sports",
+    title: "أفضل 5 كازينوهات على الإنترنت في آسيا 2026: M88 وFUN88 وPinnacle وMK Sports",
     description:
-      "مراجعة معمّقة لأبرز خمس علامات ترفيه على الإنترنت في آسيا لعام 2026: تاريخ العلامات والرعايات الرياضية والمناطق والعملات واتجاهات السوق لـ M88 وBK8 وFUN88 وPinnacle وMK Sports.",
-    keywords: ["أفضل كازينوهات آسيا على الإنترنت 2026", "مراجعة كازينوهات آسيا", "M88", "BK8", "FUN88", "Pinnacle", "MK Sports", "رعاية ألافيس", "المراهنات الرياضية في آسيا"],
+      "مراجعة معمّقة لأبرز خمس علامات ترفيه على الإنترنت في آسيا لعام 2026: تاريخ العلامات والرعايات الرياضية والمناطق والعملات واتجاهات السوق لـ M88 وFUN88 وPinnacle وMK Sports.",
+    keywords: ["أفضل كازينوهات آسيا على الإنترنت 2026", "مراجعة كازينوهات آسيا", "M88", "FUN88", "Pinnacle", "MK Sports", "رعاية ألافيس", "المراهنات الرياضية في آسيا"],
   },
   ru: {
-    title: "Топ-5 азиатских онлайн-казино 2026: обзор M88, BK8, FUN88, Pinnacle и MK Sports",
+    title: "Топ-5 азиатских онлайн-казино 2026: обзор M88, FUN88, Pinnacle и MK Sports",
     description:
-      "Подробный обзор пяти крупнейших азиатских онлайн-развлекательных брендов 2026 года — M88, BK8, FUN88, Pinnacle и MK Sports: история брендов, спортивное спонсорство, регионы, валюты и тенденции рынка.",
-    keywords: ["топ азиатских онлайн-казино 2026", "обзор азиатских онлайн-казино", "M88", "BK8", "FUN88", "Pinnacle", "MK Sports", "спонсорство Алавеса", "азиатские спортивные ставки"],
+      "Подробный обзор пяти крупнейших азиатских онлайн-развлекательных брендов 2026 года — M88, FUN88, Pinnacle и MK Sports: история брендов, спортивное спонсорство, регионы, валюты и тенденции рынка.",
+    keywords: ["топ азиатских онлайн-казино 2026", "обзор азиатских онлайн-казино", "M88", "FUN88", "Pinnacle", "MK Sports", "спонсорство Алавеса", "азиатские спортивные ставки"],
   },
 };
 
@@ -159,7 +157,7 @@ export interface Top5Brand {
   sources: { title: string; url: string }[];
 }
 
-/* ---------------- 五家品牌事实（zh-CN 为准；英文版见 TOP5_BRANDS_EN） ---------------- */
+/* ---------------- 四家品牌事实（2026-12-02：BK8 已下线，暂四家；替补待定。zh-CN 为准；英文版见 TOP5_BRANDS_EN） ---------------- */
 
 export const TOP5_BRANDS: Top5Brand[] = [
   {
@@ -185,31 +183,6 @@ export const TOP5_BRANDS: Top5Brand[] = [
       { title: "m88.io 条款页（运营方、牌照、禁止地区）", url: "https://www.m88.io/terms-of-use" },
       { title: "M88 帮助中心：CNY 充值教程", url: "https://help.m88.com/tutorials/deposit/cny-payment-gateway.en-US.asp" },
       { title: "M88 赞助列表（镜像站）", url: "https://www.m88linkmy1.com/contact" },
-    ],
-  },
-  {
-    key: "bk8",
-    name: "BK8",
-    chineseName: "",
-    bodyMarkdown: [
-      "如果说 2026 年哪家品牌在赛道上最抢眼，答案一定是 BK8。BK8 News 是 BK8 Gresini Racing MotoGP 车队的冠名赞助商，2025 与 2026 两个赛季，车队的正式名称就是 BK8 Gresini Racing MotoGP；2026 年 1 月 31 日，车队在吉隆坡发布了全新 Pure Essence 涂装。",
-      "不止于赛车场，BK8 也是世界羽联主要锦标赛的官方投注合作伙伴，合作覆盖 2025 年苏迪曼杯决赛与世锦赛、2026 年汤姆斯杯与尤伯杯决赛及世锦赛；BK8 News 还出任了 2026 年汤尤杯决赛的冠名合作伙伴。",
-      "产品层面，BK8 的国际站 bk8.io 主打加密货币娱乐，支持 USDT、以太坊、莱特币、比特币与 USDC；品牌站则同时支持本地银行转账与多地电子钱包，并设有泰国、印尼、马来西亚、越南、柬埔寨、菲律宾、韩国等地区入口。",
-      "现役顶级赛事赞助、加密货币与法币双通道、遍布亚洲的地区服务——BK8 把速度与激情从赛道带进了娱乐场。想感受 MotoGP 级别的刺激，不妨去 bk8.io 看一看。",
-    ].join("\n\n"),
-    facts: [
-      { label: "官方网站", value: "bk8.io（国际站）；bk8sports.com（品牌总站）", status: "verified" },
-      { label: "现役赞助", value: "Gresini Racing MotoGP 冠名（2025–2026）；BWF 主要锦标赛官方投注伙伴（至 2026）", status: "verified" },
-      { label: "加密货币", value: "USDT、ETH、LTC、BTC、USDC", status: "verified" },
-      { label: "地区入口", value: "泰国、印尼、马来西亚、越南、柬埔寨、菲律宾、韩国", status: "verified" },
-      { label: "运营方", value: "Mettlemind Tech Ltd.", status: "verified" },
-    ],
-    caution: "",
-    sources: [
-      { title: "Gresini Racing 车队官方：BK8 News 冠名公告", url: "https://www.gresiniracing.com/en/bk8-news-is-the-new-title-sponsor-of-gresini-racing-motogp-lets-get-started/" },
-      { title: "Gresini Racing 车队官方：2026 Pure Essence 涂装", url: "https://www.gresiniracing.com/en/bk8-gresini-racing-motogp-pure-essence/" },
-      { title: "BWF 官方：BK8 主要锦标赛投注伙伴", url: "https://corporate.bwfbadminton.com/news-single/2025/04/21/bwf-announces-official-betting-partnership-with-bk8-for-major-championships/" },
-      { title: "BK8 品牌总站（牌照页脚）", url: "https://www.bk8sports.com/en" },
     ],
   },
   {
@@ -242,7 +215,7 @@ export const TOP5_BRANDS: Top5Brand[] = [
     name: "平博888",
     chineseName: "Pinnacle888",
     bodyMarkdown: [
-      "平博888（Pinnacle）创立于 1998 年，是五家之中资历最老的一家。它最初以 Pinnacle Sports 之名起家，2016 年起简称为 Pinnacle，从不靠铺天盖地的赞助刷存在感，而是以低利润率、高限额、欢迎赢家立足。",
+      "平博888（Pinnacle）创立于 1998 年，是四家之中资历最老的一家。它最初以 Pinnacle Sports 之名起家，2016 年起简称为 Pinnacle，从不靠铺天盖地的赞助刷存在感，而是以低利润率、高限额、欢迎赢家立足。",
       "平博888还是电竞投注的先行者：早在 2010 年 2 月，它就接受了第一笔电竞投注，对阵项目是《星际争霸 II》。到 2014 年底，它的电竞投注量已突破一百万笔；2015 年，它赞助了 Team Empire。",
       "语言服务上，平博888提供包括英文、简体中文、繁体中文、日文、韩文、法语、意大利语、葡萄牙语、俄语、西班牙语、瑞典语与芬兰语在内的十余种语言界面；支付方面支持 Visa、Mastercard、Skrill、NETELLER 等方式，加密货币支持比特币、莱特币与 USDT。",
       "没有喧闹的赞助，没有浮夸的口号——平博888把一切都押在了产品本身。近三十年的坚持，让它成为老玩家心中的一块招牌。如果您追求的是纯粹的投注体验，平博888值得您亲自体验一次。",
@@ -307,21 +280,6 @@ export const TOP5_BRANDS_EN: Record<Top5BrandKey, { bodyMarkdown: string; facts:
     ],
     caution: "",
   },
-  bk8: {
-    bodyMarkdown: [
-      "If one brand owned the racetrack in 2026, it is BK8. As BK8 News, it title-sponsors the BK8 Gresini Racing MotoGP team for the 2025 and 2026 seasons, and the team's 2026 “Pure Essence” livery was unveiled in Kuala Lumpur on 31 January 2026.",
-      "Beyond the circuit, BK8 is the Official Betting Partner of the BWF Major Championships through 2026, covering the 2025 Sudirman Cup Finals and World Championships and the 2026 Thomas & Uber Cup Finals and World Championships — with BK8 News as Presenting Partner of the 2026 Thomas & Uber Cup Finals.",
-      "Live top-level sponsorships, dual fiat and crypto channels, and service across Asia — BK8 brings the speed and excitement of the racetrack into the casino. To feel MotoGP-level thrills, take a look at bk8.io.",
-    ].join("\n\n"),
-    facts: [
-      { label: "Official site", value: "bk8.io (international site); bk8sports.com (brand hub)", status: "verified" },
-      { label: "Current sponsorships", value: "Gresini Racing MotoGP title sponsor (2025–2026); BWF Major Championships Official Betting Partner (through 2026)", status: "verified" },
-      { label: "Crypto", value: "USDT, ETH, LTC, BTC, USDC", status: "verified" },
-      { label: "Regional entry points", value: "Thailand, Indonesia, Malaysia, Vietnam, Cambodia, Philippines, South Korea", status: "verified" },
-      { label: "Operator", value: "Mettlemind Tech Ltd.", status: "verified" },
-    ],
-    caution: "",
-  },
   fun88: {
     bodyMarkdown: [
       "FUN88's partnership with Tottenham Hotspur ran for twelve years, from 2012 to 2024 — one of the longest collaborations in modern football sponsorship. For twelve years, the FUN88 name travelled with Spurs through the Premier League and Europe, and with a generation of Asian fans.",
@@ -340,7 +298,7 @@ export const TOP5_BRANDS_EN: Record<Top5BrandKey, { bodyMarkdown: string; facts:
   },
   pinnacle: {
     bodyMarkdown: [
-      "Pinnacle888 (Pinnacle) was founded in 1998, the oldest of the five. It began as Pinnacle Sports and shortened its name to Pinnacle in 2016, building its name not on sponsorship noise but on low margins, high limits and a winners-welcome attitude.",
+      "Pinnacle888 (Pinnacle) was founded in 1998, the oldest of the four. It began as Pinnacle Sports and shortened its name to Pinnacle in 2016, building its name not on sponsorship noise but on low margins, high limits and a winners-welcome attitude.",
       "Pinnacle888 is also an esports betting pioneer: it took its first esports bet in February 2010, on StarCraft II; by the end of 2014 it had passed one million esports bets, and in 2015 it sponsored Team Empire.",
       "No noisy sponsorships, no overblown slogans — Pinnacle888 has put everything on the product itself. Nearly thirty years on, it is still the name serious players trust. If you want a pure betting experience, Pinnacle888 is worth trying once.",
     ].join("\n\n"),
@@ -373,9 +331,9 @@ export const TOP5_BRANDS_EN: Record<Top5BrandKey, { bodyMarkdown: string; facts:
 
 /** 导语（新宣传口吻；九语言稿件导语，CMS 入库后以 CMS 为准）。 */
 export const TOP5_INTRO_ZH =
-  "2026 年，亚洲在线娱乐的舞台比以往任何时候都更热闹。顶级俱乐部的球衣胸前、MotoGP 赛道的弯道边、羽毛球世锦赛的场边，都能看到它们的名字。M88、BK8、FUN88、平博888 (Pinnacle888) 与 MK体育 (MK Sports)——五家品牌，五种风格，都是亚洲玩家耳熟能详的名字。从英超豪门的球衣，到MotoGP赛车的涂装，再到西甲球衣的胸前，这五家品牌把名字写进了亚洲球迷最熟悉的画面里。\n\n这篇文章带您逐一认识它们：有的靠十余年豪门赞助打响名号，有的正当红、现役赞助横跨两轮与羽坛，有的以电竞先行者的姿态独树一帜，有的则凭一件西甲球衣一夜走红。话不多说，直接进入正题。";
+  "2026 年，亚洲在线娱乐的舞台比以往任何时候都更热闹。顶级俱乐部的球衣胸前，都能看到它们的名字。M88、FUN88、平博888 (Pinnacle888) 与 MK体育 (MK Sports)——四家品牌，四种风格，都是亚洲玩家耳熟能详的名字。从英超豪门的球衣，到西甲球衣的胸前，这四家品牌把名字写进了亚洲球迷最熟悉的画面里。\n\n这篇文章带您逐一认识它们：有的靠十余年豪门赞助打响名号，有的以电竞先行者的姿态独树一帜，有的则凭一件西甲球衣一夜走红。话不多说，直接进入正题。";
 export const TOP5_INTRO_EN =
-  "In 2026, Asia's online entertainment stage is livelier than ever. You'll spot their names on the chests of top clubs' shirts, around the bends of MotoGP circuits and courtside at the badminton World Championships. M88, BK8, FUN88, Pinnacle888 (平博888) and MK Sports (MK体育) — five brands, five styles, and every one of them a household name among Asian players. From the shirts of Premier League giants to MotoGP liveries and the front of LaLiga shirts, these five brands have written their names into the scenes Asian fans know best.\n\nThis article introduces them one by one: one built its name on more than a decade of sponsorships with football giants, one is the hottest name right now with live sponsorships spanning two wheels and the badminton world, one stands out as an esports pioneer, and one shot to fame overnight on a single LaLiga shirt. Enough talk — let's get straight to it.";
+  "In 2026, Asia's online entertainment stage is livelier than ever. You'll spot their names on the chests of top clubs' shirts. M88, FUN88, Pinnacle888 (平博888) and MK Sports (MK体育) — four brands, four styles, and every one of them a household name among Asian players. From the shirts of Premier League giants to the front of LaLiga shirts, these four brands have written their names into the scenes Asian fans know best.\n\nThis article introduces them one by one: one built its name on more than a decade of sponsorships with football giants, one stands out as an esports pioneer, and one shot to fame overnight on a single LaLiga shirt. Enough talk — let's get straight to it.";
 
 /* ---------------- FAQ（已删除：新稿不渲染 FAQ，九语言死数据与读取函数已删；FAQPage 只在 CMS faq_json 非空时输出，见 top5JsonLd） ---------------- */
 
@@ -384,7 +342,7 @@ export interface Top5FaqItem {
   a: string;
 }
 
-/* ---------------- 赞助图片位：五张已补齐（站内路径；官方渠道图片，用户决定免授权流程，附来源链接） ---------------- */
+/* ---------------- 赞助图片位：四张已补齐（站内路径；官方渠道图片，用户决定免授权流程，附来源链接；2026-12-02 BK8 图随品牌下线移除） ---------------- */
 
 export interface Top5SponsorImage {
   brand: Top5BrandKey;
@@ -401,13 +359,6 @@ export const TOP5_SPONSOR_IMAGES: Top5SponsorImage[] = [
     image_url: "/articles/top5-casinos-2026/m88-sponsorship.png",
     caption: "2022 年 8 月，AC 米兰与 M88 Mansion 宣布合作：M88 Mansion 成为红黑军团亚洲区扑克与赌场合作伙伴（2022–2024 年，合作已结束）。图片来源：AC Milan 官网。",
     source_url: "https://www.acmilan.com/en/news/articles/sponsor/2022-08-01/ac-milan-welcomes-m88-mansion-as-regional-partner-in-asia",
-    license_status: "official",
-  },
-  {
-    brand: "bk8",
-    image_url: "/articles/top5-casinos-2026/bk8-sponsorship.jpg",
-    caption: "2026 年 1 月 31 日吉隆坡发布会：BK8 Gresini Racing MotoGP 车队发布 2026 赛季“Pure Essence”涂装。BK8 News 为车队 2025–2026 两赛季冠名赞助商，图中为车手 Álex Márquez（#73）与杜卡迪 Desmosedici 赛车。图片来源：Gresini Racing 官网。",
-    source_url: "https://www.gresiniracing.com/en/bk8-gresini-racing-motogp-pure-essence/",
     license_status: "official",
   },
   {
@@ -508,7 +459,7 @@ export const TOP5_SUBTITLES: Record<string, string> = {
 
 /* ---------------- 横向比较表（已删除：中英死数据与读取函数已删，模板不再渲染比较表） ---------------- */
 
-/* ---------------- CMS JSON 字段解析（带 BK8 白名单校验） ---------------- */
+/* ---------------- CMS JSON 字段解析 ---------------- */
 
 export interface Top5ExtraFields {
   brand_links: Record<Top5BrandKey, string>;
@@ -528,8 +479,8 @@ function isHttpUrl(s: string): boolean {
 }
 
 /**
- * 解析 brand_links_json：只接受 http(s) 链接；BK8 必须是 bk8.io 域名
- * （任务书硬性规定），否则回退默认值；任何出现 /platform/bk8 的值一律丢弃。
+ * 解析 brand_links_json：只接受 http(s) 链接；任何出现 /platform/bk8 的值
+ * 一律丢弃（BK8 已下线）。
  */
 export function parseBrandLinks(raw: string | null | undefined): Record<Top5BrandKey, string> {
   const out: Record<Top5BrandKey, string> = { ...TOP5_DEFAULT_BRAND_LINKS };
@@ -541,15 +492,6 @@ export function parseBrandLinks(raw: string | null | undefined): Record<Top5Bran
       const val = (v as Record<string, unknown>)[key];
       if (typeof val !== "string" || !isHttpUrl(val)) continue;
       if (val.includes("/platform/bk8")) continue;
-      if (key === "bk8") {
-        let host = "";
-        try {
-          host = new URL(val).hostname.toLowerCase();
-        } catch {
-          continue;
-        }
-        if (host !== "bk8.io" && !host.endsWith(".bk8.io")) continue;
-      }
       out[key] = val;
     }
   } catch {
@@ -618,7 +560,8 @@ export function parseSponsorImages(raw: string | null | undefined): Top5SponsorI
 /**
  * CMS body_markdown 按品牌分段（适配写作组正式主稿结构，九语言）：
  *   ## 导语 / ## 阅读说明 → 导语；
- *   ## 一、M88…… / ## 二、BK8…… / ## 三、FUN88…… / ## 四、平博…… / ## 五、MK体育…… → 五家正文；
+ *   ## 一、M88…… / ## 二、FUN88…… / ## 三、平博…… / ## 四、MK体育…… → 四家正文；
+ *   已下线品牌（如 BK8）的章节整段丢弃，不并入上一品牌；
  *   章节内的 ## 子标题（如 ## MK体育资料卡）是续写，不重启分段；
  *   ## 五家横向比较 / ## 常见问题 / ## 参考资料 / ## 免责声明 → 不并入导语
  *   （比较表、FAQ、参考资料、免责声明由结构化字段渲染）；
@@ -635,7 +578,7 @@ export function parseSponsorImages(raw: string | null | undefined): Top5SponsorI
  *      现按九语言关键词路由。导语小节头由组件自带 H2 承载，分段时去掉头行，
  *      其余导语前小节（如阅读说明）保留为 ## 标题，不再以纯文本段落出现。
  *   4. 改写轮 2026-11-28 修复：新稿导语无 "## 导语" 小节头、首行直接提及
- *      五家品牌名，旧逻辑把导语首行误判为 M88 章节标题（intro 为空、
+ *      品牌名，旧逻辑把导语首行误判为 M88 章节标题（intro 为空、
  *      导语被吞进 M88）；现首节（第一个 ## 之前）一律按导语处理。
  */
 function stripTopLevelNoise(md: string): string {
@@ -679,10 +622,11 @@ export function splitBodyByBrands(md: string): {
   const comparisonParts: string[] = [];
   const sourcesParts: string[] = [];
   const disclaimerParts: string[] = [];
+  /** 已下线品牌：正文里如有其章节，整段丢弃，不并入上一品牌正文。 */
+  const DROPPED_BRAND_HEADINGS = ["bk8"];
   const brandOfHeading = (head: string): Top5BrandKey | null => {
     const lower = head.toLowerCase();
     if (lower.includes("m88")) return "m88";
-    if (lower.includes("bk8")) return "bk8";
     if (lower.includes("fun88")) return "fun88";
     if (lower.includes("pinnacle") || lower.includes("平博")) return "pinnacle";
     if (lower.includes("mk")) return "mk";
@@ -698,17 +642,22 @@ export function splitBodyByBrands(md: string): {
     const [head, ...rest] = trimmed.split("\n");
     const body = rest.join("\n").trim();
     if (si === 0) {
-      // 首节是第一个 ## 标题之前的导语（新稿导语直接提及五家品牌名，
+      // 首节是第一个 ## 标题之前的导语（新稿导语直接提及品牌名，
       // 绝不能按品牌标题路由，否则导语会被吞进 M88 章节、intro 为空）。
       introParts.push(trimmed);
       continue;
     }
     const key = brandOfHeading(head);
     if (key && !started.has(key)) {
-      // 五家章节首次出现：开启该品牌段落。
+      // 品牌章节首次出现：开启该品牌段落。
       started.add(key);
       current = key;
       perBrand[key] = body;
+      continue;
+    }
+    if (DROPPED_BRAND_HEADINGS.some((w) => head.toLowerCase().includes(w))) {
+      // 已下线品牌的章节：整段丢弃，不并入上一品牌正文。
+      current = null;
       continue;
     }
     const kind = sectionKind(head);

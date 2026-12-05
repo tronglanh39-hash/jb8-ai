@@ -14,13 +14,21 @@ export type LeaderboardRange = "today" | "week" | "month";
 export const LEADERBOARD_RANGES: LeaderboardRange[] = ["today", "week", "month"];
 
 /**
- * 榜单点击数最小展示样本（P1 A-3，2026-11-30）：
- * 某范围去重点击 < 10 时不显示具体数字，只显示排名——周榜 1–6 这类小样本
- * 数字会误导（样本太小，1 次点击的波动即改变排名与量级感）。
+ * 榜单点击数最小展示样本（P1 A-3，2026-11-30；2026-12-02 CTO 决定 A：10 → 3）：
+ * 某范围去重点击 < 3 时不显示具体数字，只显示排名。生产三档最高仅月 9、
+ * 周 7、日 1，旧阈值 10 下全榜数字位都是“–”；降到 3 后周榜前三
+ * （BC.GAME 7、Binance 6、Shuffle 5）与月榜 9 均可见，1–2 次点击仍隐藏。
  * 后台 leaderboard_config 暂无此配置项，故先写死为代码常量（后续可迁入
  * 后台配置，届时以前台常量为默认值）；阈值对 today/week/month 三档统一生效。
  */
-export const LEADERBOARD_MIN_CLICKS_TO_SHOW = 10;
+export const LEADERBOARD_MIN_CLICKS_TO_SHOW = 3;
+
+/**
+ * 榜单下方“小样本说明”的显示边界（2026-12-02 CTO 决定 B）：
+ * 某范围最大去重点击 < 10 时，榜单下方显示可见说明“样本尚小、数字仅供参考”
+ * （沿用 A-3 原阈值 10：低于此的样本数字有误导性）；样本长大后说明自动消失。
+ */
+export const LEADERBOARD_SMALL_SAMPLE_MAX = 10;
 
 /** 某范围点击数是否达到可展示的最小样本（P1 A-3；与上常量同一口径，组件与测试共用）。 */
 export function isLeaderboardClickVisible(

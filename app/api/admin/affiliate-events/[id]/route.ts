@@ -32,7 +32,7 @@ const ACTION: Record<string, string> = {
 };
 
 export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }> }) {
-  const g = await guard("affiliate");
+  const g = await guard("affiliate", "write");
   if ("res" in g) return g.res;
   const { db, user } = g;
   const { id } = await ctx.params;

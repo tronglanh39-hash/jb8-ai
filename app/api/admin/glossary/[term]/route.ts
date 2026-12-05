@@ -12,7 +12,7 @@ const ctxTerm = async (ctx: { params: Promise<{ term: string }> }) =>
   decodeURIComponent((await ctx.params).term);
 
 export async function PATCH(req: Request, ctx: { params: Promise<{ term: string }> }) {
-  const g = await guard("translations");
+  const g = await guard("translations", "write");
   if ("res" in g) return g.res;
   const term = await ctxTerm(ctx);
   const before = await g.db
@@ -35,7 +35,7 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ term: string 
 }
 
 export async function DELETE(_req: Request, ctx: { params: Promise<{ term: string }> }) {
-  const g = await guard("translations");
+  const g = await guard("translations", "write");
   if ("res" in g) return g.res;
   const term = await ctxTerm(ctx);
   const before = await g.db

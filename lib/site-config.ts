@@ -7,8 +7,11 @@
  * 写接口由 F 组（后台）实现，本文件只读。
  */
 import { cache } from "react";
+import { unstable_cache } from "next/cache";
 import type { D1Like } from "./d1";
+import { getDb } from "./d1";
 import type { Locale } from "./i18n";
+import { LEGACY_DEFAULT_LOGO_URL, LUMINOUS_LOGO_URL } from "./brand-assets";
 
 export interface NavItem {
   id: string;
@@ -69,8 +72,16 @@ export function defaultNavItems(locale: Locale): NavItem[] {
  *  categories，且 getHomeLayout 只保留本数组内的已知模块名——即使
  *  D1 已发布排布或旧草稿里还残留 categories，读出时也会被丢弃，
  *  前台不渲染、不占位（不是 CSS 隐藏）。顺序与显隐仍以
- *  D1 page_layouts.home 为准，本数组只作无配置时的默认值）。 */
-export const DEFAULT_HOME_LAYOUT = ["search", "partners", "prices", "rewards", "official", "community"] as const;
+ *  D1 page_layouts.home 为准，本数组只作无配置时的默认值）。
+ *  2026-12-03 太阳系星轨（用户定）：新增 chains（支持的链，BTC 太阳系
+ *  多链星轨系统，点星体开看板），位置在 prices 之后（migration-082
+ *  同步更新已发布排布；后台排布编辑 LAYOUT_MODULES.home 亦补 chains）。
+ *  2026-12-05 文章系统决策包第 3 项（推荐 B，用户定）：新增 articles
+ *  （首页「最新文章」模块，最新 6 篇已发布文章），位置在 official
+ *  之后、community 之前（migration-090 同步更新已发布排布；
+ *  后台排布编辑 LAYOUT_MODULES.home 亦补 articles）。下架 lane 把
+ *  community 换 games 后，articles 仍保持在 official 之后。 */
+export const DEFAULT_HOME_LAYOUT = ["search", "partners", "prices", "chains", "rewards", "official", "articles", "community"] as const;
 
 export type HomeModule = (typeof DEFAULT_HOME_LAYOUT)[number];
 
@@ -389,7 +400,8 @@ export function pickSiteText(
 
 /** 品牌主题（与后台 BrandTab 的 BrandTheme 同构）。 */
 export interface BrandTheme {
-  /** Logo 地址；空或默认 /brand/logo.svg 时用内置动态星轨 Logo。 */
+  /** Logo 地址；空或旧默认 /brand/logo.svg 时用发光款横版 lockup
+   *（2026-12-04 全站换发光款，用户点选；见 lib/brand-assets.ts）。 */
   logo_url: string;
   /** 品牌页深色横版 Logo（浅底用）；空时用 /brand/logo-dark.svg。 */
   logo_dark_url: string;
@@ -413,7 +425,7 @@ export interface BrandTheme {
 
 /** 品牌主题默认值——与后台 DEFAULT_THEME 完全一致（改一处须同步另一处）。 */
 export const DEFAULT_BRAND_THEME: BrandTheme = {
-  logo_url: "/brand/logo.svg",
+  logo_url: LUMINOUS_LOGO_URL,
   logo_dark_url: "",
   logo_icon_url: "",
   favicon_url: "",
@@ -425,8 +437,9 @@ export const DEFAULT_BRAND_THEME: BrandTheme = {
   font: "system",
 };
 
-/** 内置 Logo 的默认地址：存此值（或空）时前台用动态星轨 Logo，不换图。 */
-export const DEFAULT_LOGO_URL = "/brand/logo.svg";
+/** 内置 Logo 的默认地址：发光款横版 lockup（2026-12-04 全站换发光款）。
+ * 存此值（或空、或旧默认 /brand/logo.svg）时前台用发光款，不换图。 */
+export const DEFAULT_LOGO_URL = LUMINOUS_LOGO_URL;
 
 /** 允许的 Logo 地址：站内相对路径或 https 外链；拒绝 javascript:/data: 等。 */
 export function isSafeLogoUrl(value: string): boolean {
@@ -497,14 +510,17 @@ export function parseBrandTheme(raw: unknown): BrandTheme {
 }
 
 /**
- * 自定义 Logo 地址：只有当后台填了非默认的有效地址时返回它，
- * 否则返回 null（前台用内置动态星轨 Logo）。后台「留空用默认 Logo」
- * 与预填的默认地址 /brand/logo.svg 都走内置 Logo，不改变现有外观。
+ * 前台 Logo 地址（2026-12-04 全站换发光款）：一律返回可用图片地址，永不
+ * 返回 null。后台填了非默认的有效地址时返回它；空、默认发光款地址、旧默
+ * 认 /brand/logo.svg（生产库历史值）或非法地址时一律回发光款默认地址。
+ * 后台「留空用默认 Logo」与预填的默认地址都不改变现有外观（发光款）。
+ * （旧口径：空/默认返回 null，前台用内置动态星轨 Logo；2026-12-04 起
+ * 内置动态 Logo 仅作 Logo.tsx 的兜底分支保留，不再是默认。）
  */
-export function brandCustomLogoUrl(theme: BrandTheme): string | null {
+export function brandCustomLogoUrl(theme: BrandTheme): string {
   const v = theme.logo_url.trim();
-  if (v === "" || v === DEFAULT_LOGO_URL) return null;
-  return isSafeLogoUrl(v) ? v : null;
+  if (v === "" || v === DEFAULT_LOGO_URL || v === LEGACY_DEFAULT_LOGO_URL) return DEFAULT_LOGO_URL;
+  return isSafeLogoUrl(v) ? v : DEFAULT_LOGO_URL;
 }
 
 /**
@@ -615,4 +631,63 @@ export async function getLanguageSettings(db: D1Like | null): Promise<LanguageSe
 /** 同一次服务端渲染内多次调用只查一次 D1（与 getBrandThemeCached 同口径）。 */
 export const getLanguageSettingsCached = cache(
   async (db: D1Like | null): Promise<LanguageSettings> => getLanguageSettings(db),
+);
+
+/* ------------------------------------------------------------------ */
+/* 布局数据跨请求缓存（页面缓存 2026-12-01，page-cache lane）             */
+/* 根布局每请求读 7 次 D1（导航/文案/品牌主题/语言设置/法律标题/浮条      */
+/* 设置×2），动态页（评测/应用列表/社区）每次点 tab 都重查。上述原函数    */
+/* 一律保留原签名与原行为（测试传内存 D1 依赖它），这里另起一批包装函数：  */
+/* 只接可序列化参数（locale / key），D1 在函数内经 getDb() 解析——D1      */
+/* 绑定对象不可进 unstable_cache 的缓存键（encodeReply 无法序列化）。     */
+/* revalidate 60 与布局自身的 revalidate=60 同口径；标签统一 layout-data，*/
+/* 后台写接口 revalidateHome() 内 revalidateTag("layout-data", { expire: 0 }) 立即失效，  */
+/* 保存后下一请求即见新值（“改完立即生效”不变；无主动失效时最迟 60 秒）。 */
+/* 管理后台与账号页不走这些包装（仍按请求实时读库），登录态不受影响。     */
+/* ------------------------------------------------------------------ */
+
+/** 导航项（跨请求 60 秒缓存，layout-data 标签）。 */
+export const getCachedNavItems = unstable_cache(
+  async (locale: Locale): Promise<NavItem[]> => getNavItems(getDb(), locale),
+  ["layout-nav-items"],
+  { tags: ["layout-data"], revalidate: 60 },
+);
+
+/** 已发布全站文案 Map（跨请求 60 秒缓存，layout-data 标签）。
+ * 注意：unstable_cache 会序列化缓存值，Map 序列化后变 {}（JSON 无 Map
+ * 口径），Footer 的 siteTexts.get() 会在缓存命中后抛错、全站 500
+ * （部署阻塞 1 号，2026-12-02）。故缓存层只存可序列化的
+ * [key, value][] 条目，出口处再还原为 Map；缓存键加 v2，避免旧缓存
+ * 里的 {} 被读回。 */
+const getCachedSiteTextEntries = unstable_cache(
+  async (locale: Locale): Promise<[string, string][]> => {
+    const m = await getPublishedSiteTexts(getDb(), locale);
+    return [...m.entries()];
+  },
+  ["layout-site-texts-v2"],
+  { tags: ["layout-data"], revalidate: 60 },
+);
+
+export const getCachedSiteTexts = async (locale: Locale): Promise<SiteTextMap> =>
+  new Map(await getCachedSiteTextEntries(locale));
+
+/** 品牌主题（跨请求 60 秒缓存，layout-data 标签）。 */
+export const getCachedBrandTheme = unstable_cache(
+  async (): Promise<BrandTheme> => getBrandTheme(getDb()),
+  ["layout-brand-theme"],
+  { tags: ["layout-data"], revalidate: 60 },
+);
+
+/** 语言自适应设置（跨请求 60 秒缓存，layout-data 标签）。 */
+export const getCachedLanguageSettings = unstable_cache(
+  async (): Promise<LanguageSettings> => getLanguageSettings(getDb()),
+  ["layout-language-settings"],
+  { tags: ["layout-data"], revalidate: 60 },
+);
+
+/** 单条系统设置（跨请求 60 秒缓存，layout-data 标签；布局只用它读浮条两键）。 */
+export const getCachedSetting = unstable_cache(
+  async (key: string): Promise<string | null> => getSetting(getDb(), key),
+  ["layout-setting"],
+  { tags: ["layout-data"], revalidate: 60 },
 );

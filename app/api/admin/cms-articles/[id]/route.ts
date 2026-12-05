@@ -3,12 +3,14 @@
  * 状态变更须符合 lib/cms-articles.ts canTransition；发布须已有已发布翻译行。
  */
 import {
-  guard, ok, fail, parseBody, asStr, isSlug, isUniqueViolation, nowIso, audit, revalidateHome,
+  guard, ok, fail, parseBody, asStr, isSlug, isUniqueViolation, nowIso, newId, audit, revalidateHome,
 } from "../../_lib";
 import {
-  canTransition, isCmsStatus, CMS_CATEGORIES, type CmsStatus,
+  canTransition, isCmsStatus, type CmsStatus,
   validateBrandLinks, validateRelatedArticles, validateUpdateLog,
+  isAutoApproveCategory, isAutoApproveSample, AUTO_APPROVE_REVIEWER,
 } from "@/lib/cms-articles";
+import { getArticleCategorySlugsForValidation } from "@/lib/cms-categories";
 import type { D1Like } from "@/lib/d1";
 import { checkPublishGate } from "@/lib/seo/originality";
 import {
@@ -42,7 +44,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
 
 /** PATCH — 编辑字段与状态流转。status 变更走状态机；发布须有已发布翻译行。 */
 export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }> }) {
-  const g = await guard("articles");
+  const g = await guard("articles", "write");
   if ("res" in g) return g.res;
   const { id } = await ctx.params;
   const { db, user } = g;
@@ -59,8 +61,9 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
     patch.slug = asStr(body.slug);
   }
   if (body.category !== undefined) {
-    if (!(CMS_CATEGORIES as readonly string[]).includes(asStr(body.category))) {
-      return fail("VALIDATION", `category 须为 ${CMS_CATEGORIES.join("、")}`, 400);
+    const allowedCategories = await getArticleCategorySlugsForValidation(db);
+    if (!allowedCategories.includes(asStr(body.category))) {
+      return fail("VALIDATION", `category 须为 ${allowedCategories.join("、")}`, 400);
     }
     patch.category = asStr(body.category);
   }
@@ -86,6 +89,8 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
   for (const f of ["scheduled_at", "expires_at", "last_verified_at"] as const) {
     if (body[f] !== undefined) patch[f] = asStr(body[f]) || null;
   }
+  // 分级审核自动批准的结果（块外声明：状态块内计算，UPDATE 后落审核记录）。
+  let autoApprove: { status: CmsStatus; publishAt: string | null; comment: string; sample: boolean } | null = null;
   if (body.status !== undefined) {
     const next = asStr(body.status);
     if (!isCmsStatus(next)) return fail("VALIDATION", "status 非法", 400);
@@ -122,8 +127,63 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
         }
       }
     }
+    // 分级审核（决策包第 5 项 D-A2，2026-12-05）：常规类在 draft → in_review
+    // 流转处由服务端同步自动批准，与 [id]/review 手动审核同门禁——
+    // 未来排期进 scheduled（不挂原创关，publish-due 的关会管，与手动审核同款）；
+    // 无未来排期则须 ≥1 已发布翻译行 + 原创检测关，通过即 published。
+    // 门禁不通过与手动审核同处理：无已发布翻译行拒绝自动批准、留在 in_review；
+    // 原创关不通过退回 draft 并 400（提交前须先跑原创检测，见
+    // /api/admin/seo/originality/run；未检测/检测后有更新都算不通过）。
+    // 已在 in_review 的常规类旧文章不动（只对新流转生效，走人工审核收尾）。
+    if (current === "draft" && next === "in_review" && isAutoApproveCategory(String(before.category))) {
+      const schedAt = String(patch.scheduled_at ?? before.scheduled_at ?? "");
+      if (schedAt && Date.parse(schedAt) > Date.now()) {
+        autoApprove = {
+          status: "scheduled",
+          publishAt: before.publish_at ? String(before.publish_at) : null,
+          comment: "自动发布 · 常规类自动批准（分级审核）；排期发布",
+          sample: isAutoApproveSample(id),
+        };
+      } else if (!(await hasPublishedTranslation(db, id))) {
+        await audit(db, user, "cms_article.auto_approve_skipped", "cms_articles", id, before, { status: "in_review", reason: "无已发布翻译行" }, req);
+      } else {
+        const { results: autoLocales } = await db
+          .prepare("SELECT locale FROM cms_article_translations WHERE article_id = ? AND status = 'published'")
+          .bind(id)
+          .all<{ locale: string }>();
+        let autoBlocked = "";
+        let autoBlockedLocale = "";
+        for (const tr of autoLocales) {
+          const gate = await checkPublishGate(db, id, tr.locale);
+          if (!gate.allowed) {
+            autoBlocked = gate.reason ?? "原创检测未通过";
+            autoBlockedLocale = tr.locale;
+            break;
+          }
+        }
+        if (autoBlocked) {
+          const now = nowIso();
+          await db
+            .prepare("UPDATE cms_articles SET status = 'draft', updated_at = ? WHERE id = ?")
+            .bind(now, id)
+            .run();
+          await audit(db, user, "cms_article.publish_blocked", "cms_articles", id, before, { status: "draft", reason: autoBlocked, locale: autoBlockedLocale }, req);
+          return fail("VALIDATION", autoBlocked, 400);
+        }
+        autoApprove = {
+          status: "published",
+          publishAt: nowIso(),
+          comment: "自动发布 · 常规类自动批准（分级审核）",
+          sample: isAutoApproveSample(id),
+        };
+      }
+    }
     patch.status = next;
     if (next === "published" && !before.publish_at) patch.publish_at = nowIso();
+    if (autoApprove) {
+      patch.status = autoApprove.status;
+      if (autoApprove.status === "published") patch.publish_at = autoApprove.publishAt ?? nowIso();
+    }
   }
   if (Object.keys(patch).length === 0) return fail("VALIDATION", "没有可更新的字段", 400);
   patch.updated_by = user.id;
@@ -139,12 +199,29 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
   }
   const after = await selectArticleById(db, id);
   await audit(db, user, "cms_article.update", "cms_articles", id, before, after, req);
+  if (autoApprove) {
+    // 自动批准落库：写 cms_article_reviews 记录（reviewer = system:auto）+
+    // 审计；抽查样本在 comment 标注并另写 cms_article.auto_sample 审计。
+    // 样本查找方式：审核记录 comment 含“抽查样本”，或审计 action =
+    // cms_article.auto_sample（比例与取模口径见 lib/cms-articles.ts
+    // isAutoApproveSample）。
+    const reviewId = newId("cmsrev");
+    const comment = autoApprove.sample ? `${autoApprove.comment} · 抽查样本` : autoApprove.comment;
+    await db
+      .prepare("INSERT INTO cms_article_reviews (id, article_id, reviewer, verdict, comment, created_at) VALUES (?, ?, ?, ?, ?, ?)")
+      .bind(reviewId, id, AUTO_APPROVE_REVIEWER, "approved", comment, nowIso())
+      .run();
+    await audit(db, user, "cms_article.auto_approve", "cms_articles", id, before, { status: autoApprove.status, review_id: reviewId, sample: autoApprove.sample }, req);
+    if (autoApprove.sample) {
+      await audit(db, user, "cms_article.auto_sample", "cms_articles", id, before, { status: autoApprove.status, review_id: reviewId }, req);
+    }
+  }
   return ok(after);
 }
 
 /** DELETE /api/admin/cms-articles/[id] — 软删除（写 deleted_at，记审计）。 */
 export async function DELETE(_req: Request, ctx: { params: Promise<{ id: string }> }) {
-  const g = await guard("articles");
+  const g = await guard("articles", "write");
   if ("res" in g) return g.res;
   const { id } = await ctx.params;
   const { db, user } = g;

@@ -1,8 +1,9 @@
 /* JB8.ai — 前台 H5 横向滑动 + RTL 适配（子代理 B，2026-11-25 整改）。
  *
  * 本文件由 app/[locale]/layout.tsx 引入，随语言布局加载。
- * 全局基础样式仍在 app/globals.css；这里只放本次整改新增的规则，
- * 避免与 globals.css 的 marquee 基础动画重复定义。
+ * 全局基础样式仍在 app/globals.css；这里只放本次整改新增的规则。
+ * （2026-12-01 home-lag：跑马灯已移除，轨道全端静态横向滚动 + 箭头，
+ *  不再有跑马灯动画；本文件只剩滚动容器与遮罩规则。）
  */
 
 /* ---- 横向滑动容器：Header 导航 / Logo 轨道 / 社区入口共用 ---- */
@@ -23,11 +24,9 @@
   display: none;
 }
 
-/* ---- Logo 轨道：移动端与 RTL 下关闭 marquee 自动滚动，改为手指滑动 ---- */
+/* ---- Logo 轨道：移动端手指滑动（2026-12-01 home-lag：跑马灯已移除，
+   全端均为静态横向滚动 + 箭头；本块只剩边缘淡出遮罩） ---- */
 @media (max-width: 767px) {
-  .logo-track .track-inner {
-    animation: none;
-  }
   /* 2026-11-30 修复轮 2：移动端手指滑动时边缘卡片会被拦腰切断、名字
      截成半截（用户实拍：左缘 "etpanda"、右缘 "Dexs..."）。与桌面端
      同款淡出遮罩（24px）：遮罩只淡化卡片边缘，名字居中在卡片内、
@@ -51,33 +50,24 @@
   }
 }
 
-/* RTL 下 marquee 的 translateX(-50%) 位移方向与复制列表顺序错位会出空隙，
-   一律改为横向滑动（特异性高于 Tailwind 的 md:overflow-hidden）。 */
+/* RTL 下轨道同样是横向滑动（特异性高于 Tailwind 的 overflow 类）。 */
 [dir="rtl"] .logo-track {
   overflow-x: auto;
 }
 
-[dir="rtl"] .logo-track .track-inner {
-  animation: none;
-}
-
-/* ---- Logo 轨道：桌面 LTR 下 marquee 模式（D 组视觉修复，2026-11-25） ----
- * 根因：.h-scroll 的 overflow-x: auto 是非分层样式，优先级高于 Tailwind
- * 的 md:overflow-hidden（分层 utilities），桌面端轨道实际仍可横向滚动，
- * 且跑马灯动画进行中时左缘卡片会被硬切一半（复验截图所见）。
- * 修复：桌面 LTR 下用更高特异性的规则把 overflow 钉回 hidden，并给轨道
- * 两侧加 96px 淡出遮罩——滚动中的卡片在边缘淡出而非硬切，首卡左缘不再
- * 呈现“裁掉一半”的观感。移动端 2026-11-30 修复轮 2 起同样加 24px 遮罩
- * （见上方 max-width: 767px 块；此前不加是怕滑到头时首卡被淡化，实测
- * 名字居中不受影响，边缘切断名字的问题更大）。RTL 下是手指滑动模式，
- * 动画本身也不启用。
- * 2026-11-30 修复轮 3：32px 不是规则缺失——线上 CSS 核查（staging 部署
- * 产物含该规则）+ 实拍像素分析（左右缘亮度 11→19 渐变约 30px）证实遮罩
- * 一直在生效；看不见是因为 32px 在深色卡片 + 深色底上对比过弱。加宽到
- * 96px，让边缘卡片明显溶入背景、名字不再半截可读。 */
+/* ---- Logo 轨道：桌面 LTR 下静态横向滚动（2026-12-01 home-lag 改） ----
+ * 旧逻辑（D 组视觉修复，2026-11-25）：桌面端是跑马灯，.h-scroll
+ * 的 overflow-x: auto 是非分层样式，优先级高于 Tailwind 的
+ * md:overflow-hidden，故用更高特异性的规则把 overflow 钉回 hidden，并给
+ * 轨道两侧加 96px 淡出遮罩——滚动中的卡片在边缘淡出而非硬切。
+ * 新逻辑：跑马灯已移除（点击时卡片移动导致点不开/点错），桌面端与移动端
+ * 一样是静态横向滚动 + 箭头；overflow 保持 auto（手指/滚轮/箭头可滚动
+ * 查看全部平台），96px 两侧淡出遮罩保留（仍提示可滚动、边缘卡片淡出
+ * 而非硬切）。移动端 2026-11-30 修复轮 2 起同样加 24px 遮罩
+ * （见上方 max-width: 767px 块）。 */
 @media (min-width: 768px) {
   [dir="ltr"] .logo-track.h-scroll {
-    overflow-x: hidden;
+    overflow-x: auto;
   }
 
   [dir="ltr"] .logo-track {
@@ -99,20 +89,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .logo-track .track-inner {
-    animation: none;
-  }
-  /* P2-1：减动效下静态展示，不让内容消失或错位——桌面 LTR 也不再
-     overflow-hidden，改为横向滚动查看全部平台，并去掉 marquee 用的
-     两侧淡出遮罩（特异性与上方桌面规则相同，位置在后故胜出；RTL 与
-     移动端本来就是 overflow-x: auto 的滑动模式，无需另改）。 */
-  [dir="ltr"] .logo-track.h-scroll {
-    overflow-x: auto;
-  }
-
-  [dir="ltr"] .logo-track {
-    -webkit-mask-image: none;
-    mask-image: none;
+  /* 减动效下箭头/滑动不做平滑滚动，直接跳到目标位置；轨道本身已是静态，
+     无动画可关，淡出遮罩保留（仍提示可滚动）。 */
+  .h-scroll {
+    scroll-behavior: auto;
   }
 }
 

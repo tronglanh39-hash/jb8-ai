@@ -153,7 +153,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
  *   （旧库无此列时不清星数，沿用旧行为，不阻塞本次改动）。
  */
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
-  const g = await guard("platforms");
+  const g = await guard("platforms", "write");
   if ("res" in g) return g.res;
   const { id } = await ctx.params;
   const { db, user } = g;
@@ -391,7 +391,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
 
 /** DELETE — 等同改回自动（停用当前手动分，记审计）。 */
 export async function DELETE(req: Request, ctx: { params: Promise<{ id: string }> }) {
-  const g = await guard("platforms");
+  const g = await guard("platforms", "write");
   if ("res" in g) return g.res;
   const { id } = await ctx.params;
   const { db, user } = g;

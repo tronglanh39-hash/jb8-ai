@@ -406,7 +406,7 @@ describe("B3a Aptos：sequence number 游标分页", () => {
   });
 });
 
-describe("B3b NEAR：NearBlocks page/per_page 分页", () => {
+describe("B3b NEAR：NearBlocks v3 固定窗口 + 本地切片分页", () => {
   const ADDR = "poolv1.near";
   const TOTAL = 25;
   function stubNear() {
@@ -418,18 +418,21 @@ describe("B3b NEAR：NearBlocks page/per_page 分页", () => {
           return jsonResponse({ jsonrpc: "2.0", id: "jb8", result: { amount: "1000000000000000000000000", locked: "0", storage_usage: 100 } });
         }
         if (String(url).includes("nearblocks")) {
-          const u = new URL(String(url));
-          const page = Number(u.searchParams.get("page") ?? "1");
-          const perPage = Number(u.searchParams.get("per_page") ?? "10");
+          // v3 口径（2026-12-02 实测）：GET /v3/accounts/{account}/txns 忽略
+          // page/per_page/cursor 等一切分页参数，每次固定返回最新 25 笔，
+          // 响应体为 { data: [...], meta: { next_page } }；适配器本地切片。
+          // 旧 mock 按 v1 口径返回 { txns: [...] } 且按 URL 参数切片，
+          // 适配器读不到 res.data 导致各页 txs 全为 0。
           const rows = Array.from({ length: TOTAL }, (_, i) => ({
             transaction_hash: `near-hash-${String(i + 1).padStart(2, "0")}`,
             signer_account_id: ADDR,
             receiver_account_id: "receiver.near",
             block_timestamp: "1700000000000000000",
+            block: { block_height: String(224492710 - i), block_hash: "abc", block_timestamp: "1700000000000000000" },
             actions: [{ action: "Transfer", deposit: "1000" }],
             outcomes_agg: { transaction_fee: "100" },
           }));
-          return jsonResponse({ txns: rows.slice((page - 1) * perPage, (page - 1) * perPage + perPage) });
+          return jsonResponse({ data: rows, meta: { next_page: "Y3Vyc29y" } });
         }
         return jsonResponse({});
       }),

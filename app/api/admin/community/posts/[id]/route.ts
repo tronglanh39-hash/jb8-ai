@@ -15,7 +15,7 @@ import { LOCALES } from "@/lib/i18n";
 export const dynamic = "force-dynamic";
 
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const g = await guard("communities");
+  const g = await guard("communities", "write");
   if ("res" in g) return g.res;
   const { id } = await params;
   const post = await getPostById(g.db, id);

@@ -29,7 +29,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
 
 /** PATCH /api/admin/nav/[id] — 改名（九语言）、改链接、排序、显示/隐藏、设备/登录状态。 */
 export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }> }) {
-  const g = await guard("settings");
+  const g = await guard("settings", "write");
   if ("res" in g) return g.res;
   const { id } = await ctx.params;
   const { db, user } = g;
@@ -79,7 +79,7 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
 
 /** DELETE /api/admin/nav/[id] — 删除非核心导航项（记审计）。 */
 export async function DELETE(_req: Request, ctx: { params: Promise<{ id: string }> }) {
-  const g = await guard("settings");
+  const g = await guard("settings", "write");
   if ("res" in g) return g.res;
   const { id } = await ctx.params;
   if (CORE_IDS.has(id)) return fail("VALIDATION", "首页 / 趣社区 / Web3 App 为核心导航项，不可删除，只能隐藏或改名", 400);

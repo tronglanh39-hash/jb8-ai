@@ -1,12 +1,20 @@
 /**
  * JB8.ai — 六维评测数据层（只读已发布数据；迁移未应用时回退空态，不 500）。
  *
- * 取整规则（D19，已 Node 实测 17/17 与 PDF 一致）：
- *   composite = Number(Σ(score × weight/100).toFixed(1))
- * 禁止 Math.round(x*10)/10——它会给出 BetFury 80.4，与 PDF 的 80.3 不符。
+ * 取整规则（D19；2026-12-01 舍入纠正后为精确四舍五入）：
+ *   composite = Math.round(Σ(score × weight) / 10) / 10
+ * Σ(score × weight) 为整数（分数与权重均为整数），先整数求和再除 10
+ * 四舍五入到一位小数，无浮点误差。旧规则 Number(Σ(score × weight/100)
+ * .toFixed(1)) 是二进制浮点 artifact：.x5 边界值方向不一致（Stake
+ * 85.55→85.6 向上，BetFury 80.35→80.3 向下），已按精确四舍五入纠正
+ * （BetFury 80.3→80.4、Cwallet 60.0→60.1、imToken 74.3→74.4、
+ * MetaMask 80.3→80.4；见 data-files/six-dim-impl-20261201/
+ * score-rescoring-9-brands-20261201.md §舍入说明）。禁止对浮点和
+ * Σ(score × weight/100) 用 toFixed(1) 或 Math.round(x*10)/10。
  * 求和顺序取模块维度顺序（与生成器 tools/generate-import.py 一致）。
  */
 import { getDb, isMissingColumnError, type D1Like } from "./d1";
+import { getBrandTranslation, getEvalTranslations } from "./evaluation-translations";
 import type { Continent } from "./evaluation-continents";
 
 export type ModuleId = "betting" | "cex" | "dex";
@@ -53,6 +61,10 @@ export interface DimensionScore {
   evidence: string;
   source: string;
   sourceType: string | null;
+  /** 维度评测日期（evaluation_scores.reviewed_at）。 */
+  reviewedAt: string | null;
+  /** 维度最后更新时间（evaluation_scores.updated_at）。 */
+  updatedAt: string | null;
 }
 
 export interface FundRefBreakdown {
@@ -120,13 +132,17 @@ export interface EvaluationBrandDetail {
   moduleDef: EvaluationModule;
 }
 
-/** 综合分：Number(Σ(score × weight/100).toFixed(1))。禁止 Math.round(x*10)/10。 */
+/** 综合分：整数精确算术——Σ(score × weight) 为整数（分数与权重均为整数），
+ * 先整数求和再 Math.round(Σ/10)/10 得 1 位小数。禁止对浮点和 Σ(score ×
+ * weight/100) 用 toFixed(1)：二进制浮点会把 84.55 存成 84.54999…，
+ * toFixed(1) 得 84.5（Stake、BetFury 实测漂移，见 tests/evaluation-import.test.ts）。
+ * 此处 Math.round 作用于整数和，不是被禁的 Math.round(x*10)/10（后者对浮点和取整同样漂移）。 */
 export function computeComposite(
   dimScores: Array<{ score: number; weight: number }>,
 ): number {
-  let total = 0;
-  for (const d of dimScores) total += d.score * (d.weight / 100);
-  return Number(total.toFixed(1));
+  let total100 = 0;
+  for (const d of dimScores) total100 += d.score * d.weight;
+  return Math.round(total100 / 10) / 10;
 }
 
 /** 评级：取 scale 中 composite 达到的最高档（scale 按 min 降序）。 */
@@ -236,10 +252,42 @@ export async function listPublishedRanking(
   }
 }
 
+/**
+ * 按语种本地化国家名（Intl.DisplayNames，region 类型）。
+ * zh-CN / 无 locale 时返回 null（调用方保留中文原名）。
+ * 译文表 entity_type CHECK 只含 brand / fund_risk / history_snapshot，
+ * 国家名走译文表需改表结构 + 迁移，故不用译文表；DisplayNames 在
+ * Node 与 workerd（wrangler dev 本地实测）均覆盖全部 162 个 ISO。
+ * 无效 ISO（返回 Unknown Region 之类）时回退中文原名。
+ */
+function buildCountryNameLocalizer(
+  locale: string | undefined,
+): ((iso: string, fallbackName: string) => string) | null {
+  if (!locale || locale === "zh-CN") return null;
+  try {
+    const displayNames = new Intl.DisplayNames([locale], { type: "region" });
+    const unknownLabel = displayNames.of("ZZ");
+    return (iso: string, fallbackName: string) => {
+      try {
+        const localized = displayNames.of(iso.toUpperCase());
+        if (!localized || localized === iso.toUpperCase() || localized === unknownLabel) {
+          return fallbackName;
+        }
+        return localized;
+      } catch {
+        return fallbackName;
+      }
+    };
+  } catch {
+    return null;
+  }
+}
+
 export async function getPublishedDetail(
   db: D1Like,
   module: ModuleId,
   slug: string,
+  locale?: string,
 ): Promise<EvaluationBrandDetail | null> {
   const moduleDef = await getEvaluationModule(db, module);
   if (!moduleDef) return null;
@@ -254,12 +302,27 @@ export async function getPublishedDetail(
       .bind(slug, module)
       .first<Record<string, unknown>>();
     if (!meta) return null;
-    const { results: scoreRows } = await db
-      .prepare(
-        "SELECT dimension_key, score, evidence, source, source_type FROM evaluation_scores WHERE platform_slug = ? AND module = ?",
-      )
-      .bind(slug, module)
-      .all<Record<string, unknown>>();
+    // 三路 D1 查询相互独立，并行发（2026-12-02 后端审计 P1）：原 5 次串行
+    // await（module→meta→scores→countries→translations）冷渲染 TTFB 叠加
+    // 5 个往返；meta 仍须先行（不存在即返回 null），其余三路并行。
+    // getEvalTranslations 对 zh-CN/无 locale 直接返回空 Map，不发查询。
+    const [{ results: scoreRows }, { results: countryRows }, tr] = await Promise.all([
+      db
+        .prepare(
+          "SELECT dimension_key, score, evidence, source, source_type, reviewed_at, updated_at FROM evaluation_scores WHERE platform_slug = ? AND module = ?",
+        )
+        .bind(slug, module)
+        .all<Record<string, unknown>>(),
+      db
+        .prepare(
+          "SELECT country_iso, country_name, status, source, note FROM evaluation_countries WHERE platform_slug = ? AND module = ? ORDER BY country_name",
+        )
+        .bind(slug, module)
+        .all<Record<string, unknown>>(),
+      locale
+        ? getEvalTranslations(db, locale, { kind: "brand", entityKey: slug, module })
+        : Promise.resolve(new Map<string, string>()),
+    ]);
     const byKey = new Map(scoreRows.map((r) => [r.dimension_key as string, r]));
     const dimensions: DimensionScore[] = moduleDef.dimensions.map((d) => {
       const row = byKey.get(d.key);
@@ -271,20 +334,19 @@ export async function getPublishedDetail(
         evidence: (row?.evidence as string) ?? "",
         source: (row?.source as string) ?? "",
         sourceType: (row?.source_type as string | null) ?? null,
+        reviewedAt: (row?.reviewed_at as string | null) ?? null,
+        updatedAt: (row?.updated_at as string | null) ?? null,
       };
     });
-    const { results: countryRows } = await db
-      .prepare(
-        "SELECT country_iso, country_name, status, source, note FROM evaluation_countries WHERE platform_slug = ? AND module = ? ORDER BY country_name",
-      )
-      .bind(slug, module)
-      .all<Record<string, unknown>>();
+    const localizeCountryName = buildCountryNameLocalizer(locale);
     const restricted: CountryEntry[] = [];
     const supported: CountryEntry[] = [];
     for (const r of countryRows) {
       const entry: CountryEntry = {
         iso: r.country_iso as string,
-        name: r.country_name as string,
+        name: localizeCountryName
+          ? localizeCountryName(r.country_iso as string, r.country_name as string)
+          : (r.country_name as string),
         status: r.status as CountryStatus,
         source: (r.source as string | null) ?? null,
         note: (r.note as string | null) ?? null,
@@ -292,7 +354,7 @@ export async function getPublishedDetail(
       if (entry.status === "restricted") restricted.push(entry);
       else if (entry.status === "supported") supported.push(entry);
     }
-    return {
+    const detail: EvaluationBrandDetail = {
       slug,
       module,
       name: (meta.platform_name as string | null) ?? slug,
@@ -332,6 +394,40 @@ export async function getPublishedDetail(
       supportedNote: (meta.supported_note as string | null) ?? null,
       moduleDef,
     };
+    // 非中文语种：译文已在上方与分数/国家并行查出（迁移 074），覆盖 intro /
+    // 受限标签 / 受限备注 / 支持备注 / 各维度 evidence / 牌照·奖励·市占·资金备注 /
+    // 运营方·牌照文本·资金风险备注（operator / license_text / fund_risk_note）；
+    // 国家名不在译文表内，按语种经 Intl.DisplayNames 本地化（见上方循环）；
+    // 缺译文回退中文原文。无 locale 参数时 tr 为空 Map，行为不变。
+    if (tr.size > 0) {
+      const intro = getBrandTranslation(tr, slug, module, "intro");
+      if (intro) detail.intro = intro;
+      const operator = getBrandTranslation(tr, slug, module, "operator");
+      if (operator) detail.operator = operator;
+      const licenseText = getBrandTranslation(tr, slug, module, "license_text");
+      if (licenseText) detail.licenseText = licenseText;
+      const fundRiskNote = getBrandTranslation(tr, slug, module, "fund_risk_note");
+      if (fundRiskNote) detail.fundRiskNote = fundRiskNote;
+      const restrictedCountLabel = getBrandTranslation(tr, slug, module, "restricted_count_label");
+      if (restrictedCountLabel) detail.restrictedCountLabel = restrictedCountLabel;
+      const restrictedNote = getBrandTranslation(tr, slug, module, "restricted_note");
+      if (restrictedNote) detail.restrictedNote = restrictedNote;
+      const supportedNote = getBrandTranslation(tr, slug, module, "supported_note");
+      if (supportedNote) detail.supportedNote = supportedNote;
+      const licenseNote = getBrandTranslation(tr, slug, module, "license_note");
+      if (licenseNote) detail.licenseNote = licenseNote;
+      const rewardsNote = getBrandTranslation(tr, slug, module, "rewards_note");
+      if (rewardsNote) detail.rewardsNote = rewardsNote;
+      const marketShareNote = getBrandTranslation(tr, slug, module, "market_share_note");
+      if (marketShareNote) detail.marketShareNote = marketShareNote;
+      const fundRefNote = getBrandTranslation(tr, slug, module, "fund_ref_note");
+      if (fundRefNote) detail.fundRefNote = fundRefNote;
+      for (const d of detail.dimensions) {
+        const evidence = getBrandTranslation(tr, slug, module, `evidence:${d.key}`);
+        if (evidence) d.evidence = evidence;
+      }
+    }
+    return detail;
   } catch (e) {
     if (isEvaluationUnavailableError(e)) return null;
     throw e;

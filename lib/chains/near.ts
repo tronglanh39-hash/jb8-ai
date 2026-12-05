@@ -1,10 +1,18 @@
 /**
- * NEAR 适配器 — 数据源：NEAR RPC（余额/区块）+ NearBlocks 公开 API（交易列表/详情）。
+ * NEAR 适配器 — 数据源：NEAR RPC（余额/区块）+ NearBlocks 公开 API v3（交易列表/详情）。
  *
  * - 余额：RPC query view_account（yoctoNEAR，24 位精度）。
- * - 交易列表：NearBlocks /account/{account}/txns（免 Key 实测可用）。
- * - 交易详情：NearBlocks /txns/{hash}（RPC 的 tx 方法需发送方账户，无法仅凭哈希查询）。
+ * - 交易列表：NearBlocks v3 /accounts/{account}/txns（免 Key 实测可用）。
+ * - 交易详情：NearBlocks v3 /txns/{hash}（RPC 的 tx 方法需发送方账户，无法仅凭哈希查询）。
  * - FT 代币余额需逐合约查询，首批只做 NEAR 原生余额。
+ *
+ * v3 分页实测结论（2026-12-02，curl/Node 多轮验证）：
+ * - v1 已退役分页探针模式：v1 对 page=2 返回 HTTP 422（cursor 制），旧适配器
+ *   把 422 吞掉导致列表归零；v3 不再走 v1。
+ * - v3 忽略 page/per_page/cursor 等一切分页参数，每次固定返回最新 25 笔；
+ *   meta.next_page 是 base64 cursor，但无可用翻页参数，故本地按 10 笔/页切片，
+ *   hasMore 只按窗口内余量判定，第 3 页后如实附注“仅展示最近 25 笔”。
+ * - v3 详情含 block.block_height（v1 没有），故交易详情可填区块高度。
  */
 import { resolveEndpoints } from "./config";
 import { fetchJsonWithTimeout, formatUnits } from "../blockchain/http";
@@ -33,13 +41,25 @@ interface NearBlocksTxn {
   signer_account_id?: string;
   receiver_account_id?: string;
   block_timestamp?: string;
-  actions?: { action?: string; deposit?: string | number }[];
+  /** v3：交易所在区块（block_height 为字符串，如 "224492710"）。 */
+  block?: { block_height?: string | number; block_hash?: string; block_timestamp?: string };
+  actions?: { action?: string; method?: string; deposit?: string | number }[];
+  /** v3：actions 聚合 deposit（yocto 字符串），优先于逐条 actions 求和（避免重复计）。 */
+  actions_agg?: { deposit?: string | number };
   outcomes_agg?: { transaction_fee?: string | number };
-  outcomes?: { status?: unknown };
+  /** v3：outcomes.status 为布尔（true=成功）；v1 无此字段。 */
+  outcomes?: { status?: boolean | string };
 }
 
-interface NearBlocksTxnsResponse {
-  txns: NearBlocksTxn[];
+/** v3 账户交易列表：{data: [...25 笔固定窗口...], meta: {next_page: cursor|null}}。 */
+interface NearBlocksV3TxnsResponse {
+  data: NearBlocksTxn[];
+  meta?: { next_page?: string | null };
+}
+
+/** v3 交易详情：{data: {...}}。 */
+interface NearBlocksV3TxnResponse {
+  data: NearBlocksTxn;
 }
 
 interface NearBlockResult {
@@ -114,7 +134,7 @@ async function nearRpc<T>(method: string, params: Record<string, unknown>, optio
 
 async function nearblocksGet<T>(path: string): Promise<T> {
   const { urls, timeoutMs } = await resolveEndpoints("near");
-  const base = urls.find((u) => u.includes("nearblocks")) ?? "https://api.nearblocks.io/v1";
+  const base = urls.find((u) => u.includes("nearblocks")) ?? "https://api.nearblocks.io/v3";
   return fetchJsonWithTimeout<T>(`${base}${path}`, {
     chain: "near" as never,
     source: INDEXER_SOURCE,
@@ -123,27 +143,49 @@ async function nearblocksGet<T>(path: string): Promise<T> {
 }
 
 function mapNearblocksTx(t: NearBlocksTxn): TxSummary {
+  // v3：deposit 优先取 actions_agg.deposit（聚合值）；缺失时再逐条 actions 求和。
   let depositRaw: bigint | null = null;
-  for (const a of t.actions ?? []) {
-    if (a.deposit !== undefined && a.deposit !== null) {
-      try {
-        depositRaw = (depositRaw ?? BigInt(0)) + BigInt(a.deposit);
-      } catch {
-        // 忽略无法解析的 deposit
+  const aggDeposit = t.actions_agg?.deposit;
+  if (aggDeposit !== undefined && aggDeposit !== null) {
+    try {
+      depositRaw = BigInt(aggDeposit);
+    } catch {
+      depositRaw = null;
+    }
+  }
+  if (depositRaw === null) {
+    for (const a of t.actions ?? []) {
+      if (a.deposit !== undefined && a.deposit !== null) {
+        try {
+          depositRaw = (depositRaw ?? BigInt(0)) + BigInt(a.deposit);
+        } catch {
+          // 忽略无法解析的 deposit
+        }
       }
     }
   }
   const feeRaw = t.outcomes_agg?.transaction_fee;
+  const blockHeightRaw = t.block?.block_height;
+  const blockHeight =
+    blockHeightRaw === undefined || blockHeightRaw === null
+      ? null
+      : typeof blockHeightRaw === "number"
+        ? blockHeightRaw
+        : Number.parseInt(blockHeightRaw, 10);
+  // v3 outcomes.status 为布尔：true→confirmed，false→failed；缺失时按 confirmed
+  //（v3 列表只含已上链交易；v1 兼容路径无该字段时同样按 confirmed）。
+  const status =
+    t.outcomes?.status === false || t.outcomes?.status === "false" ? "failed" : "confirmed";
   return {
     hash: t.transaction_hash,
-    blockHeight: null,
+    blockHeight: Number.isFinite(blockHeight) ? blockHeight : null,
     timestamp: nsToIso(t.block_timestamp),
     from: t.signer_account_id ?? null,
     to: t.receiver_account_id ?? null,
     amount: depositRaw === null ? null : formatUnits(depositRaw, 24),
     amountRaw: depositRaw === null ? null : depositRaw.toString(),
     fee: feeRaw === undefined ? null : yoctoToNear(feeRaw),
-    status: "confirmed",
+    status,
     isTokenTransfer: false,
     tokenSymbol: depositRaw !== null ? "NEAR" : null,
   };
@@ -170,41 +212,29 @@ export const nearAdapter: ChainAdapter20 = {
     const fb = fallbackNote(tried, url);
     if (fb) notes.push(fb);
     notes.push("FT 代币余额需逐合约查询，首批只做 NEAR 原生余额。");
-    // P2-B：NearBlocks /account/{account}/txns 支持 page/per_page 真实分页。
-    // per_page 是每页条数（不是绝对偏移），多取 1 行会错位（第 2 页从
-    // 第 12 笔起），故取当页（per_page=10）+ 下一页探针（满页时才探，
-    // per_page=1，有数据即 hasMore）；扫描模式并行取第 1..pages 页再探
-    // 第 pages+1 页。总数上游不提供，txCount 恒为 null（未知），不编造。
+    // v3 固定窗口：GET /v3/accounts/{account}/txns 一次返回最新 25 笔，
+    // page/per_page/cursor 等参数均被忽略（2026-12-02 实测），故只发一次
+    // 请求、本地按 10 笔/页切片；hasMore 只按窗口内余量判定，不再发探针
+    // 调用（v1 的 page=2 探针会返回 422）。总数上游不提供，txCount 恒为
+    // null（未知），不编造。meta.next_page 非空表示窗口外还有更早交易，
+    // 如实附注“仅展示最近 25 笔”。
     let txs: TxSummary[] = [];
     let txHasMore = false;
     try {
       const page = Math.max(1, opts?.page ?? 1);
       const scanPages = opts?.pages ?? 0;
       const scanMode = scanPages > 0;
-      const fetchPage = async (p: number, perPage: number): Promise<TxSummary[]> => {
-        const res = await nearblocksGet<NearBlocksTxnsResponse>(
-          `/account/${encodeURIComponent(address)}/txns?page=${p}&per_page=${perPage}`,
-        );
-        return (res.txns ?? []).map(mapNearblocksTx);
-      };
-      if (!scanMode) {
-        const rows = await fetchPage(page, 10);
-        if (rows.length === 10) {
-          const probe = await fetchPage(page + 1, 1);
-          txHasMore = probe.length > 0;
-        }
-        txs = rows.slice(0, 10);
-      } else {
-        const raws = await Promise.all(
-          Array.from({ length: scanPages }, (_, i) => fetchPage(i + 1, 10)),
-        );
-        const flat = raws.flat();
-        const lastRows = raws[raws.length - 1];
-        if (lastRows.length === 10) {
-          const probe = await fetchPage(scanPages + 1, 1);
-          txHasMore = probe.length > 0;
-        }
-        txs = flat.slice(0, scanPages * 10);
+      const res = await nearblocksGet<NearBlocksV3TxnsResponse>(
+        `/accounts/${encodeURIComponent(address)}/txns`,
+      );
+      const window = (res.data ?? []).map(mapNearblocksTx);
+      const sliceEnd = scanMode ? scanPages * 10 : page * 10;
+      txs = scanMode
+        ? window.slice(0, sliceEnd)
+        : window.slice((page - 1) * 10, sliceEnd);
+      txHasMore = window.length > sliceEnd;
+      if (res.meta?.next_page) {
+        notes.push("NearBlocks v3 仅返回最近 25 笔交易，暂不支持翻到更早的交易。");
       }
     } catch {
       notes.push("最近交易列表暂不可用（NearBlocks 查询失败），仅展示余额。");
@@ -232,17 +262,17 @@ export const nearAdapter: ChainAdapter20 = {
 
   async getTx(hash: string): Promise<TxInfo20> {
     const fetchedAt = new Date().toISOString();
-    const res = await nearblocksGet<NearBlocksTxnsResponse>(`/txns/${encodeURIComponent(hash)}`);
-    const t = (res.txns ?? [])[0];
-    if (!t) {
+    const res = await nearblocksGet<NearBlocksV3TxnResponse>(`/txns/${encodeURIComponent(hash)}`);
+    const t = res.data;
+    if (!t?.transaction_hash) {
       throw new ChainError(`未找到该 NEAR 交易：${hash}`, { code: "NOT_FOUND", status: 404, source: INDEXER_SOURCE });
     }
     const mapped = mapNearblocksTx(t);
     return {
       chain: "near",
       hash: t.transaction_hash,
-      status: "confirmed",
-      blockHeight: null,
+      status: mapped.status,
+      blockHeight: mapped.blockHeight,
       timestamp: mapped.timestamp,
       from: mapped.from,
       to: mapped.to,
@@ -254,7 +284,7 @@ export const nearAdapter: ChainAdapter20 = {
       tokenSymbol: mapped.tokenSymbol,
       source: INDEXER_SOURCE,
       fetchedAt,
-      notes: ["NearBlocks 未返回交易所在区块高度，故区块高度为空。"],
+      notes: mapped.blockHeight === null ? ["NearBlocks 未返回交易所在区块高度，故区块高度为空。"] : undefined,
     };
   },
 

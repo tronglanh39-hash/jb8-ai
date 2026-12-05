@@ -226,16 +226,16 @@ describe("专题真实内容导入 → 审核 → 发布（九语言实稿）", 
       // SEO 来自 CMS 实稿
       expect(resolved.seo.title).toBe(d.seo_title);
       expect(resolved.seo.description).toBe(d.meta_description);
-      // 品牌链接取默认值（CMS 存 '{}' 故回退）：m88.io / bk8.io / global.fun88.com / pinnacle.com / mkusdt.com
+      // 品牌链接取默认值（CMS 存 '{}' 故回退）：m88.io / global.fun88.com / pinnacle.com / mkusdt.com；bk8 键已移除
       expect(resolved.brandLinks.m88).toBe("https://www.m88.io/");
-      expect(resolved.brandLinks.bk8).toBe("https://bk8.io/");
+      expect(resolved.brandLinks).not.toHaveProperty("bk8");
       expect(resolved.brandLinks.fun88).toBe("https://global.fun88.com/");
       expect(resolved.brandLinks.pinnacle).toBe("https://www.pinnacle.com/");
       expect(resolved.brandLinks.mk).toBe("https://mkusdt.com/");
       expect(JSON.stringify(resolved.brandLinks).includes("m88.com")).toBe(false);
       expect(JSON.stringify(resolved.brandLinks)).not.toContain("sportsmk");
-      // 赞助图片：实稿 sponsor_images 已补齐 5 项（站内路径、official、图注按语言本地化）
-      expect(resolved.sponsorImages).toHaveLength(5);
+      // 赞助图片：实稿 sponsor_images 已补齐 4 项（站内路径、official、图注按语言本地化）
+      expect(resolved.sponsorImages).toHaveLength(4);
       for (const img of resolved.sponsorImages) {
         expect(img.image_url).toMatch(/^\/articles\/top5-casinos-2026\/\w+-sponsorship\.(png|jpg)$/);
         expect(img.license_status).toBe("official");

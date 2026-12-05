@@ -47,6 +47,8 @@ export interface LeaderboardStrings {
   rankDown: string;
   /** 小样本提示（P1 A-3）：某范围点击 < LEADERBOARD_MIN_CLICKS_TO_SHOW 时数字位显示此文案的 aria-label，不显示具体数字。 */
   smallSample: string;
+  /** 榜单下方可见的小样本说明（2026-12-02 CTO 决定 B）：最大点击 < LEADERBOARD_SMALL_SAMPLE_MAX 时显示，说明样本小、数字仅供参考。 */
+  smallSampleNote: string;
 }
 
 export interface PopupStrings {
@@ -206,6 +208,12 @@ export function getLeaderboardStrings(dict: Dictionary): LeaderboardStrings {
     rankUp: pick(dict, "leaderboard", "rankUp", "Up {count}"),
     rankDown: pick(dict, "leaderboard", "rankDown", "Down {count}"),
     smallSample: pick(dict, "leaderboard", "smallSample", "Sample too small to show"),
+    smallSampleNote: pick(
+      dict,
+      "leaderboard",
+      "smallSampleNote",
+      "Click sample is still small — numbers are for reference only.",
+    ),
   };
 }
 

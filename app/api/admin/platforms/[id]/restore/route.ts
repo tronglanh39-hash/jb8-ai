@@ -4,7 +4,7 @@ export const dynamic = "force-dynamic";
 
 /** POST /api/admin/platforms/[id]/restore — 恢复软删除的平台。 */
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
-  const g = await guard("platforms");
+  const g = await guard("platforms", "write");
   if ("res" in g) return g.res;
   const { id } = await ctx.params;
   const { db, user } = g;

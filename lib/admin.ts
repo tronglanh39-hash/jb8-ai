@@ -15,6 +15,13 @@ export interface AdminMenuItem {
   /** 菜单图标用文字表示（不引入图标库依赖） */
   icon: string;
   description: string;
+  /**
+   * 该菜单对应的读权限键（lib/role-permissions.ts 的模块键，如 platforms、
+   * ads；可为数组表示任一即可）。不填 = 该页读接口用裸 guard()，全体
+   * 管理员可读，菜单对全体可见。AdminShell 按 me.role 过滤，服务端
+   * 403 仍是最终防线，菜单隐藏只是不让无权限角色看到点不进去的入口。
+   */
+  perm?: string | string[];
 }
 
 /**
@@ -22,19 +29,25 @@ export interface AdminMenuItem {
  *（app/admin/seo、app/admin/audit），避免菜单指向不存在的路由。
  */
 export const ADMIN_MENU: AdminMenuItem[] = [
-  { slug: "overview", label: "总览", href: "/admin", icon: "总", description: "流量、用户、点击、广告、收入概览" },
+  { slug: "overview", label: "总览", href: "/admin", icon: "总", description: "流量、用户、点击、广告、收入概览", perm: "dashboard" },
   { slug: "users", label: "用户与登录", href: "/admin/users", icon: "用", description: "用户状态、Google / Telegram 配置、账号安全" },
-  { slug: "platforms", label: "平台管理", href: "/admin/platforms", icon: "平", description: "CEX、DEX、Casino 分类、Logo、链接、排序、上下线" },
-  { slug: "communities", label: "社区生态", href: "/admin/communities", icon: "社", description: "八个社交入口、账号链接、图标、排序、启用状态" },
-  { slug: "sites", label: "趣站资讯", href: "/admin/sites", icon: "趣", description: "分类、内容、投稿审核、评论举报" },
-  { slug: "articles", label: "文章 CMS", href: "/admin/articles", icon: "文", description: "文章、翻译、审核、定时发布、撤回、删除恢复" },
-  { slug: "ads", label: "广告系统", href: "/admin/ads", icon: "广", description: "广告位、广告主、素材、活动、排期、定向、统计、账单" },
-  { slug: "traffic", label: "流量统计", href: "/admin/traffic", icon: "流", description: "页面浏览、访客、来源、设备、浏览器分布" },
-  { slug: "affiliate", label: "Affiliate", href: "/admin/affiliate", icon: "推", description: "推广链接、渠道、点击追踪、回传记录" },
-  { slug: "chains", label: "区块链 API", href: "/admin/chains", icon: "链", description: "21 条链数据源、密钥配置、额度、状态、错误日志" },
-  { slug: "seo", label: "SEO 管理", href: "/admin/seo", icon: "语", description: "翻译、标题、描述、hreflang、sitemap" },
-  { slug: "audit", label: "权限日志", href: "/admin/audit", icon: "志", description: "角色权限、管理员、敏感操作审计日志" },
-  { slug: "settings", label: "系统设置", href: "/admin/settings", icon: "设", description: "备份、监控、通知、环境配置" },
+  { slug: "platforms", label: "平台管理", href: "/admin/platforms", icon: "平", description: "CEX、DEX、Casino 分类、Logo、链接、排序、上下线", perm: "platforms" },
+  { slug: "platform-events", label: "重大事件", href: "/admin/platform-events", icon: "重", description: "平台动向左列重大事件：人工编辑、发布/下架/置顶、有审计", perm: "platforms" },
+  { slug: "communities", label: "社区生态", href: "/admin/communities", icon: "社", description: "八个社交入口、账号链接、图标、排序、启用状态", perm: "communities" },
+  { slug: "sites", label: "趣站资讯", href: "/admin/sites", icon: "趣", description: "分类、内容、投稿审核、评论举报", perm: "fun_sites" },
+  { slug: "articles", label: "文章 CMS", href: "/admin/articles", icon: "文", description: "文章、翻译、审核、定时发布、撤回、删除恢复", perm: "articles" },
+  { slug: "article-categories", label: "文章分类", href: "/admin/articles/categories", icon: "类", description: "资讯频道：十语言名称、启用/停用、排序", perm: "articles" },
+  { slug: "ads", label: "广告系统", href: "/admin/ads", icon: "广", description: "广告位、广告主、素材、活动、排期、定向、统计、账单", perm: "ads" },
+  { slug: "traffic", label: "流量统计", href: "/admin/traffic", icon: "流", description: "页面浏览、访客、来源、设备、浏览器分布", perm: "dashboard" },
+  { slug: "affiliate", label: "Affiliate", href: "/admin/affiliate", icon: "推", description: "推广链接、渠道、点击追踪、回传记录", perm: "affiliate" },
+  { slug: "chains", label: "区块链 API", href: "/admin/chains", icon: "链", description: "21 条链数据源、密钥配置、额度、状态、错误日志", perm: "chains" },
+  { slug: "globe", label: "地球仪", href: "/admin/globe", icon: "球", description: "地球仪轨道层、成员、国家档案与流星配置", perm: "platforms" },
+  { slug: "risk-addresses", label: "风险地址", href: "/admin/risk-addresses", icon: "险", description: "浏览器已知风险地址（实体归属），后台可配、有审计" },
+  { slug: "seo", label: "SEO 管理", href: "/admin/seo", icon: "语", description: "翻译、标题、描述、hreflang、sitemap", perm: "seo" },
+  { slug: "evaluation", label: "六维评测", href: "/admin/evaluation", icon: "六", description: "六维评分、品牌、权重、动态与导入" },
+  { slug: "audit", label: "权限日志", href: "/admin/audit", icon: "志", description: "角色权限、管理员、敏感操作审计日志", perm: "audit:read" },
+  { slug: "roles", label: "角色权限", href: "/admin/roles", icon: "权", description: "角色×模块×读/写权限矩阵，后台可配、保存后立即生效" },
+  { slug: "settings", label: "系统设置", href: "/admin/settings", icon: "设", description: "备份、监控、通知、环境配置", perm: "settings" },
 ];
 
 import { ROLE_PERMISSIONS, ROLE_LABELS, type AdminRole } from "@/lib/role-permissions";

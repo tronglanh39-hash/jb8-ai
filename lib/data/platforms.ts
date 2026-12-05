@@ -341,7 +341,7 @@ export const PLATFORMS: Platform[] = [
     category: 'casino',
     tagline: 'Crypto casino',
     description:
-      '支持加密资产的在线娱乐平台，提供多种游戏服务，请遵守当地法律与年龄要求。',
+      'Shuffle 是一家以加密资产为先的娱乐场，主打原创游戏、真人娱乐场牌桌游戏以及体育竞猜，玩法覆盖娱乐场与体育两大板块。请遵守当地法律与年龄要求。',
     officialUrl: 'https://shuffle.com',
     featured: false,
     sortOrder: 10,
@@ -354,7 +354,7 @@ export const PLATFORMS: Platform[] = [
     category: 'casino',
     tagline: 'Crypto casino and sportsbook',
     description:
-      '支持加密资产的在线娱乐平台，提供多种游戏与体育竞猜服务，请遵守当地法律与年龄要求。',
+      'BC.GAME 是一家集加密资产娱乐场与体育竞猜于一体的平台，拥有多种自研原创游戏以及完整的 $BC 代币生态系统。请遵守当地法律与年龄要求。',
     officialUrl: 'https://bc.game',
     featured: false,
     sortOrder: 20,
@@ -367,7 +367,7 @@ export const PLATFORMS: Platform[] = [
     category: 'casino',
     tagline: 'Crypto casino and sportsbook',
     description:
-      '知名的加密资产娱乐平台，提供多种游戏与体育竞猜服务，请遵守当地法律与年龄要求。',
+      'Stake 是一家成立于 2017 年的加密资产娱乐场与体育竞猜平台，以 Crash 等自研原创游戏与真人娱乐场见长。请遵守当地法律与年龄要求。',
     officialUrl: 'https://stake.com',
     featured: false,
     sortOrder: 30,
@@ -380,7 +380,7 @@ export const PLATFORMS: Platform[] = [
     category: 'casino',
     tagline: 'Crypto casino',
     description:
-      '支持加密资产的在线娱乐平台，提供多种游戏服务，请遵守当地法律与年龄要求。',
+      'BetFury 是一家围绕 BFG 代币打造的加密资产娱乐场，提供质押、原创游戏、老虎机与真人娱乐场等多种游戏选择。请遵守当地法律与年龄要求。',
     officialUrl: 'https://betfury.com',
     featured: false,
     sortOrder: 40,
@@ -393,7 +393,7 @@ export const PLATFORMS: Platform[] = [
     category: 'casino',
     tagline: 'Crypto casino',
     description:
-      '支持加密资产的在线娱乐平台，提供多种游戏服务，请遵守当地法律与年龄要求。',
+      'Rainbet 是一家加密资产娱乐场，提供老虎机、真人游戏与原创游戏，还有面向社区的 rain drops 免费加密资产掉落。请遵守当地法律与年龄要求。',
     officialUrl: 'https://rainbet.com',
     featured: false,
     sortOrder: 50,
@@ -435,7 +435,7 @@ export const PLATFORMS: Platform[] = [
     category: 'casino',
     tagline: 'Crypto casino',
     description:
-      '支持加密资产的在线娱乐平台，提供多种游戏服务，请遵守当地法律与年龄要求。',
+      'Thrill 是一家集加密资产娱乐场与体育竞猜于一体的平台，提供多种老虎机、真人荷官游戏，以及快速现代的大厅界面。请遵守当地法律与年龄要求。',
     officialUrl: 'https://thrill.com',
     featured: false,
     sortOrder: 80,
@@ -448,7 +448,7 @@ export const PLATFORMS: Platform[] = [
     category: 'casino',
     tagline: 'Crypto casino and sportsbook',
     description:
-      '支持加密资产的在线娱乐平台，提供游戏与体育竞猜服务，请遵守当地法律与年龄要求。',
+      'Betpanda 是一家集加密资产娱乐场与体育竞猜于一体的平台，提供老虎机、真人娱乐场游戏以及快速的加密资产提款服务。请遵守当地法律与年龄要求。',
     officialUrl: 'https://betpanda.io',
     featured: false,
     sortOrder: 90,
@@ -461,7 +461,7 @@ export const PLATFORMS: Platform[] = [
     category: 'casino',
     tagline: 'Crypto casino and sportsbook',
     description:
-      '较早支持加密资产的在线娱乐平台，提供游戏与体育竞猜服务，请遵守当地法律与年龄要求。',
+      'Cloudbet 是一家成立于 2013 年的加密资产体育竞猜与娱乐场平台，是最早接受比特币投注的平台之一，提供滚球投注。请遵守当地法律与年龄要求。',
     officialUrl: 'https://www.cloudbet.com',
     featured: false,
     sortOrder: 100,
@@ -487,7 +487,7 @@ export const PLATFORMS: Platform[] = [
     category: 'casino',
     tagline: 'Crypto casino',
     description:
-      '支持加密资产的在线娱乐平台，提供多种游戏服务，请遵守当地法律与年龄要求。',
+      'Roobet 是一家以原创 Crash 游戏闻名的加密资产娱乐场，除 Crash 之外还提供老虎机与真人娱乐场游戏。请遵守当地法律与年龄要求。',
     officialUrl: 'https://roobet.com',
     featured: false,
     sortOrder: 120,
@@ -517,7 +517,8 @@ export const PLATFORMS: Platform[] = [
     officialUrl: 'https://sportsbet.io',
     featured: false,
     sortOrder: 140,
-    active: true,
+    // 已下架（2026-12-03，生产 D1 active=0 且 deleted_at 已置）：不计入在线数，条目保留供历史引用。
+    active: false,
   },
   {
     slug: 'fortunejack',
@@ -585,7 +586,8 @@ export const PLATFORMS: Platform[] = [
     logoSource: 'CoinEx 官网白字 lockup：https://www.coinex.com/_assets/img/logo-white.svg',
     featured: false,
     sortOrder: 34,
-    active: true,
+    // 已关闭（2026-12-01 停用，生产 D1 active=0；提现截至 2026-12-22）：不计入在线数，条目保留供历史引用。
+    active: false,
   },
   {
     slug: 'phemex',

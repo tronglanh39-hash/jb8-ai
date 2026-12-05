@@ -12,6 +12,8 @@ import {
   type TokenBalance,
 } from '@/lib/chains/types';
 import { analyzeAddressRisks } from '@/lib/chains/risks';
+import { getDbOrNull } from '@/lib/evaluation';
+import { lookupRiskAddress, riskAddressBannerCopy } from '@/lib/explorer-risk-addresses';
 import { priceSourceLabel } from '@/lib/chains/price';
 import { translateChainNote } from '@/lib/chains/notes-i18n';
 import type { ExplorerQuery, ResultLabels } from './types';
@@ -21,7 +23,7 @@ import { TxTable } from './TxTable';
 import { FilterForm } from './FilterForm';
 import { HoldingsPanel, type HoldingEntry } from './HoldingRow';
 
-export function AddressResult({
+export async function AddressResult({
   data,
   locale,
   labels,
@@ -103,6 +105,10 @@ export function AddressResult({
   };
   // P1 E-4：疑似垃圾币/投毒启发式标记（规则见 lib/chains/risks.ts）。
   const risk = analyzeAddressRisks(data);
+  // 070：已知风险地址实体归属（D1 explorer_risk_addresses 表）；表未建
+  // 或未命中时无横幅，与启发式标记相互独立。
+  const attribution = await lookupRiskAddress(getDbOrNull(), data.address, data.chain);
+  const attributionCopy = attribution ? riskAddressBannerCopy(attribution, labels) : null;
   const spamTokenIds = new Set(risk?.spamTokens ?? []);
   const isSpamToken = (t: TokenBalance): boolean =>
     spamTokenIds.has(t.symbol ?? '') || (t.contractAddress !== null && spamTokenIds.has(t.contractAddress));
@@ -302,7 +308,7 @@ export function AddressResult({
                   text={data.address}
                   copyLabel={labels.copy}
                   copiedLabel={labels.copied}
-                  confirmMessage={risk ? labels.copyVerifyAddress : undefined}
+                  confirmMessage={risk || attribution ? labels.copyVerifyAddress : undefined}
                 />
               </dd>
             </div>
@@ -330,6 +336,31 @@ export function AddressResult({
           )}
           <SourceLine source={data.source} fetchedAt={data.fetchedAt} labels={labels} locale={locale} />
         </section>
+
+        {/* 070：已知风险地址实体归属横幅，默认展开；红/玫瑰色边框，与上方
+            琥珀色启发式框区分。位置在地址头下方、持仓上方。 */}
+        {attribution && attributionCopy && (
+          <section
+            aria-label={labels.entityAttributionTitle}
+            className="rounded-xl border border-rose-400/40 bg-rose-400/[0.07] px-4 py-3"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <h2 className="text-base font-semibold text-rose-200 md:text-sm">{attributionCopy.title}</h2>
+              <span className="shrink-0 text-xs text-rose-200/70">{labels.entityListNote}</span>
+            </div>
+            <p className="mt-2 text-sm leading-relaxed text-rose-100/90">{attributionCopy.body}</p>
+            {attributionCopy.showEvaluationLink && (
+              <p className="mt-2">
+                <Link
+                  href={`/${locale}/platform/htx`}
+                  className="text-sm font-medium text-rose-200 underline hover:text-rose-100"
+                >
+                  {labels.entityViewEvaluation}
+                </Link>
+              </p>
+            )}
+          </section>
+        )}
 
         {/* P1 E-4：疑似垃圾币/投毒标记，默认折叠；判定规则见 lib/chains/risks.ts。 */}
         {risk && (

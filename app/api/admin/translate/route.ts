@@ -45,7 +45,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const auth = await requireAdmin("translations");
+  const auth = await requireAdmin("translations", "write");
   if ("error" in auth) {
     return fail("ERROR", auth.error , auth.status);
   }
@@ -108,7 +108,7 @@ export async function POST(request: Request) {
           "translation_job",
           result.jobId,
           null,
-          { ...input, status: result.status, provider: result.provider },
+          { ...input, status: result.status, provider: result.provider, sync: result.sync },
           clientIp(request),
         );
       } catch (error) {
@@ -123,6 +123,7 @@ export async function POST(request: Request) {
           job: { id: result.jobId, status: "failed", error: result.error },
           provider: result.provider,
           retry: `/api/admin/translate/${result.jobId}/retry`,
+          sync: result.sync,
         },
         { status: 502 },
       );
@@ -134,6 +135,7 @@ export async function POST(request: Request) {
       cached: result.cached,
       fromReviewed: result.fromReviewed,
       provider: result.provider,
+      sync: result.sync,
     });
   } catch (error) {
     return fail("ERROR", error instanceof Error ? error.message : "翻译失败", 502);

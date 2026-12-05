@@ -203,10 +203,172 @@ describe("A 组：FAQ 种子 29×9×3 与新格式（GMGN、BK8 已下线）", (
   const { PLATFORM_DESCRIPTION_I18N } = await import("@/lib/platform-i18n");
   const en = db.prepare("SELECT answer FROM platform_faqs WHERE locale = 'en' AND sort_order = 1 AND platform_id = (SELECT id FROM platforms WHERE slug = 'binance')").get() as { answer: string };
   expect(en.answer).toBe(PLATFORM_DESCRIPTION_I18N.binance.en);
+  // 2026-12-03 migration-083：FAQ 种子 Q1 已改为专属描述，bc-game ja
+  // 与回退表 ja 重新一致，断言恢复为 bc-game（此前因种子是旧模板句
+  // 曾改用未动的 stake 绕过）。
   const ja = db.prepare("SELECT answer FROM platform_faqs WHERE locale = 'ja' AND sort_order = 1 AND platform_id = (SELECT id FROM platforms WHERE slug = 'bc-game')").get() as { answer: string };
   expect(ja.answer).toBe(PLATFORM_DESCRIPTION_I18N["bc-game"].ja);
  });
 
+
+ it("Betting 7 家 Q1 答案均为专属描述（migration-083：63 行，无模板句残留）", async () => {
+  const { PLATFORM_DESCRIPTION_I18N } = await import("@/lib/platform-i18n");
+  // zh-CN 专属描述：与 data-files/seo-betting-zhcn-fallback-20261203/update-descriptions-zhcn.sql
+  // 逐字一致；zh-TW 与 zh-CN 共用同一文本（回退表头注释口径）。
+  const zhCn: Record<string, string> = {
+  "bc-game": "BC.GAME 是一家集加密资产娱乐场与体育竞猜于一体的平台，拥有多种自研原创游戏以及完整的 $BC 代币生态系统。请遵守当地法律与年龄要求。",
+  "betfury": "BetFury 是一家围绕 BFG 代币打造的加密资产娱乐场，提供质押、原创游戏、老虎机与真人娱乐场等多种游戏选择。请遵守当地法律与年龄要求。",
+  "betpanda": "Betpanda 是一家集加密资产娱乐场与体育竞猜于一体的平台，提供老虎机、真人娱乐场游戏以及快速的加密资产提款服务。请遵守当地法律与年龄要求。",
+  "rainbet": "Rainbet 是一家加密资产娱乐场，提供老虎机、真人游戏与原创游戏，还有面向社区的 rain drops 免费加密资产掉落。请遵守当地法律与年龄要求。",
+  "roobet": "Roobet 是一家以原创 Crash 游戏闻名的加密资产娱乐场，除 Crash 之外还提供老虎机与真人娱乐场游戏。请遵守当地法律与年龄要求。",
+  "shuffle": "Shuffle 是一家以加密资产为先的娱乐场，主打原创游戏、真人娱乐场牌桌游戏以及体育竞猜，玩法覆盖娱乐场与体育两大板块。请遵守当地法律与年龄要求。",
+  "thrill": "Thrill 是一家集加密资产娱乐场与体育竞猜于一体的平台，提供多种老虎机、真人荷官游戏，以及快速现代的大厅界面。请遵守当地法律与年龄要求。",
+  };
+  const slugs = ["bc-game", "betfury", "betpanda", "rainbet", "roobet", "shuffle", "thrill"];
+  const locales7 = ["en", "ko", "ja", "ar", "th", "es", "fr"] as const;
+  // 旧模板句全集（zh-CN/zh-TW 各 3 版，其余语种各 2 版；部署 #7 残留的根源）。
+  // 注意：断言只覆盖 7 家 Betting 平台——stake/cloudbet 由 migration-084
+  // 另行覆盖（下条断言，18 行），故不在此断言全文件无残留。
+  const templates = new Set([
+  "An online entertainment platform supporting crypto assets, offering a variety of games and sports betting. Please follow local laws and age requirements.",
+  "An online entertainment platform supporting crypto assets, offering a variety of games. Please follow local laws and age requirements.",
+  "Plataforma de entretenimiento en línea con criptomonedas, con una variedad de juegos y apuestas deportivas. Respeta las leyes locales y los requisitos de edad.",
+  "Plataforma de entretenimiento en línea con criptomonedas, con una variedad de juegos. Respeta las leyes locales y los requisitos de edad.",
+  "Plateforme de divertissement en ligne prenant en charge les crypto-actifs, avec divers jeux et paris sportifs. Respectez les lois locales et les conditions d'âge.",
+  "Plateforme de divertissement en ligne prenant en charge les crypto-actifs, avec divers jeux. Respectez les lois locales et les conditions d'âge.",
+  "منصة ترفيه إلكترونية تدعم العملات الرقمية، تقدم ألعابًا متنوعة ومراهنات رياضية. يُرجى الالتزام بالقوانين المحلية ومتطلبات السن.",
+  "منصة ترفيه إلكترونية تدعم العملات الرقمية، تقدم ألعابًا متنوعة. يُرجى الالتزام بالقوانين المحلية ومتطلبات السن.",
+  "แพลตฟอร์มความบันเทิงออนไลน์ที่รองรับคริปโต ให้บริการเกมหลากหลาย โปรดปฏิบัติตามกฎหมายท้องถิ่นและข้อกำหนดด้านอายุ",
+  "แพลตฟอร์มความบันเทิงออนไลน์ที่รองรับคริปโต ให้บริการเกมหลากหลายและการเดิมพันกีฬา โปรดปฏิบัติตามกฎหมายท้องถิ่นและข้อกำหนดด้านอายุ",
+  "支持加密资产的在线娱乐平台，提供多种游戏与体育竞猜服务，请遵守当地法律与年龄要求。",
+  "支持加密资产的在线娱乐平台，提供多种游戏服务，请遵守当地法律与年龄要求。",
+  "支持加密资产的在线娱乐平台，提供游戏与体育竞猜服务，请遵守当地法律与年龄要求。",
+  "暗号資産に対応したオンラインエンターテインメントプラットフォームで、様々なゲームやスポーツベッティングを提供しています。現地の法律と年齢制限を遵守してください。",
+  "暗号資産に対応したオンラインエンターテインメントプラットフォームで、様々なゲームを提供しています。現地の法律と年齢制限を遵守してください。",
+  "암호화폐를 지원하는 온라인 엔터테인먼트 플랫폼으로, 다양한 게임 서비스를 제공합니다. 현지 법률과 연령 제한을 준수해 주세요.",
+  "암호화폐를 지원하는 온라인 엔터테인먼트 플랫폼으로, 다양한 게임과 스포츠 베팅 서비스를 제공합니다. 현지 법률과 연령 제한을 준수해 주세요.",
+  ]);
+  const getAnswer = (locale: string, slug: string) =>
+   (db.prepare("SELECT answer FROM platform_faqs WHERE locale = ? AND sort_order = 1 AND platform_id = (SELECT id FROM platforms WHERE slug = ?)").get(locale, slug) as { answer: string }).answer;
+  let n = 0;
+  for (const slug of slugs) {
+   for (const loc of locales7) {
+    const answer = getAnswer(loc, slug);
+    expect(answer).toBe(PLATFORM_DESCRIPTION_I18N[slug][loc]);
+    expect(templates.has(answer)).toBe(false);
+    n++;
+   }
+   for (const loc of ["zh-CN", "zh-TW"]) {
+    const answer = getAnswer(loc, slug);
+    expect(answer).toBe(zhCn[slug]);
+    expect(templates.has(answer)).toBe(false);
+    n++;
+   }
+  }
+  expect(n).toBe(63);
+  // 每语种 7 条各不相同。
+  for (const loc of [...locales7, "zh-CN", "zh-TW"]) {
+   const rows = db.prepare("SELECT answer FROM platform_faqs WHERE locale = ? AND sort_order = 1 AND platform_id IN (SELECT id FROM platforms WHERE slug IN ('bc-game', 'betfury', 'betpanda', 'rainbet', 'roobet', 'shuffle', 'thrill'))").all(loc) as { answer: string }[];
+   expect(new Set(rows.map((r) => r.answer)).size).toBe(7);
+  }
+ });
+
+ it("Stake / Cloudbet Q1 答案均为专属描述（migration-084：18 行，无模板句残留）", async () => {
+  // 专属描述：2026-12-03 本 lane 定稿（stake：2017 年成立，Crash 等自研原创游戏；
+  // cloudbet：2013 年上线，最早接受比特币投注的平台之一），各语种合规结尾句沿用
+  // 7 家已定稿版本；zh-TW 与 zh-CN 共用同一文本；字数口径与 7 家一致。
+  // 2026-12-03 回退表同步 lane：回退表 stake/cloudbet 7 语种已与最终 D1 文本
+  // 逐字一致，7 语种答案同时与回退表比对（083 断言同款做法）；zh-CN/zh-TW
+  // 不在回退表（类型排除中文语言），仍硬编码比对。
+  const dedicated: Record<string, Record<string, string>> = {
+   "stake": {
+    "zh-CN": "Stake 是一家成立于 2017 年的加密资产娱乐场与体育竞猜平台，以 Crash 等自研原创游戏与真人娱乐场见长。请遵守当地法律与年龄要求。",
+    "zh-TW": "Stake 是一家成立于 2017 年的加密资产娱乐场与体育竞猜平台，以 Crash 等自研原创游戏与真人娱乐场见长。请遵守当地法律与年龄要求。",
+    "en": "Stake is a crypto casino and sportsbook founded in 2017, with original Crash games and live casino. Please follow local laws and age requirements.",
+    "ko": "Stake은 2017년에 설립된 암호화폐 카지노이자 스포츠북으로, Crash 같은 오리지널 게임과 라이브 카지노를 제공합니다. 현지 법률과 연령 제한을 준수해 주세요.",
+    "ja": "Stakeは2017年に設立された暗号資産カジノ兼スポーツブックで、Crashなどのオリジナルゲームやライブカジノを楽しめます。現地の法律と年齢制限を遵守してください。",
+    "ar": "Stake هو كازينو عملات رقمية ووكيل مراهنات رياضية تأسس عام 2017، يقدّم ألعاب Crash الأصلية والكازينو المباشر. يرجى الامتثال للقوانين المحلية ومتطلبات العمر.",
+    "th": "Stake คือคาสิโนคริปโตและสปอร์ตบุ๊กที่ก่อตั้งในปี 2017 มีเกม Crash ต้นฉบับและคาสิโนสด โปรดปฏิบัติตามกฎหมายท้องถิ่นและข้อกำหนดด้านอายุ",
+    "es": "Stake es un casino cripto y sportsbook fundado en 2017, con juegos originales como Crash y casino en vivo. Respeta las leyes locales y los requisitos de edad.",
+    "fr": "Stake est un casino crypto et bookmaker depuis 2017, avec des jeux originaux comme Crash et un casino live. Respectez les lois locales et les conditions d'âge.",
+   },
+   "cloudbet": {
+    "zh-CN": "Cloudbet 是一家成立于 2013 年的加密资产体育竞猜与娱乐场平台，是最早接受比特币投注的平台之一，提供滚球投注。请遵守当地法律与年龄要求。",
+    "zh-TW": "Cloudbet 是一家成立于 2013 年的加密资产体育竞猜与娱乐场平台，是最早接受比特币投注的平台之一，提供滚球投注。请遵守当地法律与年龄要求。",
+    "en": "Cloudbet is a crypto sportsbook and casino from 2013, one of the first Bitcoin betting sites. Please follow local laws and age requirements.",
+    "ko": "Cloudbet은 2013년에 출범한 암호화폐 스포츠북이자 카지노로, 비트코인 베팅을 처음 시작한 사이트 중 하나입니다. 현지 법률과 연령 제한을 준수해 주세요.",
+    "ja": "Cloudbetは2013年に始まった暗号資産スポーツブック兼カジノで、ビットコインでのベッティングをいち早く始めたサイトの一つです。現地の法律と年齢制限を遵守してください。",
+    "ar": "Cloudbet هو وكيل مراهنات رياضية وكازينو للعملات الرقمية منذ عام 2013، ومن أوائل مواقع المراهنة بالبيتكوين. يرجى الامتثال للقوانين المحلية ومتطلبات العمر.",
+    "th": "Cloudbet คือสปอร์ตบุ๊กและคาสิโนคริปโตตั้งแต่ปี 2013 เป็นหนึ่งในเว็บไซต์แรก ๆ ที่รับเดิมพันด้วยบิตคอยน์ โปรดปฏิบัติตามกฎหมายท้องถิ่นและข้อกำหนดด้านอายุ",
+    "es": "Cloudbet es un sportsbook y casino cripto desde 2013, uno de los primeros sitios de apuestas con Bitcoin. Respeta las leyes locales y los requisitos de edad.",
+    "fr": "Cloudbet est un bookmaker et casino crypto depuis 2013, l'un des premiers sites de paris en Bitcoin. Respectez les lois locales et les conditions d'âge.",
+   },
+  };
+  // 旧模板句全集：migration-083 同款 17 句通用模板 + 本两家旧句 18 条
+  // （各语种前缀变体，如 stake zh-CN“知名的…”、cloudbet en“An early…”——不在 17 句内，须单列）。
+  const templates = new Set([
+   "منصة ترفيه إلكترونية من أوائل الداعمين للعملات الرقمية، تقدم ألعابًا ومراهنات رياضية. يُرجى الالتزام بالقوانين المحلية ومتطلبات السن.",
+   "An early crypto-supporting online entertainment platform, offering games and sports betting. Please follow local laws and age requirements.",
+   "Plataforma de entretenimiento en línea pionera en criptomonedas, con juegos y apuestas deportivas. Respeta las leyes locales y los requisitos de edad.",
+   "Plateforme de divertissement en ligne parmi les premières à accepter les crypto-actifs, avec des jeux et des paris sportifs. Respectez les lois locales et les conditions d'âge.",
+   "暗号資産への対応が早かったオンラインエンターテインメントプラットフォームで、ゲームやスポーツベッティングを提供しています。現地の法律と年齢制限を遵守してください。",
+   "암호화폐를 일찍부터 지원한 온라인 엔터테인먼트 플랫폼으로, 게임과 스포츠 베팅 서비스를 제공합니다. 현지 법률과 연령 제한을 준수해 주세요.",
+   "แพลตฟอร์มความบันเทิงออนไลน์ที่รองรับคริปโตมาตั้งแต่แรก ให้บริการเกมและการเดิมพันกีฬา โปรดปฏิบัติตามกฎหมายท้องถิ่นและข้อกำหนดด้านอายุ",
+   "较早支持加密资产的在线娱乐平台，提供游戏与体育竞猜服务，请遵守当地法律与年龄要求。",
+   "较早支持加密资产的在线娱乐平台，提供游戏与体育竞猜服务，请遵守当地法律与年龄要求。",
+   "منصة ترفيه بالعملات الرقمية معروفة، تقدم ألعابًا متنوعة ومراهنات رياضية. يُرجى الالتزام بالقوانين المحلية ومتطلبات السن.",
+   "A well-known crypto entertainment platform offering a variety of games and sports betting. Please follow local laws and age requirements.",
+   "Conocida plataforma de entretenimiento cripto con una variedad de juegos y apuestas deportivas. Respeta las leyes locales y los requisitos de edad.",
+   "Plateforme de divertissement crypto bien connue, avec divers jeux et paris sportifs. Respectez les lois locales et les conditions d'âge.",
+   "有名な暗号資産エンターテインメントプラットフォームで、様々なゲームやスポーツベッティングを提供しています。現地の法律と年齢制限を遵守してください。",
+   "잘 알려진 암호화폐 엔터테인먼트 플랫폼으로, 다양한 게임과 스포츠 베팅 서비스를 제공합니다. 현지 법률과 연령 제한을 준수해 주세요.",
+   "แพลตฟอร์มความบันเทิงคริปโตที่มีชื่อเสียง ให้บริการเกมหลากหลายและการเดิมพันกีฬา โปรดปฏิบัติตามกฎหมายท้องถิ่นและข้อกำหนดด้านอายุ",
+   "知名的加密资产娱乐平台，提供多种游戏与体育竞猜服务，请遵守当地法律与年龄要求。",
+   "知名的加密资产娱乐平台，提供多种游戏与体育竞猜服务，请遵守当地法律与年龄要求。",
+   "An online entertainment platform supporting crypto assets, offering a variety of games and sports betting. Please follow local laws and age requirements.",
+   "An online entertainment platform supporting crypto assets, offering a variety of games. Please follow local laws and age requirements.",
+   "Plataforma de entretenimiento en línea con criptomonedas, con una variedad de juegos y apuestas deportivas. Respeta las leyes locales y los requisitos de edad.",
+   "Plataforma de entretenimiento en línea con criptomonedas, con una variedad de juegos. Respeta las leyes locales y los requisitos de edad.",
+   "Plateforme de divertissement en ligne prenant en charge les crypto-actifs, avec divers jeux et paris sportifs. Respectez les lois locales et les conditions d'âge.",
+   "Plateforme de divertissement en ligne prenant en charge les crypto-actifs, avec divers jeux. Respectez les lois locales et les conditions d'âge.",
+   "منصة ترفيه إلكترونية تدعم العملات الرقمية، تقدم ألعابًا متنوعة ومراهنات رياضية. يُرجى الالتزام بالقوانين المحلية ومتطلبات السن.",
+   "منصة ترفيه إلكترونية تدعم العملات الرقمية، تقدم ألعابًا متنوعة. يُرجى الالتزام بالقوانين المحلية ومتطلبات السن.",
+   "แพลตฟอร์มความบันเทิงออนไลน์ที่รองรับคริปโต ให้บริการเกมหลากหลาย โปรดปฏิบัติตามกฎหมายท้องถิ่นและข้อกำหนดด้านอายุ",
+   "แพลตฟอร์มความบันเทิงออนไลน์ที่รองรับคริปโต ให้บริการเกมหลากหลายและการเดิมพันกีฬา โปรดปฏิบัติตามกฎหมายท้องถิ่นและข้อกำหนดด้านอายุ",
+   "支持加密资产的在线娱乐平台，提供多种游戏与体育竞猜服务，请遵守当地法律与年龄要求。",
+   "支持加密资产的在线娱乐平台，提供多种游戏服务，请遵守当地法律与年龄要求。",
+   "支持加密资产的在线娱乐平台，提供游戏与体育竞猜服务，请遵守当地法律与年龄要求。",
+   "暗号資産に対応したオンラインエンターテインメントプラットフォームで、様々なゲームやスポーツベッティングを提供しています。現地の法律と年齢制限を遵守してください。",
+   "暗号資産に対応したオンラインエンターテインメントプラットフォームで、様々なゲームを提供しています。現地の法律と年齢制限を遵守してください。",
+   "암호화폐를 지원하는 온라인 엔터테인먼트 플랫폼으로, 다양한 게임 서비스를 제공합니다. 현지 법률과 연령 제한을 준수해 주세요.",
+   "암호화폐를 지원하는 온라인 엔터테인먼트 플랫폼으로, 다양한 게임과 스포츠 베팅 서비스를 제공합니다. 현지 법률과 연령 제한을 준수해 주세요.",
+  ]);
+  const getAnswer = (locale: string, slug: string) =>
+   (db.prepare("SELECT answer FROM platform_faqs WHERE locale = ? AND sort_order = 1 AND platform_id = (SELECT id FROM platforms WHERE slug = ?)").get(locale, slug) as { answer: string }).answer;
+  let n = 0;
+  for (const slug of ["stake", "cloudbet"]) {
+   for (const loc of LOCALES) {
+    const answer = getAnswer(loc, slug);
+    expect(answer).toBe(dedicated[slug][loc]);
+    expect(templates.has(answer)).toBe(false);
+    n++;
+   }
+  }
+  expect(n).toBe(18);
+  // 7 语种答案与回退表逐字一致（回退表同步 lane；zh-CN/zh-TW 不在回退表）。
+  const { PLATFORM_DESCRIPTION_I18N } = await import("@/lib/platform-i18n");
+  const locales7 = ["en", "ko", "ja", "ar", "th", "es", "fr"] as const;
+  for (const slug of ["stake", "cloudbet"]) {
+   for (const loc of locales7) {
+    expect(getAnswer(loc, slug)).toBe(PLATFORM_DESCRIPTION_I18N[slug][loc]);
+   }
+  }
+  // 每语种 2 条各不相同。
+  for (const loc of LOCALES) {
+   const rows = db.prepare("SELECT answer FROM platform_faqs WHERE locale = ? AND sort_order = 1 AND platform_id IN (SELECT id FROM platforms WHERE slug IN ('stake', 'cloudbet'))").all(loc) as { answer: string }[];
+   expect(new Set(rows.map((r) => r.answer)).size).toBe(2);
+  }
+ });
  it("种子幂等：重复执行后仍为 783 行", () => {
   db.exec(fs.readFileSync(path.join(process.cwd(), "database/seed-platform-faqs.sql"), "utf8"));
   const total = db.prepare("SELECT COUNT(*) AS n FROM platform_faqs").get() as { n: number };
@@ -521,7 +683,10 @@ describe("A 组：前台详情页与评价组件去中文（去注释扫描）",
   expect(src).toContain("getPlatformFaqs");
   expect(src).toContain("getPlatformReward");
   expect(src).toContain("platform.noRewards");
-  expect(src).toContain("platform.noFaqs");
+  // 2026-12-01：FAQ 空答案整条隐藏、全空整区不渲染，不再有 "No FAQs yet."
+  // 空态；空字段过滤走 visibleFaqs（见 tests/platform-empty-fields.test.ts）。
+  expect(src).not.toContain("platform.noFaqs");
+  expect(src).toContain("visibleFaqsList");
   // 奖励徽章：源码以 testId prop 传给 RewardAmount（该组件渲染为 data-testid，
   // 见 components/RewardAmount.tsx:40）；此处按源码实际写法断言。
   expect(src).toContain('testId="reward-badge"');

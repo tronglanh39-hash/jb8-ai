@@ -5,7 +5,7 @@
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/d1";
 import { getPublishedCmsArticles, faqOf, keywordsOf, brandLinksOf } from "@/lib/cms-store";
-import { CMS_PUBLIC_CATEGORIES } from "@/lib/cms-articles";
+import { getPublicArticleCategorySlugs } from "@/lib/cms-categories";
 
 export const dynamic = "force-dynamic";
 
@@ -14,13 +14,17 @@ export async function GET(req: Request) {
   const sp = new URL(req.url).searchParams;
   const locale = sp.get("locale") ?? "zh-CN";
   const category = sp.get("category") ?? "";
-  // legal 不进前台（法律页由 /legal/<slug> 承载），按非法分类拒绝。
-  if (category && !(CMS_PUBLIC_CATEGORIES as readonly string[]).includes(category)) {
-    return NextResponse.json({ ok: false, error: { code: "VALIDATION", message: "category 非法" } }, { status: 400 });
+  const db = getDb();
+  // legal 不进前台（法律页由 /legal/<slug> 承载），按非法分类拒绝；
+  // 允许值读 DB 公开频道，旧库/无库时回退旧 CMS_PUBLIC_CATEGORIES。
+  if (category) {
+    const allowed = await getPublicArticleCategorySlugs(db);
+    if (!allowed.includes(category)) {
+      return NextResponse.json({ ok: false, error: { code: "VALIDATION", message: "category 非法" } }, { status: 400 });
+    }
   }
   const page = Math.max(1, Number(sp.get("page") ?? "1") || 1);
   const limit = Math.min(50, Math.max(1, Number(sp.get("limit") ?? "20") || 20));
-  const db = getDb();
   if (!db) return NextResponse.json({ ok: true, data: { items: [], total: 0, page, limit, pages: 1 } });
   const { items, total } = await getPublishedCmsArticles(db, locale, {
     category: category || undefined,

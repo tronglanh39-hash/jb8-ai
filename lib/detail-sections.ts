@@ -45,6 +45,14 @@ import type { D1Like } from "./d1";
 import { isMissingColumnError } from "./d1";
 
 export const DETAIL_SECTIONS = ["eligibility", "guide", "risk"] as const;
+
+/** 2026-12-01：操作指引（guide）与风险披露（risk）两区删除，不在详情页渲染。
+ * 仅渲染层过滤；DB 行、模板与 lib 读取函数保持不变（既有测试仍断言三区齐全）。 */
+export const REMOVED_DETAIL_SECTIONS: readonly string[] = ["guide", "risk"];
+
+export function isVisibleDetailSection(section: string): boolean {
+ return !REMOVED_DETAIL_SECTIONS.includes(section);
+}
 export type DetailSection = (typeof DETAIL_SECTIONS)[number];
 
 /** 详情页三区的类别模板只分六类：CEX / Chain DEX / Crypto Casino /
@@ -1575,6 +1583,90 @@ function cleanList(values: string[] | null | undefined): string[] | null {
  if (!values) return null;
  const out = values.map((v) => v.trim()).filter(Boolean);
  return out.length > 0 ? Array.from(new Set(out)) : null;
+}
+
+/**
+ * 空字段判定（2026-12-01 删除“暂未提供”类空字段）：值为空（null / 空白 /
+ * 空数组）或本身就是占位文案时视为缺失，详情页渲染时整行不显示。
+ * 占位文案覆盖十语言词典的 platform.factMissing / platform.aboutNotAvailable
+ *（见 locales/*.json，下方为归一化后的整句：去首尾空白、去尾标点、小写），
+ * 以及用户点名的四种写法；含占位短语的整句（如 "Not available yet.
+ * Please check the official website."）同样视为占位。真实内容不受影响：
+ * 判定只认整句相等，或包含用户点名的四个短语之一。
+ */
+const EMPTY_PLACEHOLDER_TEXTS: ReadonlySet<string> = new Set([
+ // platform.factMissing（十语言）
+ "暂未提供",
+ "暫未提供",
+ "not provided yet",
+ "未提供",
+ "아직 제공되지 않음",
+ "aún no disponible",
+ "non communiqué pour le moment",
+ "пока не указано",
+ "ยังไม่มีข้อมูล",
+ "غير متوفر بعد",
+ // platform.aboutNotAvailable（十语言）
+ "暂无资料，请以官方网站为准",
+ "暫無資料，請以官方網站為準",
+ "not available yet. please check the official website",
+ "未提供です。公式サイトをご確認ください",
+ "아직 제공되지 않았습니다. 공식 웹사이트를 확인해 주세요",
+ "aún no disponible. consulta el sitio web oficial",
+ "non disponible pour le moment. consultez le site officiel",
+ "пока нет данных. проверьте официальный сайт",
+ "ยังไม่มีข้อมูล โปรดตรวจสอบเว็บไซต์ทางการ",
+ "غير متوفر بعد. يُرجى مراجعة الموقع الرسمي",
+]);
+
+/** 用户点名的四个占位短语：出现在值中即视为占位（不论前后有无其他文字）。 */
+const PLACEHOLDER_MARKERS: readonly string[] = [
+ "暂未提供",
+ "暫未提供",
+ "not provided yet",
+ "not available yet",
+ "请查看官网",
+];
+
+export function isEmptyDisplayValue(value: string | string[] | null | undefined): boolean {
+ if (value === null || value === undefined) return true;
+ if (Array.isArray(value)) return value.every((v) => isEmptyDisplayValue(v));
+ const text = value.trim();
+ if (!text) return true;
+ const normalized = text.replace(/[。.!？?]+$/, "").trim().toLowerCase();
+ if (EMPTY_PLACEHOLDER_TEXTS.has(normalized)) return true;
+ const lower = text.toLowerCase();
+ return PLACEHOLDER_MARKERS.some((m) => lower.includes(m.toLowerCase()));
+}
+
+/**
+ * 详情页可见行过滤（2026-12-01）：builder 返回的行原样保留（缺失仍为
+ * null，W-C 测试不断言渲染），页面只渲染过滤后的行；以后 builder 新增
+ * 字段也走同一过滤，自动适用。仍保留的行：指向参与条件区的锚点行、
+ * 奖励已结束行、About 中带链接 / 指向参与条件区 / 带奖励状态的行。
+ */
+export function visiblePlatformFacts(rows: PlatformFactRow[]): PlatformFactRow[] {
+ return rows.filter(
+  (row) => row.pointsToEligibility || !isEmptyDisplayValue(row.value),
+ );
+}
+
+export function visibleBonusFacts(rows: BonusFactRow[]): BonusFactRow[] {
+ return rows.filter((row) => row.ended || !isEmptyDisplayValue(row.value));
+}
+
+export function visibleAboutQa(items: AboutQaItem[]): AboutQaItem[] {
+ return items.filter(
+  (item) =>
+   (item.kind === "link" && item.href) ||
+   item.pointsToEligibility ||
+   item.rewardState !== undefined ||
+   !isEmptyDisplayValue(item.answer),
+ );
+}
+
+export function visibleFaqs<T extends { answer: string | null }>(faqs: T[]): T[] {
+ return faqs.filter((f) => !isEmptyDisplayValue(f.answer));
 }
 
 /** 详情页结构化事实（W-3）：固定七行，逐项核对、有就显示、没有就写明缺失。 */

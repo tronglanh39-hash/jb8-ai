@@ -709,7 +709,27 @@ export const tonAdapter: ChainAdapter20 = {
       const useTonapi = attempt % 2 === 1;
       const attemptTimeoutMs = attempt === 0 ? firstTimeoutMs : timeoutMs;
       try {
-        if (!useTonapi) return await fetchToncenterBlock(toncenter, seqno, attemptTimeoutMs, fetchedAt);
+        if (!useTonapi) {
+          const block = await fetchToncenterBlock(toncenter, seqno, attemptTimeoutMs, fetchedAt);
+          // 2026-12-02：toncenter 成功但不返回交易数（txCount 恒 null）时，
+          // 尽力用 TonAPI 补一次笔数（tx_quantity），失败不影响主结果；
+          // maxAttempts=1（首页预算模式）时不补（省一次上游调用）。
+          if (block.txCount === null && attempt < limit - 1) {
+            try {
+              const enriched = await fetchTonapiBlock(tonapi, seqno, timeoutMs, fetchedAt);
+              if (typeof enriched.txCount === "number") {
+                return {
+                  ...block,
+                  txCount: enriched.txCount,
+                  notes: ["交易数由 TonAPI 补位（toncenter 未返回）。"],
+                };
+              }
+            } catch {
+              // 补位失败：保持 toncenter 结果，不抛错。
+            }
+          }
+          return block;
+        }
         return await fetchTonapiBlock(tonapi, seqno, attemptTimeoutMs, fetchedAt);
       } catch (error) {
         // toncenter 的 NOT_FOUND 是终态（区块不存在），直接抛出，不兜底。

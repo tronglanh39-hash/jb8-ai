@@ -54,7 +54,7 @@ export async function GET(req: Request) {
  * （双写）；只传 advertiser 文本时按名自动关联已建广告主行，无同名行时
  * 保持纯文本、advertiser_id 为 null（旧接口兼容）。 */
 export async function POST(req: Request) {
-  const g = await guard("ads");
+  const g = await guard("ads", "write");
   if ("res" in g) return g.res;
   const body = await parseBody(req);
   if (!body) return fail("VALIDATION", "请求体须为 JSON 对象", 400);

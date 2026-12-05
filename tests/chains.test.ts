@@ -28,6 +28,34 @@ function jsonResponse(body: unknown, status = 200): Response {
   });
 }
 
+/**
+ * Kraken OHLC 小时线 mock（2026-12-04 A1）：两根线——收盘时间恰为 24h 前
+ * 的那根收盘价为 refClose，当刻收盘价为 lastClose。fromKraken 取收盘
+ * 时间最接近 24h 前的线，故 Kraken 涨跌幅 = (lastClose - refClose) / refClose。
+ * mock 按 URL 中的 OHLC 区分（须在 Kraken Ticker 分支之前判断）。
+ */
+function krakenOhlcResponse(refClose: number, lastClose: number): unknown {
+  const nowSec = Math.floor(Date.now() / 1000);
+  const target = nowSec - 24 * 3600;
+  const candleAt = (closeTime: number, close: number): [number, string, string, string, string, string, string, number] => [
+    closeTime - 3600,
+    String(close),
+    String(close),
+    String(close),
+    String(close),
+    "0",
+    "0",
+    0,
+  ];
+  return {
+    error: [],
+    result: {
+      XXBTZUSD: [candleAt(target, refClose), candleAt(nowSec, lastClose)],
+      last: nowSec,
+    },
+  };
+}
+
 describe("21 链注册表（计划称 20 条，实际清单为 21 条，见 docs/CHAIN_STATUS_V3.8.md）", () => {
   it("共 21 条链，分三批：6 / 5 / 10", () => {
     expect(CHAIN_IDS20).toHaveLength(21);
@@ -215,6 +243,10 @@ describe("行情报价：CoinGecko 主 + Binance 备", () => {
         if (url.includes("coinpaprika")) {
           return jsonResponse({ quotes: { USD: { price: 61000, percent_change_24h: 2, volume_24h: 100 } } });
         }
+        if (url.includes("OHLC")) {
+          // Kraken 涨跌幅走 OHLC 小时线：24h 前基准 58000，最新 59000 → +1.72%。
+          return jsonResponse(krakenOhlcResponse(58000, 59000));
+        }
         if (url.includes("kraken")) {
           return jsonResponse({ error: [], result: { XBTUSD: { c: ["59000", "1"], o: "58000" } } });
         }
@@ -239,6 +271,9 @@ describe("行情报价：CoinGecko 主 + Binance 备", () => {
         if (url.includes("coingecko")) throw new Error("gecko down");
         if (url.includes("coinpaprika")) {
           return jsonResponse({ quotes: { USD: { price: 0.29, percent_change_24h: 0.5, volume_24h: 10 } } });
+        }
+        if (url.includes("OHLC")) {
+          return jsonResponse(krakenOhlcResponse(0.3, 0.31));
         }
         if (url.includes("kraken")) {
           return jsonResponse({ error: [], result: { TRXUSD: { c: ["0.31", "1"], o: "0.30" } } });
@@ -271,6 +306,10 @@ describe("行情报价：CoinGecko 主 + Binance 备", () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async (url: string) => {
+        if (url.includes("OHLC")) {
+          // Kraken 涨跌幅走 OHLC 小时线：24h 前基准 0.85，最新 0.9。
+          return jsonResponse(krakenOhlcResponse(0.85, 0.9));
+        }
         if (url.includes("kraken")) {
           return jsonResponse({ error: [], result: { XRPUSD: { c: ["0.9", "1"], o: "0.85" } } });
         }
@@ -288,6 +327,9 @@ describe("行情报价：CoinGecko 主 + Binance 备", () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async (url: string) => {
+        if (url.includes("OHLC")) {
+          return jsonResponse(krakenOhlcResponse(19, 20));
+        }
         if (url.includes("kraken")) {
           return jsonResponse({ error: [], result: { AVAXUSD: { c: ["20", "1"], o: "19", v: ["1000", "2000"], p: ["19.5", "19.8"] } } });
         }
@@ -303,6 +345,9 @@ describe("行情报价：CoinGecko 主 + Binance 备", () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async (url: string) => {
+        if (url.includes("OHLC")) {
+          return jsonResponse(krakenOhlcResponse(0.4, 0.5));
+        }
         if (url.includes("kraken")) {
           return jsonResponse({ error: [], result: { XLMUSD: { c: ["0.5", "1"], o: "0.4", v: ["100", "300"] } } });
         }
@@ -313,20 +358,281 @@ describe("行情报价：CoinGecko 主 + Binance 备", () => {
     expect(res.source).toBe("kraken");
     expect(res.prices.stellar?.volume24h).toBeCloseTo(300 * 0.5);
   });
-  it("Kraken 也失败时用 CoinLore 兜底", async () => {
+  it("Kraken 也失败时用 Binance 兜底（CoinLore 已于 2026-12-04 踢出，不再请求）", async () => {
+    const seen: string[] = [];
     vi.stubGlobal(
       "fetch",
       vi.fn(async (url: string) => {
-        if (url.includes("coinlore")) {
-          return jsonResponse({ data: [{ symbol: "ADA", price_usd: "0.14", percent_change_24h: "-2.0", volume24: 12345 }] });
+        seen.push(url);
+        if (url.includes("binance")) {
+          return jsonResponse([{ symbol: "ADAUSDT", lastPrice: "0.14", priceChangePercent: "-2.0", quoteVolume: "12345" }]);
         }
         throw new Error("network down");
       }),
     );
     const res = await getPrices(["cardano"]);
-    expect(res.source).toBe("coinlore");
-    // CoinLore volume24 为全市场 USD 成交额（实测为数值型）。
+    expect(res.source).toBe("binance");
+    // Binance quoteVolume 为单所 USDT 成交额 ≈ USD 成交额。
     expect(res.prices.cardano).toEqual({ usd: 0.14, change24h: -2, volume24h: 12345 });
+    expect(seen.some((u) => u.includes("coinlore"))).toBe(false);
+  });
+  it("离群剔除：冻结源报价偏离共识 >3% 时不计入中位数（2026-12-04 CoinLore 冻结案）", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (url.includes("coingecko")) {
+          return jsonResponse({ sui: { usd: 0.66, usd_24h_change: -1.2 } });
+        }
+        if (url.includes("coinpaprika")) {
+          return jsonResponse({ quotes: { USD: { price: 0.659, percent_change_24h: -1.3, volume_24h: 100 } } });
+        }
+        if (url.includes("OHLC")) {
+          return jsonResponse(krakenOhlcResponse(0.6952, 0.73));
+        }
+        if (url.includes("kraken")) {
+          // 冻结离群值：价格 +10.6%、涨跌约 +5.0%（活源约 -1.2%）。
+          // Kraken 涨跌幅走 OHLC 小时线：24h 前基准 0.6952，最新 0.73 → +5.0%。
+          return jsonResponse({ error: [], result: { SUIUSD: { c: ["0.73", "1"], o: "0.6952" } } });
+        }
+        throw new Error("network down");
+      }),
+    );
+    // 缓存隔离：本文件内 ["sui"] 组合首次出现（且无 SUI 适配器用例会复用该缓存）。
+    const res = await getPrices(["sui"]);
+    // 三源共识中位数 0.66；0.73 偏离 +10.6% 被剔除，剩余两源中位数 (0.659+0.66)/2。
+    expect(res.prices.sui?.usd).toBeCloseTo(0.6595);
+    // 涨跌幅：-1.3 / -1.2 / +5.0，共识 -1.2；+5.0 偏离 6.2 个百分点被剔除，剩余中位数 -1.25。
+    expect(res.prices.sui?.change24h).toBeCloseTo(-1.25);
+    expect(res.prices.sui?.volume24h).toBe(100);
+    expect(res.sources.sui).toBe("mixed");
+  });
+  it("离群剔除：涨跌幅离群值单独剔除，价格不受影响", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (url.includes("coingecko")) {
+          return jsonResponse({ near: { usd: 3.55, usd_24h_change: -1.08 } });
+        }
+        if (url.includes("coinpaprika")) {
+          return jsonResponse({ quotes: { USD: { price: 3.54, percent_change_24h: -1.1, volume_24h: 200 } } });
+        }
+        if (url.includes("OHLC")) {
+          return jsonResponse(krakenOhlcResponse(3.3905, 3.56));
+        }
+        if (url.includes("kraken")) {
+          // Kraken 涨跌幅走 OHLC 小时线：24h 前基准 3.3905，最新 3.56 → +5.0%。
+          return jsonResponse({ error: [], result: { NEARUSD: { c: ["3.56", "1"], o: "3.3905" } } });
+        }
+        throw new Error("network down");
+      }),
+    );
+    // 缓存隔离：本文件内 ["near"] 组合首次出现。
+    const res = await getPrices(["near"]);
+    // 价格三源 3.54/3.55/3.56 均在 3% 内，全保留，中位数 3.55。
+    expect(res.prices.near?.usd).toBeCloseTo(3.55);
+    // 涨跌幅：-1.1 / -1.08 / +5.0，共识 -1.08；+5.0 偏离 6.08 个百分点被剔除，剩余中位数 -1.09。
+    expect(res.prices.near?.change24h).toBeCloseTo(-1.09);
+  });
+  it("离群剔除：仅 2 源时无法判定离群值，保持旧行为（取均值）", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (url.includes("coingecko")) {
+          return jsonResponse({ cosmos: { usd: 1.13, usd_24h_change: 1 } });
+        }
+        if (url.includes("coinpaprika")) {
+          return jsonResponse({ quotes: { USD: { price: 1.21, percent_change_24h: 2, volume_24h: 300 } } });
+        }
+        throw new Error("network down");
+      }),
+    );
+    // 缓存隔离：本文件内 ["cosmos"] 组合首次出现。
+    const res = await getPrices(["cosmos"]);
+    // 两源相差 7% 仍取均值（不剔除）：无法判定哪边是离群值。
+    expect(res.prices.cosmos?.usd).toBeCloseTo(1.17);
+  });
+  it("A1：Kraken 单源 24h 涨跌走 OHLC 小时线，不用当日开盘价 o", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (url.includes("OHLC")) {
+          // 24h 前基准 90，最新 100 → +11.11%。Ticker 的 o=95 是当日开盘价，
+          // 旧算法会算出 +5.26%，新算法须忽略 o。
+          return jsonResponse(krakenOhlcResponse(90, 100));
+        }
+        if (url.includes("kraken")) {
+          return jsonResponse({ error: [], result: { LTCUSD: { c: ["100", "1"], o: "95", v: ["1000", "2000"], p: ["99", "99"] } } });
+        }
+        throw new Error("network down");
+      }),
+    );
+    // 缓存隔离：本文件内 ["litecoin"] 组合首次出现。
+    const res = await getPrices(["litecoin"]);
+    expect(res.source).toBe("kraken");
+    expect(res.prices.litecoin?.usd).toBeCloseTo(100);
+    expect(res.prices.litecoin?.change24h).toBeCloseTo(((100 - 90) / 90) * 100, 4);
+    expect(res.prices.litecoin?.volume24h).toBeCloseTo(2000 * 99);
+    // Kraken 量为单所口径。
+    expect(res.volumeScopes.litecoin).toBe("exchange");
+  });
+  it("A1：Kraken OHLC 取不到时 change24h 置 null，不拿开盘价冒充", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (url.includes("OHLC")) throw new Error("kraken OHLC down");
+        if (url.includes("kraken")) {
+          return jsonResponse({ error: [], result: { POLUSD: { c: ["2.5", "1"], o: "2.0" } } });
+        }
+        throw new Error("network down");
+      }),
+    );
+    // 缓存隔离：本文件内 ["polygon-ecosystem-token"] 组合首次出现。
+    const res = await getPrices(["polygon-ecosystem-token"]);
+    expect(res.source).toBe("kraken");
+    expect(res.prices["polygon-ecosystem-token"]?.usd).toBeCloseTo(2.5);
+    // 旧算法会用 o=2.0 算出 +25%；新算法 OHLC 取不到即 null，前台显示“暂无”。
+    expect(res.prices["polygon-ecosystem-token"]?.change24h).toBeNull();
+  });
+  it("A2：2 源涨跌幅分歧 >3 个百分点时取真 24h 口径源的值，不取均值", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (url.includes("coingecko")) {
+          return jsonResponse({ dogecoin: { usd: 0.2, usd_24h_change: -12 } });
+        }
+        if (url.includes("OHLC")) {
+          // Kraken 涨跌幅约 -0.99%（最新 0.21，24h 前基准 0.2121），与 CoinGecko -12% 分歧 11 个百分点。
+          return jsonResponse(krakenOhlcResponse(0.2121, 0.21));
+        }
+        if (url.includes("kraken")) {
+          return jsonResponse({ error: [], result: { DOGEUSD: { c: ["0.21", "1"], o: "0.212", v: ["100", "200"], p: ["0.21", "0.21"] } } });
+        }
+        throw new Error("network down");
+      }),
+    );
+    // 缓存隔离：本文件内 ["dogecoin"] 组合首次出现。
+    const res = await getPrices(["dogecoin"]);
+    // 价格仍取均值（口径一致）；涨跌幅不取均值（旧算法会给出 -6.5%，谁都没报过）。
+    expect(res.prices.dogecoin?.usd).toBeCloseTo(0.205);
+    expect(res.prices.dogecoin?.change24h).toBeCloseTo(-12);
+    expect(res.source).toBe("mixed");
+    // CoinGecko 无量字段，量来自 Kraken 单所。
+    expect(res.volumeScopes.dogecoin).toBe("exchange");
+  });
+  it("A2：2 源均为真 24h 口径且分歧 >3 个百分点时 change24h 置 null", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (url.includes("coingecko")) {
+          return jsonResponse({ optimism: { usd: 1.0, usd_24h_change: -12 } });
+        }
+        if (url.includes("coinpaprika")) {
+          return jsonResponse({ quotes: { USD: { price: 1.02, percent_change_24h: -1, volume_24h: 500 } } });
+        }
+        throw new Error("network down");
+      }),
+    );
+    // 缓存隔离：本文件内 ["optimism"] 组合首次出现。
+    const res = await getPrices(["optimism"]);
+    // 两源均为真 24h 口径，分歧 11 个百分点，无法判定谁冻结 → null，不猜。
+    expect(res.prices.optimism?.usd).toBeCloseTo(1.01);
+    expect(res.prices.optimism?.change24h).toBeNull();
+    // 量来自 Paprika，全市场口径。
+    expect(res.volumeScopes.optimism).toBe("market");
+  });
+  it("A2：2 源涨跌幅分歧 ≤3 个百分点时仍取均值", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (url.includes("coingecko")) {
+          return jsonResponse({ arbitrum: { usd: 1.0, usd_24h_change: 1 } });
+        }
+        if (url.includes("coinpaprika")) {
+          return jsonResponse({ quotes: { USD: { price: 1.02, percent_change_24h: 2, volume_24h: 500 } } });
+        }
+        throw new Error("network down");
+      }),
+    );
+    // 缓存隔离：本文件内 ["arbitrum"] 组合首次出现。
+    const res = await getPrices(["arbitrum"]);
+    // 分歧 1 个百分点，未触发保护，涨跌幅取均值 1.5。
+    expect(res.prices.arbitrum?.change24h).toBeCloseTo(1.5);
+  });
+  it("首页 24h 涨跌幅 Binance 补位：Kraken OHLC 失败 + Binance 重试成功 → change24h 补上，价格/量/来源口径不动", async () => {
+    let binanceCalls = 0;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (url.includes("OHLC")) throw new Error("kraken OHLC down");
+        if (url.includes("kraken")) {
+          return jsonResponse({ error: [], result: { APTUSD: { c: ["10", "1"], o: "9", v: ["100", "200"], p: ["10", "10"] } } });
+        }
+        if (url.includes("binance")) {
+          binanceCalls += 1;
+          // 主路 fromBinance 两次 host 尝试均失败，重试（补位）时成功。
+          if (binanceCalls <= 2) throw new Error("binance down");
+          return jsonResponse([{ symbol: "APTUSDT", lastPrice: "10.1", priceChangePercent: "-3.5", quoteVolume: "999" }]);
+        }
+        throw new Error("network down");
+      }),
+    );
+    // 缓存隔离：本文件内 ["aptos"] 组合首次出现。
+    const res = await getPrices(["aptos"]);
+    expect(res.source).toBe("kraken");
+    expect(res.prices.aptos?.usd).toBeCloseTo(10);
+    expect(res.prices.aptos?.change24h).toBeCloseTo(-3.5);
+    // 价格仍走 Kraken，成交量仍为 Kraken 单所量，来源口径不变。
+    expect(res.prices.aptos?.volume24h).toBeCloseTo(2000);
+    expect(res.sources.aptos).toBe("kraken");
+    expect(res.volumeScopes.aptos).toBe("exchange");
+  });
+  it("首页 24h 涨跌幅 Binance 补位：Binance 也失败 → change24h 仍 null，不编数", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (url.includes("OHLC")) throw new Error("kraken OHLC down");
+        if (url.includes("kraken")) {
+          return jsonResponse({ error: [], result: { DOTUSD: { c: ["5", "1"], o: "4.5", v: ["10", "20"], p: ["5", "5"] } } });
+        }
+        throw new Error("network down");
+      }),
+    );
+    // 缓存隔离：本文件内 ["polkadot"] 组合首次出现。
+    const res = await getPrices(["polkadot"]);
+    expect(res.source).toBe("kraken");
+    expect(res.prices.polkadot?.usd).toBeCloseTo(5);
+    expect(res.prices.polkadot?.change24h).toBeNull();
+  });
+  it("首页 24h 涨跌幅 Binance 补位：Kraken OHLC 成功 → 不走 Binance 补位（不额外调 Binance）", async () => {
+    let binanceCalls = 0;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (url.includes("OHLC")) {
+          return jsonResponse(krakenOhlcResponse(90, 100));
+        }
+        if (url.includes("kraken")) {
+          return jsonResponse({
+            error: [],
+            result: {
+              APTUSD: { c: ["100", "1"], o: "95" },
+              DOTUSD: { c: ["100", "1"], o: "95" },
+            },
+          });
+        }
+        if (url.includes("binance")) {
+          binanceCalls += 1;
+          throw new Error("binance down");
+        }
+        throw new Error("network down");
+      }),
+    );
+    // 缓存隔离：本文件内 ["aptos", "polkadot"] 组合首次出现。
+    const res = await getPrices(["aptos", "polkadot"]);
+    expect(res.prices.aptos?.change24h).toBeCloseTo(((100 - 90) / 90) * 100, 4);
+    expect(res.prices.polkadot?.change24h).toBeCloseTo(((100 - 90) / 90) * 100, 4);
+    // 主路 fromBinance 仅两次 host 尝试，补位未再调 Binance。
+    expect(binanceCalls).toBe(2);
   });
   it("getVolumes 穷举取量：首源量为 null 时继续问下一源（B 组第二批）", async () => {
     vi.stubGlobal(
@@ -336,15 +642,23 @@ describe("行情报价：CoinGecko 主 + Binance 备", () => {
           return jsonResponse({ quotes: { USD: { price: 58000, percent_change_24h: 1, volume_24h: null } } });
         }
         if (url.includes("kraken")) {
-          return jsonResponse({ error: [], result: { ANYUSD: { c: ["20", "1"], o: "19", v: ["1000", "2000"], p: ["19.5", "19.8"] } } });
+          // 2026-12-04 预算修复：Kraken Ticker 一次批量问两对，响应须按
+          // 实际键名分行（BTC→XXBTZUSD、TON→TONUSD），旧 ANYUSD 单行
+          // 靠“取第一个值”已不再成立。
+          const row = { c: ["20", "1"], o: "19", v: ["1000", "2000"], p: ["19.5", "19.8"] };
+          return jsonResponse({ error: [], result: { XXBTZUSD: row, TONUSD: row } });
         }
         throw new Error("network down");
       }),
     );
-    // Paprika 有价无量 → Kraken v[1]×p[1] 补量；TON 无 Paprika 映射，直接走 Kraken。
+    // Paprika 有价无量 → Kraken v[1]×p[1] 补量；TON 亦先走 Paprika（2026-12-05
+    // 已映射），本桩量为 null 故同样落到 Kraken。
+    // 两处量均来自 Kraken 单所，口径 scope 均为 "exchange"（2026-12-04 A2）。
     const volumes = await getVolumes(["bitcoin", "the-open-network"]);
-    expect(volumes.bitcoin).toBeCloseTo(2000 * 19.8);
-    expect(volumes["the-open-network"]).toBeCloseTo(2000 * 19.8);
+    expect(volumes.bitcoin.volume).toBeCloseTo(2000 * 19.8);
+    expect(volumes.bitcoin.scope).toBe("exchange");
+    expect(volumes["the-open-network"].volume).toBeCloseTo(2000 * 19.8);
+    expect(volumes["the-open-network"].scope).toBe("exchange");
   });
   it("getVolumes 全源无量时返回 null，不编造", async () => {
     vi.stubGlobal(
@@ -354,7 +668,22 @@ describe("行情报价：CoinGecko 主 + Binance 备", () => {
       }),
     );
     const volumes = await getVolumes(["bitcoin"]);
-    expect(volumes.bitcoin).toBeNull();
+    expect(volumes.bitcoin.volume).toBeNull();
+    expect(volumes.bitcoin.scope).toBeNull();
+  });
+  it("getVolumes：Paprika 有量时口径为全市场 market", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (url.includes("coinpaprika")) {
+          return jsonResponse({ quotes: { USD: { price: 58000, percent_change_24h: 1, volume_24h: 84000000000 } } });
+        }
+        throw new Error("network down");
+      }),
+    );
+    const volumes = await getVolumes(["bitcoin"]);
+    expect(volumes.bitcoin.volume).toBe(84000000000);
+    expect(volumes.bitcoin.scope).toBe("market");
   });
 });
 

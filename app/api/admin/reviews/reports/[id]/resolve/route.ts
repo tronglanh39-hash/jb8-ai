@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
  * - resolved：举报成立；hide_review=true 时同时把评价置为 rejected（下架，不计入评分）。
  */
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const g = await guard("platforms");
+  const g = await guard("platforms", "write");
   if ("res" in g) return g.res;
   const { id } = await params;
   const before = await g.db

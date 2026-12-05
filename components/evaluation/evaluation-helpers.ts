@@ -28,17 +28,26 @@ export function strongestWeakest<T extends DimLike>(
   return { strongest, weakest };
 }
 
-/** 编辑标题由真实数据生成，不手写：{品牌} 六维评测：{分} 分 {级} 级，{最强}最强、{最弱}最弱。 */
+/** 编辑标题由真实数据生成，不手写：模板 + 维度名均来自词典（本地化），
+ * 占位符 {name}/{composite}/{grade}/{strong}/{weak}；维度名按 key 查 dimNames，
+ * 缺 key 时回退 D1 原名（不静默回退中文模板）。 */
 export function buildArticleTitle(
   name: string,
   composite: number,
   grade: string,
   dimensions: DimLike[],
+  template: string,
+  dimNames: Record<string, string>,
 ): string {
   const { strongest, weakest } = strongestWeakest(dimensions);
-  const strong = strongest ? strongest.name : "";
-  const weak = weakest ? weakest.name : "";
-  return `${name} 六维评测：${composite.toFixed(1)} 分 ${grade} 级，${strong}最强、${weak}最弱`;
+  const strong = strongest ? (dimNames[strongest.key] ?? strongest.name) : "";
+  const weak = weakest ? (dimNames[weakest.key] ?? weakest.name) : "";
+  return template
+    .replace("{name}", name)
+    .replace("{composite}", composite.toFixed(1))
+    .replace("{grade}", grade)
+    .replace("{strong}", strong)
+    .replace("{weak}", weak);
 }
 
 /** YouTube embed：有指定视频用该视频（watch / youtu.be / embed 均转 embed）；否则用官方搜索 embed，不编造视频 ID。 */

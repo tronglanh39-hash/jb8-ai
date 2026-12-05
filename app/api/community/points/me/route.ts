@@ -3,7 +3,8 @@
  */
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/d1";
-import { getSessionUser, getUserLevel } from "@/lib/community";
+import { getUserLevel } from "@/lib/user-points";
+import { getSessionUser } from "@/lib/user-auth";
 
 export const dynamic = "force-dynamic";
 

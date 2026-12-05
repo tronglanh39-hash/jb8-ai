@@ -18,7 +18,7 @@
  *  - 组件真实渲染、滑入动画、触摸目标、键盘顶起、安全区留白、横屏、
  *    客服浮钮、跨页关闭记忆、弹窗与浮条同一会话只出现一种的端到端。
  */
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, beforeEach, afterEach } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 import {
@@ -51,6 +51,7 @@ import {
   shouldTriggerByScroll,
 } from "@/lib/floating-ad";
 import { resolveFloatingBarGate } from "@/lib/popup";
+import { setAdsEnabled } from "@/lib/ads";
 
 const read = (rel: string) => fs.readFileSync(path.join(process.cwd(), rel), "utf8");
 
@@ -240,6 +241,9 @@ describe("互斥决策 decideAdMode（2026-11-30 回归修复：按页面重判�
 });
 
 describe("互斥门 resolveFloatingBarGate（lib/popup.ts）", () => {
+  // 广告总开关默认关闭（2026-12-03）：互斥门经 resolveServe 判定，测试须显式开启，用完关回。
+  beforeEach(() => setAdsEnabled(true));
+  afterEach(() => setAdsEnabled(false));
   // 最小 D1 替身：按 SQL 区分 popup_ad 与 popup_events 查询。
   const makeDb = (opts: { popupRow: Record<string, unknown> | null; shownToday: boolean }) => {
     const prepare = (sql: string) => ({
@@ -316,19 +320,42 @@ describe("契约（读文件断言，防回归）", () => {
     expect(css).toContain("--jb8-floating-bar-h: 66px");
   });
 
-  it("FloatingAd 懂球帝式收紧：单行栅格 + 20px 小 × 在条右上角（2026-12-01）", () => {
+  it("底部补偿用文档末尾占位 div（2026-12-02 遮挡修复）：.floating-ad-spacer 高 = 条高 + 底偏移 + 安全区，桌面端含 20px 底偏移；不用 html padding-bottom（Chromium 下不扩展滚动区，实测 delta 0）", () => {
+    const css = read("app/globals.css");
+    expect(css).toContain("--jb8-floating-bar-offset-bottom: 0px");
+    expect(css).toContain("--jb8-floating-bar-offset-bottom: 20px");
+    expect(css).toContain(".floating-ad-spacer");
+    expect(css).toContain(
+      "var(--jb8-floating-bar-h, 60px) + var(--jb8-floating-bar-offset-bottom, 0px)",
+    );
+    // 1px 裕量：页脚 fractional 高度会让末行压进条顶约 0.25px（390px e2e 实测）。
+    expect(css).toContain("env(safe-area-inset-bottom, 0px) + 1px");
+    const src = read("components/FloatingAdClient.tsx");
+    expect(src).toContain("floating-ad-spacer");
+    expect(src).toContain('aria-hidden="true"');
+    // 根因：html padding-bottom 在 Chromium 下不扩展滚动区，禁止再用。
+    expect(src).not.toContain("paddingBottom");
+    expect(src).not.toContain('removeProperty("padding-bottom")');
+  });
+
+  it("FloatingAd 懂球帝式收紧：单行栅格 + 20px 小 × 在条右上角，触摸区 44×44（2026-12-01，2026-12-02 前端 P1 放大触摸区）", () => {
     const css = read("app/globals.css");
     expect(css).toContain('grid-template-areas: "thumb text cta chevron"');
     expect(css).not.toContain("floating-ad-close");
     const src = read("components/FloatingAd.tsx");
     expect(src).toContain("floating-ad-text");
-    expect(src).toContain("-top-2.5 end-2");
+    // 44px 按钮盒，20px 圆徽贴其右下角（视觉位置与原来完全一致）；
+    // 旧锚点 -top-2.5 已随盒子放大而改为 -top-[34px]。
+    expect(src).toContain("-top-[34px] end-2");
+    expect(src).toContain("h-11 w-11");
     expect(src).toContain("h-5 w-5");
     expect(src).toContain("aria-label={strings.close}");
   });
 
-  it("app/layout.tsx viewport 含 viewport-fit=cover 与 interactive-widget=resizes-content", () => {
-    const layout = read("app/layout.tsx");
+  it("app/[locale]/layout.tsx viewport 含 viewport-fit=cover 与 interactive-widget=resizes-content", () => {
+    // 2026-12-02 lang 修复（多根布局）：顶层 app/layout.tsx 已删除，viewport 现由
+    // app/[locale]/layout.tsx 定义（app/(root)/layout.tsx 同款定义）。
+    const layout = read("app/[locale]/layout.tsx");
     expect(layout).toContain('viewportFit: "cover"');
     expect(layout).toContain('interactiveWidget: "resizes-content"');
     expect(layout).toContain('width: "device-width"');
@@ -389,5 +416,15 @@ describe("契约（读文件断言，防回归）", () => {
     const src = read("components/PopupAd.tsx");
     expect(src).toContain("Sponsored");
     expect(src).toContain("{sponsored}");
+  });
+
+  it("PopupAd：“今天不再显示”勾选后关闭写天级抑制；关闭 × 为 44px 触摸区（2026-12-02 前端 P1）", () => {
+    const src = read("components/PopupAd.tsx");
+    // close() 必须读 dontShowToday——此前只被 checkbox 读写，勾选与否行为相同。
+    expect(src).toContain("dontShowToday || ad.frequency");
+    expect(src).toContain("suppressToday(ad.id)");
+    // 关闭 × 44×44（此前 px-2 py-0.5 约 20px，手机难关）。
+    expect(src).toContain("h-11 w-11");
+    expect(src).not.toContain("px-2 py-0.5");
   });
 });

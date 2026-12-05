@@ -11,6 +11,8 @@ import { describe, expect, it, vi, beforeAll } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 
 vi.mock("@opennextjs/cloudflare", async () => {
   const m = await import("./fake-d1");
@@ -18,7 +20,8 @@ vi.mock("@opennextjs/cloudflare", async () => {
 });
 
 const { db, makeD1 } = await import("./fake-d1");
-import { listPublishedUpdates } from "@/lib/evaluation-updates";
+import { listPublishedUpdates, type UpdateItem } from "@/lib/evaluation-updates";
+import UpdateCard from "@/components/evaluation/UpdateCard";
 import { GET as getUpdates } from "@/app/api/evaluation/updates/route";
 import {
   buildUpdatesLabels,
@@ -82,7 +85,11 @@ function seedUpdate(overrides: Record<string, unknown> = {}) {
 
 function zhLabels(): UpdatesLabels {
   const dict = JSON.parse(read("locales/zh-CN.json")) as Record<string, Record<string, string>>;
-  return buildUpdatesLabels((p, f) => dict[p.split(".")[0]]?.[p.split(".")[1]] ?? f);
+  // 传 locale="zh-CN"：词典未补键时 fallback 按中文兜底（如 researchDaily）。
+  return buildUpdatesLabels(
+    (p, f) => dict[p.split(".")[0]]?.[p.split(".")[1]] ?? f,
+    "zh-CN",
+  );
 }
 
 describe("公开读契约 listPublishedUpdates", () => {
@@ -255,11 +262,13 @@ describe("接线（hub 第三 tab / 详情页 prop / 分品牌空态）", () => 
     expect(hub).toContain("SELECT DISTINCT platform_slug");
   });
 
-  it("详情页 :542 处传入 updatesFeed prop，不改 EvaluationArticle.tsx", () => {
+  it("详情页：updatesFeed 插槽已留空（2026-12-01 平台动向替换平台事实，设计文档 §4.1/§6.1），右列改由 PlatformUpdatesSection 渲染，不改 EvaluationArticle.tsx", () => {
     const detail = read("app/[locale]/platform/[slug]/page.tsx");
-    expect(detail).toContain("updatesFeed={");
-    expect(detail).toContain("BrandUpdatesFeed");
+    expect(detail).not.toContain("updatesFeed={");
+    expect(detail).not.toContain("BrandUpdatesFeed");
     expect(detail).toContain("listPublishedUpdates");
+    expect(detail).toContain("listPublishedMajorEvents");
+    expect(detail).toContain("<PlatformUpdatesSection");
   });
 
   it("分品牌流默认 5 条 + 无动态不渲染", () => {
@@ -312,10 +321,10 @@ describe("接线（hub 第三 tab / 详情页 prop / 分品牌空态）", () => 
 });
 
 describe("词典 updates.* 十语言齐 key（已实译，不机翻充数）", () => {
-  it("10 语种均有 26 个 updates.* 键且非空", () => {
+  it("10 语种均有 28 个 updates.* 键且非空", () => {
     const en = JSON.parse(read("locales/en.json")) as Record<string, Record<string, string>>;
     const keys = Object.keys(en.updates);
-    expect(keys).toHaveLength(26);
+    expect(keys).toHaveLength(28);
     for (const locale of ["zh-CN", "zh-TW", "en", "ko", "ja", "ar", "th", "es", "fr", "ru"]) {
       const dict = JSON.parse(read(`locales/${locale}.json`)) as Record<
         string,
@@ -362,5 +371,110 @@ describe("紫色 token（无写死色值）", () => {
       expect(src, `${f} 含 --grade-*`).not.toContain("--grade-");
       expect(src, `${f} 含 F0B90B`).not.toContain("F0B90B");
     }
+  });
+});
+
+describe("研报日报徽章（UpdateCard，与首页动态流一致）", () => {
+  const GATE_DAILY_TITLE =
+    "Gate Research: Quantum Fears Intensify, BTC Falls Toward 53,000 USDT";
+  const GATE_DAILY_SUMMARY =
+    "Gate Research daily: BTC fell to about 52,999 USDT (-10.74% in 24h) ...";
+  const MEXC_FLASH_TITLE = "MEXC Lists XYZ Token";
+  const MEXC_FLASH_SUMMARY = "Trading is now live.";
+
+  const renderCard = (item: UpdateItem, locale: string, brandName: string) =>
+    renderToStaticMarkup(
+      createElement(UpdateCard, { item, brandName, locale, labels: zhLabels() }),
+    );
+
+  const dailyItem = (overrides: Partial<UpdateItem> = {}): UpdateItem => ({
+    id: 193,
+    platformSlug: "gate-io",
+    module: "cex",
+    channel: "blog",
+    kind: "official",
+    title: GATE_DAILY_TITLE,
+    summary: GATE_DAILY_SUMMARY,
+    url: "https://www.gate.io/announcements/article/103150",
+    mediaUrl: null,
+    publishedAt: "2026-12-04T03:47:44.000Z",
+    isPinned: false,
+    accountHandle: "Gate.io",
+    isResearchDaily: true,
+    ...overrides,
+  });
+
+  it("取数透传：listPublishedUpdates 给日报打 isResearchDaily=true、快讯为 false", async () => {
+    seedUpdate({
+      platform_slug: "gate-io",
+      module: "cex",
+      channel: "blog",
+      title: GATE_DAILY_TITLE,
+      summary: GATE_DAILY_SUMMARY,
+      url: "https://www.gate.io/announcements/article/103150",
+      published_at: "2026-12-04T03:47:44.000Z",
+    });
+    seedUpdate({
+      platform_slug: "mexc",
+      module: "cex",
+      channel: "telegram",
+      title: MEXC_FLASH_TITLE,
+      summary: MEXC_FLASH_SUMMARY,
+      url: "https://t.me/MEXC_OfficialAnnouncements/5451",
+      published_at: "2026-12-04T04:31:01.000Z",
+    });
+    const gate = await listPublishedUpdates(makeD1(db), { brand: "gate-io", module: "cex" });
+    expect(
+      gate.items.find((i) => i.url === "https://www.gate.io/announcements/article/103150")
+        ?.isResearchDaily,
+    ).toBe(true);
+    const mexc = await listPublishedUpdates(makeD1(db), { brand: "mexc", module: "cex" });
+    expect(
+      mexc.items.find((i) => i.url === "https://t.me/MEXC_OfficialAnnouncements/5451")
+        ?.isResearchDaily,
+    ).toBe(false);
+  });
+
+  it("日报条目 UpdateCard 带徽章 + 覆盖日", () => {
+    const html = renderCard(dailyItem(), "zh-CN", "Gate.io");
+    expect(html).toContain("日报 · 昨日回顾");
+    expect(html).toContain("截至 12月3日 收盘");
+    expect(html).toContain("-10.74% in 24h");
+  });
+
+  it("快讯条目 UpdateCard 无徽章、无覆盖日", () => {
+    const html = renderCard(
+      dailyItem({
+        id: 199,
+        platformSlug: "mexc",
+        channel: "telegram",
+        title: MEXC_FLASH_TITLE,
+        summary: MEXC_FLASH_SUMMARY,
+        url: "https://t.me/MEXC_OfficialAnnouncements/5451",
+        publishedAt: "2026-12-04T04:31:01.000Z",
+        isResearchDaily: false,
+      }),
+      "zh-CN",
+      "MEXC",
+    );
+    expect(html).not.toContain("日报 · 昨日回顾");
+    expect(html).not.toContain("Daily recap");
+    expect(html).not.toContain("截至");
+    expect(html).not.toContain("Data as of");
+  });
+
+  it("buildUpdatesLabels locale 感知 fallback：不传 locale 时静默走英文（页面调用须传 locale）", () => {
+    // 词典未补键时 pick 恒回 fallback；此测试锁定：zh 传 locale 得中文、en 得英文、
+    // 漏传 locale 得英文——/evaluation 与 /platform/[slug] 两页曾漏传 locale，
+    // 致中文页徽章显示英文（与传 locale 的首页不一致），回归即为此。
+    const pickFallback = (_p: string, f: string) => f;
+    const zh = buildUpdatesLabels(pickFallback, "zh-CN");
+    expect(zh.researchDaily).toBe("日报 · 昨日回顾");
+    expect(zh.researchDailyAsOf).toBe("截至 {date} 收盘");
+    const en = buildUpdatesLabels(pickFallback, "en");
+    expect(en.researchDaily).toBe("Daily recap");
+    expect(en.researchDailyAsOf).toBe("Data as of {date}");
+    const noLocale = buildUpdatesLabels(pickFallback);
+    expect(noLocale.researchDaily).toBe("Daily recap");
   });
 });

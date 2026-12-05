@@ -149,9 +149,22 @@ export function buildUploadKey(purpose: UploadPurpose, mime: string, now = new D
   return `uploads/${purpose}/${y}/${m}/${randomHex()}.${ext}`;
 }
 
-/** key 须严格符合 buildUploadKey 的形状（文件读取路由用，防路径遍历）。 */
+/** key 须严格符合 buildUploadKey 的形状（文件读取路由用，防路径遍历）。
+ * 另放行地球仪贴图固定键（lane 3b，2026-12-04）：uploads/globe/earth-<5 个
+ * 已知名>-4k.(jpg|png)，锚定全串、只认这 5 个文件名，拒绝 .. 越界与
+ * 非常规后缀；不放宽成无限制前缀。
+ * K5-B（2026-12-04）：同 5 个名再放行 WebP 主用键（day/night 为 jpg|webp，
+ * water/clouds/normal 为 png|webp，按既有源格式分档收紧），并放行 5 个
+ * 512 预览键 uploads/globe/preview/earth-<5 个已知>-512.webp；其余键形
+ * （未知名、非常规尺寸/后缀、.. 越界）一律拒绝。 */
 export function isValidUploadKey(key: string): boolean {
-  return /^uploads\/(post|article|ad|logo)\/\d{4}\/\d{2}\/[0-9a-f]{32}\.(jpg|png|webp|gif)$/.test(key);
+  // 可选 .en 后缀：十二月大事记时间线图的英文版与中文版成对上传
+  //（同 32 hex，加 .en；见 sync-chart.py 与 lib/featured-covers.ts），
+  //其余键形仍严格限定，.. 越界与非白名单后缀一律拒绝。
+  if (/^uploads\/(post|article|ad|logo)\/\d{4}\/\d{2}\/[0-9a-f]{32}(\.en)?\.(jpg|png|webp|gif)$/.test(key)) return true;
+  if (/^uploads\/globe\/earth-(day|night)-4k\.(jpg|webp)$/.test(key)) return true;
+  if (/^uploads\/globe\/earth-(water|clouds|normal)-4k\.(png|webp)$/.test(key)) return true;
+  return /^uploads\/globe\/preview\/earth-(day|night|water|clouds|normal)-512\.webp$/.test(key);
 }
 
 export function uploadUrlForKey(key: string): string {
@@ -159,7 +172,8 @@ export function uploadUrlForKey(key: string): string {
 }
 
 /**
- * 帖子/文章/广告图片 URL 安全校验：只接受 http(s) 外链或本站上传路径。
+ * 帖子/文章/广告图片 URL 安全校验：只接受 http(s) 外链、本站上传路径
+ * 或同站静态资源窄前缀（/community-posts/，社区帖子配图）。
  * 拒绝 javascript:/data:/vbscript:/协议相对 // 与其他相对路径。
  */
 export function isSafeImageUrl(url: string): boolean {
@@ -170,6 +184,9 @@ export function isSafeImageUrl(url: string): boolean {
   if (v.startsWith("/api/uploads/file/")) {
     return isValidUploadKey(v.slice("/api/uploads/file/".length));
   }
+  // 同站静态资源窄前缀白名单（2026-12-01 走查修复③）：社区帖子配图
+  // public/community-posts/ 下的 SVG；只放行该前缀，拒绝 .. 越界。
+  if (v.startsWith("/community-posts/") && !v.includes("..")) return true;
   try {
     const u = new URL(v);
     return u.protocol === "http:" || u.protocol === "https:";

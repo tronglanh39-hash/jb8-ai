@@ -37,7 +37,7 @@ export async function GET() {
 
 /** POST /api/admin/nav — 新增导航项。 */
 export async function POST(req: Request) {
-  const g = await guard("settings");
+  const g = await guard("settings", "write");
   if ("res" in g) return g.res;
   const body = await parseBody(req);
   if (!body) return fail("VALIDATION", "请求体须为 JSON 对象", 400);

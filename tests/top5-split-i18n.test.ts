@@ -17,7 +17,7 @@ const loadDraft = (locale: string) => {
 };
 
 describe("splitBodyByBrands 九语言实稿", () => {
-  it.each(LOCALES)("每语言：五家齐全，改写新稿无比较/趋势/参考/免责节，导语无 H1 与杂质", (locale) => {
+  it.each(LOCALES)("每语言：四家齐全（BK8 章节已丢弃），改写新稿无比较/趋势/参考/免责节，导语无 H1 与杂质", (locale) => {
     const d = loadDraft(locale);
     const split = splitBodyByBrands(String(d.body_markdown));
     expect(Object.keys(split.perBrand).sort()).toEqual([...TOP5_BRAND_KEYS].sort());
@@ -47,7 +47,7 @@ describe("splitBodyByBrands 九语言实稿", () => {
       cmsFaq: d.faq as Array<{ q: string; a: string }>,
       extra: {
         // 真实官网链接；mk 为用户确认的 mkusdt.com
-        brand_links: { m88: "https://m88.io", bk8: "https://bk8.io", fun88: "https://global.fun88.com", pinnacle: "https://pinnacle.com", mk: "https://mkusdt.com" },
+        brand_links: { m88: "https://m88.io", fun88: "https://global.fun88.com", pinnacle: "https://pinnacle.com", mk: "https://mkusdt.com" },
         related_slugs: [],
         update_log: [],
         subtitle: String(d.subtitle ?? ""),

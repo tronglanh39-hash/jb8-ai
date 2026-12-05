@@ -33,34 +33,38 @@ export async function GET(req?: Request) {
     }
   };
 
-  const [platformsTotal, platformsActive, funPending, adImpToday, adClickToday, affClicks, affClicksToday, chainQueries7d, usersTotal] =
+  const [platformsTotal, platformsActive, funPending, adImpToday, adClickToday, affClicks, affClicksToday, usersTotal] =
     await Promise.all([
       count("SELECT COUNT(*) AS n FROM platforms WHERE deleted_at IS NULL"),
       count("SELECT COUNT(*) AS n FROM platforms WHERE deleted_at IS NULL AND active = 1"),
       count("SELECT COUNT(*) AS n FROM fun_sites WHERE status = 'pending' AND deleted_at IS NULL"),
-      count("SELECT COUNT(*) AS n FROM ad_events WHERE event_type = 'impression' AND date(created_at) = date('now')"),
-      count("SELECT COUNT(*) AS n FROM ad_events WHERE event_type = 'click' AND date(created_at) = date('now')"),
+      count("SELECT COUNT(*) AS n FROM ad_events WHERE event_type = 'impression' AND created_at >= date('now') AND created_at < date('now', '+1 day')"),
+      count("SELECT COUNT(*) AS n FROM ad_events WHERE event_type = 'click' AND created_at >= date('now') AND created_at < date('now', '+1 day')"),
       count("SELECT COUNT(*) AS n FROM affiliate_events WHERE event_type = 'click'"),
-      count("SELECT COUNT(*) AS n FROM affiliate_events WHERE event_type = 'click' AND date(created_at) = date('now')"),
-      count("SELECT COUNT(*) AS n FROM browser_query_logs WHERE created_at >= datetime('now', '-7 days')"),
+      count("SELECT COUNT(*) AS n FROM affiliate_events WHERE event_type = 'click' AND created_at >= date('now') AND created_at < date('now', '+1 day')"),
       count("SELECT COUNT(*) AS n FROM users WHERE status = 'active'"),
     ]);
 
   // 待办：趣社区待审帖、未处理举报、待审趣站；异常：降级/停用链、有效封禁数。
-  const [communityPending, reportsOpen, chainsDegraded, bansActive, popupEnabled, popupImpToday, popupClickToday, usersNew7d, postsTotal] =
+  // 2026-12-05 趣社区下架阶段 1：community_posts 计数已下线（待审帖与帖子
+  // 总数恒为 0，发帖趋势恒为 0 序列）；community_reports 举报计数与 user_bans
+  // 封禁数仍在，相关表随阶段 2 删除时再清理。
+  const [reportsOpen, chainsDegraded, bansActive, popupEnabled, popupImpToday, popupClickToday, usersNew7d] =
     await Promise.all([
-      count("SELECT COUNT(*) AS n FROM community_posts WHERE status = 'pending' AND deleted_at IS NULL"),
       count("SELECT COUNT(*) AS n FROM community_reports WHERE status = 'open'"),
       count("SELECT COUNT(*) AS n FROM browser_chains WHERE status != 'active'"),
       count("SELECT COUNT(*) AS n FROM user_bans WHERE revoked_at IS NULL AND (expires_at IS NULL OR expires_at > datetime('now'))"),
       count("SELECT COUNT(*) AS n FROM popup_ad WHERE enabled = 1"),
-      count("SELECT COUNT(*) AS n FROM popup_events WHERE type = 'impression' AND date(created_at) = date('now')"),
-      count("SELECT COUNT(*) AS n FROM popup_events WHERE type = 'click' AND date(created_at) = date('now')"),
+      count("SELECT COUNT(*) AS n FROM popup_events WHERE type = 'impression' AND created_at >= date('now') AND created_at < date('now', '+1 day')"),
+      count("SELECT COUNT(*) AS n FROM popup_events WHERE type = 'click' AND created_at >= date('now') AND created_at < date('now', '+1 day')"),
       count("SELECT COUNT(*) AS n FROM users WHERE datetime(created_at) >= datetime('now', '-7 days')"),
-      count("SELECT COUNT(*) AS n FROM community_posts WHERE deleted_at IS NULL"),
     ]);
+  const communityPending = 0;
+  const postsTotal = 0;
 
   // 趋势序列：按天聚合（近 N 天，含今天；无数据的天补 0）。
+  // 过滤用 created_at 范围（不用 date(created_at) >= ?，否则 created_at
+  // 上的索引失效、全表扫；since 是 YYYY-MM-DD，created_at >= since 即含当天 00:00 起）。
   const dayLabels: string[] = [];
   for (let i = days - 1; i >= 0; i--) {
     const d = new Date(Date.now() - i * 86400000);
@@ -72,13 +76,14 @@ export async function GET(req?: Request) {
     const map = new Map(rows.map((r) => [String(r.day), r.n]));
     return dayLabels.map((d) => map.get(d) ?? 0);
   };
-  const [clicksTrend, postsTrend, usersTrend, adImpTrend, affTrend] = await Promise.all([
+  const [clicksTrend, usersTrend, adImpTrend, affTrend] = await Promise.all([
     series("SELECT day, COUNT(*) AS n FROM platform_clicks WHERE day >= ? GROUP BY day"),
-    series("SELECT date(created_at) AS day, COUNT(*) AS n FROM community_posts WHERE date(created_at) >= ? GROUP BY day"),
-    series("SELECT date(created_at) AS day, COUNT(*) AS n FROM users WHERE date(created_at) >= ? GROUP BY day"),
-    series("SELECT date(created_at) AS day, COUNT(*) AS n FROM ad_events WHERE event_type = 'impression' AND date(created_at) >= ? GROUP BY day"),
-    series("SELECT date(created_at) AS day, COUNT(*) AS n FROM affiliate_events WHERE event_type = 'click' AND date(created_at) >= ? GROUP BY day"),
+    series("SELECT date(created_at) AS day, COUNT(*) AS n FROM users WHERE created_at >= ? GROUP BY day"),
+    series("SELECT date(created_at) AS day, COUNT(*) AS n FROM ad_events WHERE event_type = 'impression' AND created_at >= ? GROUP BY day"),
+    series("SELECT date(created_at) AS day, COUNT(*) AS n FROM affiliate_events WHERE event_type = 'click' AND created_at >= ? GROUP BY day"),
   ]);
+  // 2026-12-05 阶段 1：发帖趋势已下线（community_posts），恒为 0 序列。
+  const postsTrend = dayLabels.map(() => 0);
 
   const { results: auditRecent } = await db
     .prepare("SELECT id, actor_email, action, entity, entity_id, created_at FROM audit_logs ORDER BY created_at DESC LIMIT 10")
@@ -96,7 +101,9 @@ export async function GET(req?: Request) {
     funSitesPending: funPending,
     adsToday: { impressions: adImpToday, clicks: adClickToday },
     affiliate: { clicksTotal: affClicks, clicksToday: affClicksToday },
-    chainQueries7d,
+    // 链查询 7 天总数与 donut 同源：由 GROUP BY 结果求和，不再单独 COUNT(*)
+    //（两次非原子读数会在活表上读出 534 vs 538 这类不一致）。
+    chainQueries7d: chainCounts.reduce((sum, r) => sum + r.n, 0),
     chainQueriesByChain7d: chainCounts,
     usersActive: usersTotal,
     auditRecent,

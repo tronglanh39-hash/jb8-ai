@@ -9,9 +9,10 @@
  * G7 社区分类管理：后台分类 CRUD API（增删改名、排序、显隐）+ 前台按后台配置渲染
  * （列表页导航、详情页分类名、发帖校验），已有帖子不受显隐/删除守卫影响。
  */
-import { describe, expect, it, vi, beforeAll } from "vitest";
+import { describe, expect, it, vi, beforeAll, beforeEach, afterEach } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
+import { setAdsEnabled } from "@/lib/ads";
 
 const mockState = vi.hoisted(() => ({ acceptLanguage: "" }));
 
@@ -119,7 +120,8 @@ describe("C 组翻译修复（内存 D1 实测）", () => {
         fs.readFileSync(path.join(process.cwd(), "docs/i18n-patch-c.json"), "utf8"),
       ) as Record<string, Record<string, Record<string, string>>>;
       expect(patch["zh-TW"].notifications.welcomeTitle).toBe("歡迎加入 JB8.ai");
-    });
+    // 30s：用例内动态 import lib/user-auth，全量并行负载下转换偶超默认 5s，断言本身不变。
+    }, 30000);
 
     it("注册：显式 locale=en → 英文欢迎通知；locale=ko → 英文兜底（无中文）；默认 → 中文", async () => {
       const lib = await import("@/lib/user-auth");
@@ -225,7 +227,8 @@ describe("C 组翻译修复（内存 D1 实测）", () => {
           mine.default({ params: Promise.resolve({ locale: "ko" }), searchParams: Promise.resolve({}) }),
         ),
       ).toBe("/en/community/mine?fallback=1");
-    });
+    // 30s：用例内动态 import 四个社区页模块，并行负载下转换偶超默认 5s，断言本身不变。
+    }, 30000);
   });
 
   describe("E-01 官方帖按语言过滤与隐藏", () => {
@@ -281,6 +284,9 @@ describe("C 组翻译修复（内存 D1 实测）", () => {
   });
 
   describe("D-06 弹窗按语言取", () => {
+    // 广告总开关默认关闭（2026-12-03）：resolveServe 测试须显式开启，用完关回。
+    beforeEach(() => setAdsEnabled(true));
+    afterEach(() => setAdsEnabled(false));
     const cols =
       "(id, title, body, image_url, target_url, utm, position, delay_seconds, frequency, pages, devices, trigger, starts_at, ends_at, enabled, locale, created_at, updated_at)";
     const seed = () => {
@@ -453,6 +459,31 @@ describe("C 组翻译修复（内存 D1 实测）", () => {
         return v;
       });
     }
+    // 2026-12-03 community-skeleton：分类导航移进页内 Suspense 后的
+    // CommunityListContent（async 服务端组件）。stringifyEl 只序列化
+    // 未执行的元素树，拿不到它内部查库后才渲染的分类名，故先把树里
+    // 的 async 组件逐个 await 展开；Link 等同步组件不执行，只递归
+    // 其 children 取文本（导航名即 Link 的 children 字符串）。
+    async function resolveServerComponents(el: unknown): Promise<unknown> {
+      if (Array.isArray(el)) return Promise.all(el.map(resolveServerComponents));
+      if (el && typeof el === "object") {
+        const rec = el as { type?: unknown; props?: Record<string, unknown> };
+        if (
+          typeof rec.type === "function" &&
+          Object.prototype.toString.call(rec.type) === "[object AsyncFunction]"
+        ) {
+          const out = await (rec.type as (p: Record<string, unknown>) => Promise<unknown>)(rec.props ?? {});
+          return resolveServerComponents(out);
+        }
+        if (rec.props && "children" in rec.props) {
+          return {
+            ...rec,
+            props: { ...rec.props, children: await resolveServerComponents(rec.props.children) },
+          };
+        }
+      }
+      return el;
+    }
     const req2 = (url: string, init?: RequestInit) => new Request(`http://localhost${url}`, init);
     const json = (body: unknown, method = "POST") =>
       req2("", { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -615,7 +646,7 @@ describe("C 组翻译修复（内存 D1 实测）", () => {
         params: Promise.resolve({ locale: "en" }),
         searchParams: Promise.resolve({}),
       });
-      const html = stringifyEl(el);
+      const html = stringifyEl(await resolveServerComponents(el));
       // 改名即时可见；排序即时可见（deals 在 daily 之前）。
       expect(html).toContain("Daily Life");
       expect(html.indexOf("Deals & Savings")).toBeLessThan(html.indexOf("Daily Life"));
@@ -629,7 +660,7 @@ describe("C 组翻译修复（内存 D1 实测）", () => {
         params: Promise.resolve({ locale: "zh-CN" }),
         searchParams: Promise.resolve({}),
       });
-      const html2 = stringifyEl(el2);
+      const html2 = stringifyEl(await resolveServerComponents(el2));
       expect(html2).toContain("日常生活");
       expect(html2).toContain("泽塔活动区");
     });

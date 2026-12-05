@@ -6,10 +6,11 @@
  * 1. 标准 JSON-RPC 没有“地址交易列表”方法。仅当服务端环境变量存在
  *    ETHERSCAN_API_KEY（或 BSCSCAN_API_KEY，Etherscan V2 多链接口共用
  *    同一 key）时，才调用 Etherscan V2 多链接口补交易列表（chainid 按链
- *    区分）；无 key 或调用失败时 txs: [] + notSupported tx-list。
- *    交易列表按 Etherscan V2 的 page/offset 真实分页（每页 10 笔，
- *    hasMore 用下一页探针判定，见 fetchTxListFromExplorer）；总数上游
- *    不提供，txCount 恒为 null。
+ *    区分）；无 key 或调用失败时，ETH 另试 Blockscout 公开 API（免 Key，
+ *    2026-12-02 实测 eth.blockscout.com 可达），其余链仍 txs: [] +
+ *    notSupported tx-list。交易列表按 Etherscan V2 的 page/offset 真实
+ *    分页（每页 10 笔，hasMore 用下一页探针判定，见 fetchTxListFromExplorer）；
+ *    总数上游不提供，txCount 恒为 null；Blockscout 取尽游标时 total 为真实总数。
  *    生产环境 key 配置状态未核实（见 docs/PAGINATION_CONTRACT_20261130.md）。
  * 2. Token 余额只覆盖每链主流 Token（balanceOf 逐个查询），非全量索引；
  *    余额为 0 的 Token 不展示。
@@ -238,7 +239,7 @@ export function createEvmAdapter20(options: EvmAdapter20Options): ChainAdapter20
     address: string,
     page: number,
     pages?: number,
-  ): Promise<{ txs: TxSummary[]; txHasMore: boolean } | null> {
+  ): Promise<{ txs: TxSummary[]; txHasMore: boolean; total: null } | null> {
     const scanMode = pages !== undefined && pages > 0;
     if (!scanMode) {
       const raw = await fetchTxListPage(address, page, 10);
@@ -248,7 +249,7 @@ export function createEvmAdapter20(options: EvmAdapter20Options): ChainAdapter20
         const next = await fetchTxListPage(address, page + 1, 10);
         txHasMore = next !== null && next.length > 0;
       }
-      return { txs: raw.slice(0, 10), txHasMore };
+      return { txs: raw.slice(0, 10), txHasMore, total: null };
     }
     const wanted = (pages as number) * 10;
     const raws = await Promise.all(
@@ -262,7 +263,116 @@ export function createEvmAdapter20(options: EvmAdapter20Options): ChainAdapter20
       const next = await fetchTxListPage(address, (pages as number) + 1, 10);
       txHasMore = next !== null && next.length > 0;
     }
-    return { txs: flat.slice(0, wanted), txHasMore };
+    return { txs: flat.slice(0, wanted), txHasMore, total: null };
+  }
+
+  /**
+   * Blockscout 无 Key 回退（2026-12-02 实测，仅 eth 验证通过）：
+   * - eth.blockscout.com/api/v2/addresses/{addr}/transactions：200，默认每页
+   *   50 笔，next_page_params 作游标；page_size=2 会 422，故不传 page_size，
+   *   本地切片。地址端点不返回交易总数；仅当游标取尽（next_page_params 为
+   *   null）时才能算出总数，否则 txCount 为 null，不编造。
+   * - 其余 6 条 EVM 链未接：arbitrum/optimism/polygon/base 主机返回 403（本机
+   *   出口 Cloudflare 质询，未验证）、bsc/avalanche 主机不存在（404）。
+   *   Workers 出口复验通过后再逐个加进 BLOCKSCOUT_BASES；未验证的主机绝不上线。
+   */
+  const BLOCKSCOUT_BASES: Partial<Record<ChainId20, string>> = {
+    eth: "https://eth.blockscout.com",
+  };
+
+  interface BlockscoutTx {
+    hash: string;
+    block_number?: number | null;
+    status?: string;
+    timestamp?: string;
+    value?: string;
+    fee?: { value?: string };
+    from?: { hash?: string } | null;
+    to?: { hash?: string } | null;
+  }
+
+  interface BlockscoutTxListResponse {
+    items?: BlockscoutTx[];
+    next_page_params?: Record<string, unknown> | null;
+  }
+
+  function mapBlockscoutTx(t: BlockscoutTx): TxSummary {
+    const value = decodeUint(t.value) ?? BigInt(0);
+    const fee = decodeUint(t.fee?.value);
+    return {
+      hash: t.hash,
+      blockHeight: typeof t.block_number === "number" ? t.block_number : null,
+      timestamp: t.timestamp ?? null,
+      from: t.from?.hash ?? null,
+      to: t.to?.hash ?? null,
+      amount: formatUnits(value, 18),
+      amountRaw: value.toString(),
+      fee: fee === null ? null : formatUnits(fee, 18),
+      status: t.status === "ok" ? "confirmed" : t.status === "error" ? "failed" : "unknown",
+      isTokenTransfer: false,
+      tokenSymbol: null,
+    };
+  }
+
+  /** Blockscout 单页（服务端一页 50 笔）。返回 null = 上游失败。 */
+  async function fetchBlockscoutPage(
+    address: string,
+    cursor: Record<string, unknown> | null,
+  ): Promise<{ txs: TxSummary[]; nextCursor: Record<string, unknown> | null } | null> {
+    const base = BLOCKSCOUT_BASES[chain];
+    if (!base) return null;
+    try {
+      const qs = new URLSearchParams();
+      if (cursor) {
+        for (const [k, v] of Object.entries(cursor)) {
+          if (v !== null && v !== undefined) qs.set(k, String(v));
+        }
+      }
+      const query = qs.toString();
+      const url = `${base}/api/v2/addresses/${encodeURIComponent(address)}/transactions${query ? `?${query}` : ""}`;
+      const res = await fetchJsonWithTimeout<BlockscoutTxListResponse>(url, {
+        chain: chain as never,
+        source: "Blockscout",
+      });
+      if (!Array.isArray(res.items)) return null;
+      return {
+        txs: res.items.map(mapBlockscoutTx),
+        nextCursor: res.next_page_params ?? null,
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Blockscout 交易列表（Etherscan V2 无 key/失败时的回退）。服务端一页 50 笔，
+   * 逐页取到够用为止；取尽（nextCursor 为 null）时 total 为真实总数。
+   */
+  async function fetchTxListFromBlockscout(
+    address: string,
+    page: number,
+    pages?: number,
+  ): Promise<{ txs: TxSummary[]; txHasMore: boolean; total: number | null } | null> {
+    const scanMode = pages !== undefined && pages > 0;
+    const sliceEnd = scanMode ? (pages as number) * 10 : page * 10;
+    const collected: TxSummary[] = [];
+    let cursor: Record<string, unknown> | null = null;
+    let exhausted = false;
+    while (collected.length < sliceEnd) {
+      const res = await fetchBlockscoutPage(address, cursor);
+      if (res === null) return null;
+      collected.push(...res.txs);
+      cursor = res.nextCursor;
+      if (cursor === null || res.txs.length === 0) {
+        exhausted = true;
+        break;
+      }
+    }
+    const txs = scanMode
+      ? collected.slice(0, sliceEnd)
+      : collected.slice((page - 1) * 10, sliceEnd);
+    const txHasMore = collected.length > sliceEnd || (!exhausted && cursor !== null);
+    return { txs, txHasMore, total: exhausted ? collected.length : null };
   }
 
   /** 主流 Token 余额（balanceOf 逐个查询，任一失败跳过该 Token）。 */
@@ -310,10 +420,15 @@ export function createEvmAdapter20(options: EvmAdapter20Options): ChainAdapter20
     const page = Math.max(1, opts?.page ?? 1);
     const { result: balanceHex, url, tried } = await evmRpc<string>("eth_getBalance", [address, "latest"]);
     const balanceWei = decodeUint(balanceHex) ?? BigInt(0);
-    const [explorerTxs, tokens] = await Promise.all([
+    const [explorerTxsRaw, tokens] = await Promise.all([
       fetchTxListFromExplorer(address, page, opts?.pages),
       fetchKnownTokenBalances(address).catch(() => [] as TokenBalance[]),
     ]);
+    // Etherscan V2 无 key/失败时，ETH 另试 Blockscout 免 Key 回退；其余链无回退。
+    const explorerTxs =
+      explorerTxsRaw ?? (await fetchTxListFromBlockscout(address, page, opts?.pages));
+    const listSource =
+      explorerTxsRaw !== null ? "Etherscan V2" : explorerTxs !== null ? "Blockscout" : null;
     const txs = explorerTxs?.txs ?? [];
     const notSupported: NotSupportedFeature[] | undefined =
       explorerTxs === null ? ["tx-list"] : undefined;
@@ -322,18 +437,25 @@ export function createEvmAdapter20(options: EvmAdapter20Options): ChainAdapter20
     if (fb) notes.push(fb);
     if (explorerTxs === null) {
       notes.push(
-        "公开 JSON-RPC 不支持地址交易列表；交易列表暂不可用，仅展示余额与 Token 余额。",
+        chain === "eth"
+          ? "Etherscan 与 Blockscout 均暂不可用，交易列表仅展示余额与 Token 余额。"
+          : "公开 JSON-RPC 不支持地址交易列表；交易列表暂不可用，仅展示余额与 Token 余额。",
       );
+    } else if (listSource === "Blockscout") {
+      notes.push("交易列表来自 Blockscout（Etherscan 未配置或不可用）。");
     }
     if (tokens.length > 0) {
       notes.push("Token 余额仅覆盖主流 Token（balanceOf 查询），非全量索引；余额为 0 的 Token 不展示。");
     }
     // Etherscan V2 不返回交易总数：仅当已证明无更多（末页不足 10 笔）时
-    // 才能算出总数，否则 txCount 为 null（未知），不编造。
+    // 才能算出总数，否则 txCount 为 null（未知），不编造。Blockscout 取尽
+    // 游标时 total 为真实总数，直接采用。
     const txCount =
-      explorerTxs !== null && !explorerTxs.txHasMore
-        ? (page - 1) * 10 + txs.length
-        : null;
+      explorerTxs !== null && explorerTxs.total !== null
+        ? explorerTxs.total
+        : explorerTxs !== null && !explorerTxs.txHasMore
+          ? (page - 1) * 10 + txs.length
+          : null;
     if (txCount === null) notes.push("交易总数暂不可用（公开 RPC 不提供，补充列表未覆盖全部）。");
     const base: AddressInfo20 = {
       chain,
@@ -348,7 +470,7 @@ export function createEvmAdapter20(options: EvmAdapter20Options): ChainAdapter20
       priceUsd: null,
       priceSource: null,
       txHasMore: explorerTxs?.txHasMore ?? false,
-      source: explorerTxs !== null ? `${source} + Etherscan V2` : source,
+      source: explorerTxs !== null && listSource !== null ? `${source} + ${listSource}` : source,
       fetchedAt,
       notSupported,
       notes: notes.length > 0 ? notes : undefined,

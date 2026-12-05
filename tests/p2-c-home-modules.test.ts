@@ -7,18 +7,20 @@
  * vitest 环境为 node，无 jsdom/testing-library）。
  *
  * 覆盖的硬规则：
- * - 无数据的链卡不渲染；失败态显示 noData，绝不显示 $0；
+ * - 已启用链恒成卡（2026-12-04 方案 A）：全空链卡仍渲染，失败态显示
+ *   noData，绝不显示 $0；
  * - 真实零值（$0.00 / 0）正常渲染，与失败态明确区分；
  * - 链选择走 `?chain=` 链接（可分享 / 回退）；搜索只做本地过滤；
- * - 概览卡只渲染有真实值的项；双栏各至多 6 条；空列表的模块隐藏；
+ * - 概览卡只渲染有真实值的项；各列表至多 6 条；空列表的模块隐藏；
  * - 失败的模块显示 loadFailed + 重试，不显示空表、不编数。
+ * 2026-12-03：最新区块栏停止展示（渲染移除），本文件不再覆盖区块栏；
+ * 概览卡内「最新区块高度」单项统计保留。
  */
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import {
   ChainWall,
-  chainHasRealData,
   filterChains,
   formatUsd,
   type ChainWallItem,
@@ -30,7 +32,6 @@ import {
   type ExplorerOverview,
   type HomeModulesLabels,
   type HotTokenItem,
-  type LatestBlockItem,
   type LatestTxItem,
 } from "@/components/explorer/HomeModules";
 
@@ -48,6 +49,7 @@ const wallLabels: ChainWallLabels = {
   avgFee: "Average fee",
   volume24h: "24h volume",
   marketCap: "Market cap",
+  circulatingSupply: "Circulating supply",
   notSupported: "Not supported",
   noData: "Not available",
   dataSource: "Data source",
@@ -62,16 +64,12 @@ const homeLabels: HomeModulesLabels = {
   tps: "TPS",
   gas: "Gas price",
   latestBlock: "Latest block",
-  latestBlocks: "Latest blocks",
   latestTxs: "Latest transactions",
   hotTokens: "Popular tokens",
   noData: "Not available",
   loadFailed: "Couldn't load this section.",
-  loadPartial: "Some data didn't finish loading.",
   retry: "Retry",
   viewAll: "View all",
-  txCount: "Transactions",
-  producer: "Producer",
   from: "From",
   to: "To",
   amount: "Amount",
@@ -97,6 +95,8 @@ function wallItem(overrides: Partial<ChainWallItem> = {}): ChainWallItem {
     avgFeeDisplay: "0.043 Gwei",
     volume24h: 34740000000,
     marketCapUsd: null,
+    circulatingSupply: null,
+    marketCapShared: false,
     ...overrides,
   };
 }
@@ -114,18 +114,6 @@ function overview(overrides: Partial<ExplorerOverview> = {}): ExplorerOverview {
     latestBlock: 26525079,
     failed: false,
     ...overrides,
-  };
-}
-
-function blockItem(height: number): LatestBlockItem {
-  return {
-    height,
-    hash: `0x${"ab".repeat(32)}`,
-    age: "12 secs ago",
-    timestamp: "2026-11-30T05:00:00.000Z",
-    txCount: 142,
-    producer: "Titan Builder",
-    source: "Ethereum public RPC",
   };
 }
 
@@ -172,9 +160,6 @@ function renderHome(props: Partial<Parameters<typeof HomeModules>[0]> = {}): str
       locale: "en",
       chainId: "eth",
       overview: overview(),
-      latestBlocks: [blockItem(26525079)],
-      blocksFailed: false,
-      blocksPartial: false,
       latestTxs: [txItem(`0x${"11".repeat(32)}`)],
       txsFailed: false,
       hotTokens: [tokenItem("USDT")],
@@ -185,22 +170,54 @@ function renderHome(props: Partial<Parameters<typeof HomeModules>[0]> = {}): str
   );
 }
 
-describe("chainHasRealData / filterChains（纯函数）", () => {
-  it("三项全为 null 的链卡无真实数据", () => {
-    expect(
-      chainHasRealData(
-        wallItem({ priceUsd: null, priceChange24h: null, priceSource: null, latestBlock: null, avgFeeUsd: null, avgFeeDisplay: null, volume24h: null, marketCapUsd: null }),
-      ),
-    ).toBe(false);
+describe("链卡恒显（2026-12-04 方案 A）/ filterChains", () => {
+  it("三项全为 null 的链卡仍渲染，各行显示暂无 / 不支持，不编数", () => {
+    const html = renderToStaticMarkup(
+      createElement(ChainWall, {
+        locale: "en",
+        chains: [
+          wallItem({
+            priceUsd: null,
+            priceChange24h: null,
+            priceSource: null,
+            latestBlock: null,
+            avgFeeUsd: null,
+            avgFeeDisplay: null,
+            volume24h: null,
+            marketCapUsd: null,
+            circulatingSupply: null,
+          }),
+        ],
+        selectedChain: null,
+        labels: wallLabels,
+      }),
+    );
+    expect(html).toContain("Ethereum");
+    expect(html).toContain("Not available");
+    expect(html).toContain("Not supported");
+    expect(html).not.toContain("$0");
   });
 
-  it("真实零值（币价 $0）算有数据，不与失败态混淆", () => {
-    expect(
-      chainHasRealData(
-        wallItem({ priceUsd: 0, priceChange24h: null, priceSource: null, latestBlock: null, avgFeeUsd: null, avgFeeDisplay: null }),
-      ),
-    ).toBe(true);
-    expect(chainHasRealData(wallItem({ latestBlock: 0, priceUsd: null, avgFeeUsd: null, avgFeeDisplay: null }))).toBe(true);
+  it("真实零值（币价 $0 / 区块 0）正常渲染，与失败态区分", () => {
+    const html = renderToStaticMarkup(
+      createElement(ChainWall, {
+        locale: "en",
+        chains: [
+          wallItem({
+            priceUsd: 0,
+            priceChange24h: null,
+            priceSource: null,
+            latestBlock: 0,
+            avgFeeUsd: null,
+            avgFeeDisplay: null,
+          }),
+        ],
+        selectedChain: null,
+        labels: wallLabels,
+      }),
+    );
+    expect(html).toContain("$0.00");
+    expect(html).toContain("#0");
   });
 
   it("按链名 / 符号 / id 搜索，大小写不敏感", () => {
@@ -242,13 +259,15 @@ describe("ChainWall（E-4）", () => {
     expect(html).not.toContain("Not available");
   });
 
-  it("三项全为 null 的链卡不渲染", () => {
+  it("三项全为 null 的链卡仍渲染，各行显示暂无 / 不支持，不编数", () => {
     const html = renderWall({
       chains: [
         wallItem({ id: "eth", priceUsd: null, priceChange24h: null, priceSource: null, latestBlock: null, avgFeeUsd: null, avgFeeDisplay: null, volume24h: null, marketCapUsd: null }),
       ],
     });
-    expect(html).not.toContain("Ethereum");
+    expect(html).toContain("Ethereum");
+    expect(html).toContain("Not available");
+    expect(html).toContain("Not supported");
     expect(html).not.toContain("$0");
   });
 
@@ -353,37 +372,27 @@ describe("HomeModules（E-5）", () => {
     expect(html).toContain("$0.00");
   });
 
-  it("最新区块双栏：7 条输入只渲染 6 条；txCount 为 null 时不写笔数", () => {
-    const blocks = Array.from({ length: 7 }, (_, i) => blockItem(26525079 - i));
-    const html = renderHome({ latestBlocks: blocks });
-    expect(html).toContain("#26,525,079");
-    expect(html).toContain("#26,525,074");
-    expect(html).not.toContain("#26,525,073");
-    const nullCount = renderHome({ latestBlocks: [{ ...blockItem(26525079), txCount: null }] });
-    expect(nullCount).not.toContain("Transactions:");
-  });
-
   it("最新交易行含截断哈希、From/To、金额与成功徽章，链接走 result?type=tx", () => {
     const html = renderHome();
     expect(html).toContain("Success");
     expect(html).toContain("0.0707 ETH");
     expect(html).toContain("/en/explorer/result?q=0x");
     expect(html).toContain("type=tx");
-    expect(html).toContain("type=block");
   });
 
-  it("空列表的模块隐藏（不渲染空表）；失败的模块显示 loadFailed", () => {
-    const hidden = renderHome({ latestBlocks: [], latestTxs: [], hotTokens: [] });
+  it("空列表的模块隐藏（不渲染空表）；失败的模块显示 loadFailed；最新区块栏永不渲染", () => {
+    const hidden = renderHome({ latestTxs: [], hotTokens: [] });
     expect(hidden).not.toContain("Latest blocks");
     expect(hidden).not.toContain("Latest transactions");
     expect(hidden).not.toContain("Popular tokens");
-    const failed = renderHome({ latestBlocks: [], blocksFailed: true });
-    expect(failed).toContain("Latest blocks");
+    const failed = renderHome({ latestTxs: [], txsFailed: true });
+    expect(failed).toContain("Latest transactions");
     expect(failed).toContain("Couldn&#x27;t load this section.");
+    expect(renderHome()).not.toContain("Latest blocks");
   });
 
   it("全部无数据时整个组件渲染为空", () => {
-    const html = renderHome({ overview: null, latestBlocks: [], latestTxs: [], hotTokens: [] });
+    const html = renderHome({ overview: null, latestTxs: [], hotTokens: [] });
     expect(html).toBe("");
   });
 
@@ -400,30 +409,5 @@ describe("HomeModules（E-5）", () => {
     const html = renderHome();
     expect(html).toContain("type=token");
     expect(html).toContain("$0.999369");
-  });
-});
-
-describe("HomeModules 部分加载提示（2026-12-01，ETH 部分渲染）", () => {
-  it("1 条区块 + blocksPartial=true：显示部分提示小字 + 重试链接 + 该 1 条区块行", () => {
-    const html = renderHome({ latestBlocks: [blockItem(26525079)], blocksFailed: false, blocksPartial: true });
-    expect(html).toContain("Some data didn&#x27;t finish loading.");
-    expect(html).toContain("Retry");
-    expect(html).toContain("/en/explorer?chain=eth");
-    expect(html).toContain("#26,525,079");
-    expect(html).not.toContain("Couldn&#x27;t load this section.");
-  });
-
-  it("6 条区块 + blocksPartial=false：不显示部分提示", () => {
-    const blocks = Array.from({ length: 6 }, (_, i) => blockItem(26525079 - i));
-    const html = renderHome({ latestBlocks: blocks, blocksPartial: false });
-    expect(html).not.toContain("didn&#x27;t finish loading");
-    expect(html).toContain("#26,525,079");
-    expect(html).toContain("#26,525,074");
-  });
-
-  it("0 条区块 + blocksFailed=true：显示失败横幅、不显示部分提示", () => {
-    const html = renderHome({ latestBlocks: [], blocksFailed: true, blocksPartial: false });
-    expect(html).toContain("Couldn&#x27;t load this section.");
-    expect(html).not.toContain("didn&#x27;t finish loading");
   });
 });

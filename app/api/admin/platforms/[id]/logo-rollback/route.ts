@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
  * 本站无文件直传（无 R2/上传接口），回滚只换地址，不搬文件。
  */
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
-  const g = await guard("platforms");
+  const g = await guard("platforms", "write");
   if ("res" in g) return g.res;
   const { id } = await ctx.params;
   const { db, user } = g;

@@ -14,7 +14,8 @@ export interface ArticleJsonLdInput {
   seo: { title: string; description: string };
   publishDate: string;
   modifiedDate: string;
-  author: string;
+  /** 作者名；为空或未传时 Article 不带 author 字段（作者资料块已下线，空作者不回退默认值）。 */
+  author?: string;
   /** 封面绝对 URL（已含站根）；为空时 Article 不带 image 字段。 */
   imageUrl?: string;
 }
@@ -35,7 +36,7 @@ export function articleJsonLd({
     "@type": "Article",
     headline: seo.title,
     description: seo.description,
-    author: { "@type": "Organization", name: author, url: siteUrl },
+    ...(author ? { author: { "@type": "Organization", name: author, url: siteUrl } } : {}),
     publisher: { "@type": "Organization", name: "JB8.ai", url: siteUrl },
     datePublished: publishDate,
     dateModified: modifiedDate,

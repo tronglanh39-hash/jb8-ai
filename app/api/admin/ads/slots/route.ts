@@ -17,7 +17,7 @@ export async function GET(req: Request) {
 
 /** POST /api/admin/ads/slots — 新增广告位（code 唯一）。 */
 export async function POST(req: Request) {
-  const g = await guard("ads");
+  const g = await guard("ads", "write");
   if ("res" in g) return g.res;
   const body = await parseBody(req);
   if (!body) return fail("VALIDATION", "请求体须为 JSON 对象", 400);

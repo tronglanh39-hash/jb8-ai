@@ -38,7 +38,7 @@ const NOT_READY = "详情三区表未就绪：请先应用 database/migration-01
 
 /** PATCH /api/admin/platforms/[id]/detail-sections/[sectionId] — 改标题/正文/排序/状态。 */
 export async function PATCH(req: Request, ctx: { params: Promise<{ id: string; sectionId: string }> }) {
-  const g = await guard("platforms");
+  const g = await guard("platforms", "write");
   if ("res" in g) return g.res;
   const { id, sectionId } = await ctx.params;
   const { db, user } = g;
@@ -107,7 +107,7 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string; s
 
 /** DELETE /api/admin/platforms/[id]/detail-sections/[sectionId] — 删行（前台回退到模板/覆盖）。 */
 export async function DELETE(_req: Request, ctx: { params: Promise<{ id: string; sectionId: string }> }) {
-  const g = await guard("platforms");
+  const g = await guard("platforms", "write");
   if ("res" in g) return g.res;
   const { id, sectionId } = await ctx.params;
   const { db, user } = g;

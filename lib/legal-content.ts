@@ -21,7 +21,9 @@
  * `LEGAL_OTHER_PAGES` 为页尾「其他法律页面」文案；面包屑与「首页」走字典
  *（apps.breadcrumb / nav.home，已有九语言）。
  */
+import { unstable_cache } from "next/cache";
 import type { D1Like } from "./d1";
+import { getDb } from "./d1";
 import type { Locale } from "./i18n";
 
 export type LegalPageSlug =
@@ -749,3 +751,20 @@ export async function getLegalTitles(
   }
   return titles;
 }
+
+/* ------------------------------------------------------------------ */
+/* 页脚法律标题跨请求缓存（页面缓存 2026-12-01，page-cache lane）         */
+/* 只缓存根布局页脚用的标题 Map；法律页正文仍由 legal/[page]/page.tsx    */
+/* force-dynamic 每请求直读（不受本缓存影响，改完发布立即生效）。原函数   */
+/* getLegalTitles 保留原签名（测试传内存 D1 依赖它）。revalidate 60 与    */
+/* 布局 revalidate=60 同口径；标签 layout-data，后台写接口 revalidateHome() */
+/* 内 revalidateTag 立即失效。法律翻译发布接口目前不调 revalidateHome，  */
+/* 页脚标题最迟 60 秒同步（在布局已声明的 60 秒陈旧窗口内），正文不受影响。*/
+/* ------------------------------------------------------------------ */
+
+/** 法律标题 Map（跨请求 60 秒缓存，layout-data 标签）。 */
+export const getCachedLegalTitles = unstable_cache(
+  async (locale: Locale): Promise<Record<string, string>> => getLegalTitles(getDb(), locale),
+  ["layout-legal-titles"],
+  { tags: ["layout-data"], revalidate: 60 },
+);

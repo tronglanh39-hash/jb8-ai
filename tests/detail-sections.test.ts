@@ -139,26 +139,28 @@ describe("详情页三区（migration-012，内存 D1 实测）", () => {
     expect(rows[0].source).toBe("db");
   });
 
-  it("覆盖行种子：6 行写入，Kraken/Gate/BC.GAME 各 2 语言，GMGN 0 行；重复执行幂等", async () => {
+  it("覆盖行种子：2 行写入，Kraken 参与条件中英各 1；重复执行幂等（迁移 072 已删全部 guide/risk 行，种子只剩 eligibility）", async () => {
     const seed = fs.readFileSync(path.join(process.cwd(), "database/seed-detail-sections.sql"), "utf8");
     db.exec(seed);
     db.exec(seed);
     const count = db.prepare("SELECT COUNT(*) AS n FROM platform_detail_sections WHERE id LIKE 'ds-%'").get() as { n: number };
-    // ds-binance-*（3 行）+ ds-gmgn-risk-en（1 行）+ 种子 6 行 = 10 行。
-    expect(count.n).toBe(10);
+    // ds-binance-*（3 行）+ ds-gmgn-risk-en（1 行）+ 种子 2 行 = 6 行。
+    expect(count.n).toBe(6);
     const seedCount = db.prepare(
-      "SELECT COUNT(*) AS n FROM platform_detail_sections WHERE id IN ('ds-kraken-eligibility-zh-CN','ds-kraken-eligibility-en','ds-gate-io-guide-zh-CN','ds-gate-io-guide-en','ds-bc-game-risk-zh-CN','ds-bc-game-risk-en')",
+      "SELECT COUNT(*) AS n FROM platform_detail_sections WHERE id IN ('ds-kraken-eligibility-zh-CN','ds-kraken-eligibility-en')",
     ).get() as { n: number };
-    expect(seedCount.n).toBe(6);
+    expect(seedCount.n).toBe(2);
     // 种子文件本身不含 GMGN。
     expect(seed).not.toContain("gmgn");
-    // 种子写入后 DB 行优先于代码覆盖：Gate 英文指引来自 DB，含 5,000 USDT 解锁条件。
-    const gateEn = await getDetailSectionsForPlatform(d1, "gate-io", "en", "cex");
-    const guide = gateEn.find((s) => s.section === "guide");
-    expect(guide?.source).toBe("db");
-    expect(guide?.body).toContain("5,000 USDT");
-    const bcZh = await getDetailSectionsForPlatform(d1, "bc-game", "zh-CN", "casino");
-    expect(bcZh.find((s) => s.section === "risk")?.body).toContain("40x–45x");
+    // 种子写入后 DB 行优先于代码模板：Kraken 中文参与条件来自 DB，含 18 岁要求；英文同理。
+    const krakenZh = await getDetailSectionsForPlatform(d1, "kraken", "zh-CN", "cex");
+    const eligibilityZh = krakenZh.find((s) => s.section === "eligibility");
+    expect(eligibilityZh?.source).toBe("db");
+    expect(eligibilityZh?.body).toContain("18 岁");
+    const krakenEn = await getDetailSectionsForPlatform(d1, "kraken", "en", "cex");
+    const eligibilityEn = krakenEn.find((s) => s.section === "eligibility");
+    expect(eligibilityEn?.source).toBe("db");
+    expect(eligibilityEn?.body).toContain("18 or older");
   });
 
   it("模板完整性：六类 × 九语言 × 三区全部非空；标题与正文齐全", () => {

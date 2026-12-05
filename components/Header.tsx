@@ -180,7 +180,7 @@ export default function Header({
           className="flex shrink-0 items-center"
           aria-label="JB8.ai"
         >
-          <Logo size={32} logoUrl={logoUrl} />
+          <Logo size={40} logoUrl={logoUrl} />
         </Link>
 
         {/* PC 导航：单行单语（AD-6：除“Web3 App”外只显示当前语言），当前项底部指示线 + 加亮文字 */}

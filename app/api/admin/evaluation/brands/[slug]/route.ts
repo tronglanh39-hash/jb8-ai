@@ -271,7 +271,7 @@ function validatePutBody(
 }
 
 export async function PUT(req: Request, ctx: Ctx) {
-  const g = await guard();
+  const g = await guard("platforms", "write");
   if ("res" in g) return g.res;
   const { slug } = await ctx.params;
   const sp = new URL(req.url).searchParams;

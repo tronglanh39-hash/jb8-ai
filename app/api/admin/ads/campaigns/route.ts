@@ -32,7 +32,7 @@ export async function GET(req: Request) {
 
 /** POST /api/admin/ads/campaigns — 新增活动（素材须已审核通过才可设为 active）。 */
 export async function POST(req: Request) {
-  const g = await guard("ads");
+  const g = await guard("ads", "write");
   if ("res" in g) return g.res;
   const body = await parseBody(req);
   if (!body) return fail("VALIDATION", "请求体须为 JSON 对象", 400);

@@ -2,11 +2,21 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 
+import { LUMINOUS_LOGO_HEIGHT, LUMINOUS_LOGO_URL, LUMINOUS_LOGO_WIDTH } from "@/lib/brand-assets";
 import "./LogoVisual.css";
 
-// JB8.ai 动态星轨 Logo（V3.2 A 组，见 docs/FINAL_RECTIFICATION_PLAN_V3.2.md 第 5.1 节）。
-// 造型参考 public/brand/logo-icon.svg：深色圆角底座 + 紫→冰蓝渐变四角星芒 +
-// 倾斜椭圆星轨（-24°）+ 轨道卫星点 + 微光星点。favicon 仍用静态版，不动。
+// JB8.ai Logo（2026-12-04 全站换发光款，用户点选）：默认渲染发光款横版
+// lockup 图片（/brand/logo-luminous.png，1200×600，图标 + “JB8.ai”白字，
+// 见 lib/brand-assets.ts；2026-12-04 视觉修复：图内小蓝星已用 PIL 清除、
+// 深色圆角底座已用 color-to-alpha 去底，Logo 与页眉底色自然融合）；横版
+// lockup 按高适配、隐藏 HTML 词标（图内已有词标，不重复）。后台配了其他
+// 自定义 logo_url 时仍走图片分支（方形图标按 size 正方形渲染 + HTML 词标；
+// 宽图同样按高适配）。
+// 下面的内置动态星轨 SVG（V3.2 A 组，见 docs/FINAL_RECTIFICATION_PLAN_V3.2.md
+// 第 5.1 节）仅作 logoUrl 为空时的兜底保留，不再是默认：紫→冰蓝渐变四角
+// 星芒 + 倾斜椭圆星轨（-24°）+ 轨道卫星点 + 微光星点（2026-12-04 视觉修
+// 复：深色圆角底座已去掉，兜底 SVG 也与页眉底色自然融合，不再像贴纸）。
+// favicon 仍用静态版，不动。
 //
 // 动效（全部纯 CSS transform / opacity，无 JS 定时器，样式见 app/globals.css）：
 //  - 卫星点沿星轨 10 秒匀速环绕一圈。实现：外层 g 做 translate(60 60)
@@ -16,6 +26,9 @@ import "./LogoVisual.css";
 //    对称，transform-origin: center 才是轨道圆心。
 //  - 两颗微光星点错峰闪烁（opacity / scale 微动，animation-delay 错开 1.3s）。
 //  - 悬停：星轨加速到 6 秒一圈 + 辉光增强（drop-shadow + 径向辉光层淡入）。
+//  - 发光 lockup 图片呼吸（.logo-lockup-breathe，见 LogoVisual.css）：
+//    3.2 秒缩放 + 明暗起伏，克制可见；放 img 上（不用 span 的 filter，
+//    与点击点亮 .logo-lit 的 span 级辉光不冲突）。
 //  - prefers-reduced-motion 时全部动画静止。
 // Server Component 即可（无交互逻辑），Header 与登录页共用；渐变 id 用 useId
 // 避免同一页多个 Logo 实例时 id 冲突。
@@ -54,6 +67,10 @@ export default function Logo({
   const primary = "var(--jb8-primary, #7C5CFF)";
   const ice = "var(--jb8-ice, #7CC4FF)";
 
+  // 发光款横版 lockup（图内已含 “JB8.ai” 词标）：按高适配、宽自动，
+  // 不压成正方形；同时隐藏 HTML 词标，避免词标重复出现。
+  const isLockup = logoUrl === LUMINOUS_LOGO_URL;
+
   return (
     <span
       className={`logo-anim logo-shine inline-flex cursor-pointer items-center gap-2 ${lit ? "logo-lit" : ""} ${className}`}
@@ -64,10 +81,10 @@ export default function Logo({
         <img
           src={logoUrl}
           alt="JB8.ai"
-          width={size}
+          width={isLockup ? LUMINOUS_LOGO_WIDTH * (size / LUMINOUS_LOGO_HEIGHT) : size}
           height={size}
-          className="shrink-0 object-contain"
-          style={{ width: size, height: size }}
+          className={`shrink-0 object-contain ${isLockup ? "logo-lockup-breathe" : ""}`}
+          style={isLockup ? { height: size, width: "auto" } : { width: size, height: size }}
         />
       ) : (
       <svg
@@ -93,16 +110,6 @@ export default function Logo({
             <stop offset="1" style={{ stopColor: ice }} stopOpacity="0" />
           </radialGradient>
         </defs>
-        <rect
-          x="2"
-          y="2"
-          width="116"
-          height="116"
-          rx="28"
-          fill="#0B1220"
-          stroke="#FFFFFF"
-          strokeOpacity="0.14"
-        />
         <circle className="logo-glow" cx="60" cy="60" r="54" fill={`url(#${glowId})`} />
         {/* 倾斜椭圆星轨（静态） */}
         <ellipse
@@ -153,12 +160,9 @@ export default function Logo({
         />
       </svg>
       )}
-      {showWordmark && (
+      {showWordmark && !isLockup && (
         <span className="text-xl font-bold tracking-tight whitespace-nowrap text-slate-100">
-          JB8.ai{" "}
-          <span className="text-base" style={{ color: ice }} aria-hidden="true">
-            ✦
-          </span>
+          JB8.ai
         </span>
       )}
     </span>

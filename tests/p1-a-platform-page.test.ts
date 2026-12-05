@@ -28,6 +28,22 @@ vi.mock("next/headers", async () => {
   };
 });
 
+// next/font/google：lib/fonts.ts 在模块顶层调 Geist()/Geist_Mono()，vitest
+// 环境无 Next 字体编译期转换，真实导出为 undefined。字体集中重构
+//（2026-12-02 lang lane，lib/fonts.ts，四根布局共用）已稳定落地，
+// 本文件只在测试环境 mock 字体，不动业务代码。
+// 链路：page.tsx:63 import asLocale ← app/[locale]/layout ← lib/fonts.ts。
+vi.mock("next/font/google", () => ({
+  Geist: (opts: { variable?: string }) => ({
+    variable: opts?.variable ?? "--font-geist-sans",
+    className: "mock-geist-sans",
+  }),
+  Geist_Mono: (opts: { variable?: string }) => ({
+    variable: opts?.variable ?? "--font-geist-mono",
+    className: "mock-geist-mono",
+  }),
+}));
+
 const { db } = await import("./fake-d1");
 
 /** 详情页渲染：先调一次 getPlatform 触发 seedIfEmpty，再渲染整页。
@@ -104,8 +120,9 @@ describe("P0 遗留 3：Stake 与 BC.GAME 元描述不再相同", () => {
       const bcgame = await page.generateMetadata({
         params: Promise.resolve({ locale: "en", slug: "bc-game" }),
       });
-      expect(stake.description).toContain("well-known");
-      expect(bcgame.description).toContain("An online entertainment platform");
+      // 2026-12-03 回退表同步：stake en 已改为专属描述（原 "well-known" 模板句已清）。
+      expect(stake.description).toContain("founded in 2017");
+      expect(bcgame.description).toContain("BC.GAME is a crypto casino and sportsbook");
       expect(stake.description).not.toBe(bcgame.description);
       expect(stake.description).not.toBe("Crypto casino and sportsbook");
       expect(bcgame.description).not.toBe("Crypto casino and sportsbook");
@@ -138,24 +155,34 @@ describe("A-4 + A-7 已作废（2026-11-30）：详情页主按钮与奖励来�
 
 describe("A-6：相关平台简介各不相同", () => {
   it(
-    "Stake 页 4 个相关平台简介互不相同（模板雷同的 3 家以后缀区分）",
+    "Stake 页 4 个相关平台简介互不相同（去重后各家专属描述，不再加后缀）",
     async () => {
     const html = await renderPlatform("en", "stake");
     // 相关平台：Shuffle、BC.GAME、BetFury、Rainbet（同分类 sort_order 前 4）。
     for (const name of ["Shuffle", "BC.GAME", "BetFury", "Rainbet"]) {
       expect(html).toContain(name);
     }
-    // 模板简介原文（Shuffle/BetFury/Rainbet 三家共用）仍作为底本出现，
-    // 但每家都追加了不同的真实后缀（已发布奖励标题），故三段文本互不相同。
-    const base =
-      "An online entertainment platform supporting crypto assets, offering a variety of games. Please follow local laws and age requirements.";
-    expect(html).toContain(`${base} — Shuffle New Player Bonus`);
-    expect(html).toContain(`${base} — BetFury New Player Bonus`);
-    expect(html).toContain(`${base} — Rainbet New Player Bonus`);
-    // BC.GAME 简介本身就不同（带 sports betting），不加后缀。
+    // 2026-12-03 SEO Betting 描述去重：7 家回退描述已改为各家专属描述
+    //（lib/platform-i18n.ts，与最终 D1 文本逐字一致），不再共用模板句；
+    // 展示层去重后缀只在简介重复时才追加（page.tsx relatedBlurbs：计数 > 1
+    // 才加 " — 奖励标题"），四家简介现已互不相同，故均以裸简介出现、不加后缀。
     expect(html).toContain(
-      "An online entertainment platform supporting crypto assets, offering a variety of games and sports betting. Please follow local laws and age requirements.",
+      "Shuffle is a crypto-first casino known for its original games, live casino tables and sports betting. Please follow local laws and age requirements.",
     );
+    expect(html).toContain(
+      "BetFury is a crypto casino built around its BFG token, with staking, original games, slots and live casino. Please follow local laws and age requirements.",
+    );
+    expect(html).toContain(
+      "Rainbet is a crypto casino with slots, live games and originals, plus community rain drops of free crypto. Please follow local laws and age requirements.",
+    );
+    expect(html).toContain(
+      "BC.GAME is a crypto casino and sportsbook with its own original games and the $BC token ecosystem. Please follow local laws and age requirements.",
+    );
+    // 旧模板句与旧后缀形式均不再出现。
+    expect(html).not.toContain("An online entertainment platform supporting crypto assets");
+    expect(html).not.toContain("— Shuffle New Player Bonus");
+    expect(html).not.toContain("— BetFury New Player Bonus");
+    expect(html).not.toContain("— Rainbet New Player Bonus");
     expect(html).not.toContain("BC.GAME New Player Bonus");
     },
     30000,

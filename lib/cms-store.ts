@@ -6,6 +6,11 @@
  */
 import type { D1Like } from "./d1";
 import type { BrandLinks, SponsorImage, UpdateLogEntry } from "./cms-articles";
+import {
+  TOP5_COVER_MANIFEST,
+  TOP5_COVER_MANIFEST_BLACKGOLD,
+  resolveTop5CoverImageUrl,
+} from "./featured-covers";
 
 export interface CmsArticleRow {
   /** 索引签名：归一化行须可作为 Record<string, unknown> 传给通用分页/响应 helper。 */
@@ -311,6 +316,8 @@ export interface FeaturedArticleCard {
   summary: string;
   date: string;
   category: string;
+  /** 文章 featured_image（封面）；无图为空串时为 null。 */
+  imageUrl: string | null;
 }
 
 /** 按 slug 去重（保留首次出现顺序）：同一篇文章在首页只出现一次。 */
@@ -343,8 +350,61 @@ export async function getFeaturedArticleCards(
       summary: translation?.meta_description ?? "",
       date: article.publish_at?.slice(0, 10) ?? "",
       category: article.category,
+      // Top-5 封面多语言（黑金系）：黑金变体 → 紫系变体 → 原 featured_image。
+      imageUrl: resolveTop5CoverImageUrl(
+        article.slug,
+        locale,
+        article.featured_image && article.featured_image.trim() !== ""
+          ? article.featured_image.trim()
+          : null,
+        TOP5_COVER_MANIFEST_BLACKGOLD,
+        TOP5_COVER_MANIFEST,
+      ),
     });
     if (cards.length >= limit) break;
+  }
+  return dedupeBySlug(cards);
+}
+
+/**
+ * 按 slug 列表取已发布文章卡片（B3 置顶换文 2026-12-02：静态例外文章
+ * 按 slug 直取，不受 publish_at 倒序窗口限制——老文章不会被新文章
+ * 挤出静态区。生产实测：2026-12-02 起 top-4 倒序窗口已全是 16 篇
+ * 新评测，3 篇 top-5 与 3 篇置顶评测都不在窗口内，只靠倒序取数
+ * 静态区会变空）。
+ * 口径与 getFeaturedArticleCards 一致：只读 published 行，未发布/
+ * 不存在/无已发布翻译（无标题）的行跳过，不用 slug 充数；返回顺序
+ * 即传入的 slug 顺序（调用方按静态集顺序传）。
+ */
+export async function getFeaturedArticleCardsBySlugs(
+  db: D1Like,
+  locale: string,
+  slugs: readonly string[],
+): Promise<FeaturedArticleCard[]> {
+  const cards: FeaturedArticleCard[] = [];
+  for (const slug of slugs) {
+    const pub = await getPublishedCmsArticleBySlug(db, slug, locale);
+    if (!pub) continue;
+    const title = pub.translation?.h1 || pub.translation?.seo_title || "";
+    if (!title) continue;
+    cards.push({
+      slug: pub.article.slug,
+      title,
+      summary: pub.translation?.meta_description ?? "",
+      date: pub.article.publish_at?.slice(0, 10) ?? "",
+      category: pub.article.category,
+      // Top-5 封面多语言（黑金系）：黑金变体 → 紫系变体 → 原 featured_image。
+      // 首页资讯精选静态区（三篇 Top-5）走此函数取数。
+      imageUrl: resolveTop5CoverImageUrl(
+        pub.article.slug,
+        locale,
+        pub.article.featured_image && pub.article.featured_image.trim() !== ""
+          ? pub.article.featured_image.trim()
+          : null,
+        TOP5_COVER_MANIFEST_BLACKGOLD,
+        TOP5_COVER_MANIFEST,
+      ),
+    });
   }
   return dedupeBySlug(cards);
 }

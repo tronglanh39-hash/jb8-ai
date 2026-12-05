@@ -6,6 +6,7 @@
  */
 import { guard, ok, fail, parseBody, newId, nowIso, audit } from "../../_lib";
 import { parseImportBody, type ImportDraft } from "@/lib/cms-articles";
+import { getArticleCategorySlugsForValidation } from "@/lib/cms-categories";
 import { isMissingColumnError } from "../_fields";
 
 export const dynamic = "force-dynamic";
@@ -106,13 +107,15 @@ async function insertDraft(
 }
 
 export async function POST(req: Request) {
-  const g = await guard("articles");
+  const g = await guard("articles", "write");
   if ("res" in g) return g.res;
   const body = await parseBody(req);
   if (!body) return fail("VALIDATION", "请求体须为 JSON 对象", 400);
-  const { drafts, errors } = parseImportBody(body);
-  if (drafts.length === 0) return fail("VALIDATION", errors.join("；") || "导入内容为空", 400);
   const { db, user } = g;
+  // 导入样稿的分类允许值读 DB 频道，旧库/无库时回退旧 CMS_CATEGORIES。
+  const allowedCategories = await getArticleCategorySlugsForValidation(db);
+  const { drafts, errors } = parseImportBody(body, allowedCategories);
+  if (drafts.length === 0) return fail("VALIDATION", errors.join("；") || "导入内容为空", 400);
   const created: Array<{ id: string; slug: string; locales: string[] }> = [];
   const failed: Array<{ slug: string; error: string }> = [];
   for (const draft of drafts) {

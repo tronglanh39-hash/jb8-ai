@@ -27,6 +27,32 @@ export type Locale = (typeof LOCALES)[number];
 export const DEFAULT_LOCALE: Locale = 'zh-CN';
 
 /**
+ * 非法语言段的重定向目标（2026-12-05 行情统一修复 E，2026-12-05 全局兜底
+ * 跟进推广）。裸 /explorer 会被 [locale] 段捕获为 locale="explorer"：
+ * 按原规则应跳到 /zh-CN 首页，但用户/爬虫要的是浏览器页，故对已知顶级
+ * 路由名保留路径跳到 /<默认语言>/<路由>；其余非法语言仍跳默认语言首页。
+ * 覆盖全部有首页的顶级 slug（account、apps、articles、brand、evaluation、
+ * explorer、globe、login、search）；community 不在其中——正在按架构调整
+ * 令下架，裸 /community 仍跳首页；无首页的 category/sites/legal/platform/
+ * news 同样跳首页（跳到对应路径会 404）。
+ */
+const TOP_LEVEL_ROUTES = new Set([
+  "account",
+  "apps",
+  "articles",
+  "brand",
+  "evaluation",
+  "explorer",
+  "globe",
+  "login",
+  "search",
+]);
+
+export function invalidLocaleRedirectTarget(raw: string): string {
+  return TOP_LEVEL_ROUTES.has(raw) ? `/${DEFAULT_LOCALE}/${raw}` : `/${DEFAULT_LOCALE}`;
+}
+
+/**
  * 语言切换器配置（P1 L-4：唯一来源，Header 与各处共用）。
  * - label 为该语言的自称（native name），切换器下拉逐行展示
  *   国旗 + 自称，不再是只有国旗的九宫格。
@@ -51,6 +77,15 @@ export const LANGUAGES = [
 /** 语言自称（切换器下拉 / 帖子语言徽标共用；未知语言回退代码本身）。 */
 export function languageLabel(code: string): string {
   return LANGUAGES.find((l) => l.code === code)?.label ?? code;
+}
+
+/**
+ * CJK 语言（zh-CN / zh-TW / ja / ko）：括号等标点用全角；其余语言用半角。
+ * 2026-12-04 社区页 “Current language（English）” 全角括号修复：括号样式
+ * 按页面语言走，不再写死全角（非 CJK 页也用全角括号是错的）。
+ */
+export function isCjkLocale(code: string): boolean {
+  return code === "zh-CN" || code === "zh-TW" || code === "ja" || code === "ko";
 }
 
 /**

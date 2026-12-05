@@ -10,7 +10,7 @@ import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { getDb, type D1Like } from "@/lib/d1";
 import { getSessionUser as getAdminSessionUser, SESSION_COOKIE } from "@/lib/auth";
-import { getSessionUser as getCommunitySessionUser } from "@/lib/community";
+import { getSessionUser as getCommunitySessionUser } from "@/lib/user-auth";
 import { writeAudit } from "@/lib/audit";
 import {
   countRecentUploads,

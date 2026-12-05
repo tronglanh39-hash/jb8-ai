@@ -5,6 +5,9 @@
  * （2026-11-30 已核实）+ 报告 `docs/LOGO_REPLACEMENT_INVENTORY_20261130.md`。
  * 43 slug 与线上 D1 在营 43 家一一对应（缺失 0、冗余 0，无 GMGN）。
  * 状态（2026-11-30 Logo 重制轮 + 浏览器下载整合后）：ready 40 / text_chip 3 / quality_insufficient 0 / restricted 0。
+ * 2026-12-03 视觉修复打包 lane：OKX 接到官方黑字标（Wikimedia Commons
+ * File:OKX logo.svg，PD textlogo），翻为 ready——现为 ready 41 / text_chip 2
+ *（rollbit：官方博客图仅 113×32 低于验收线；paradex：Media Kit 禁用于自有产品）。
  *
  * 接线方式：D1 `platforms.logo_path` 不动（仍指向旧 `/platforms/{slug}.svg`），
  * 渲染处用 `resolveLogoPath(slug, logoPath)` 查本清单——清单内 `ready` 的品牌
@@ -103,6 +106,7 @@ export const LOGO_MANIFEST: Readonly<Record<string, LogoManifestEntry>> = {
   lighter: { slug: "lighter", width: 276, height: 500, luminance: 255, luminanceClass: "white", background: "transparent", surface: "dark", status: "ready", note: "仅白色 L 形图标，无字标，需深色底" },
   metamask: { slug: "metamask", width: 900, height: 123, luminance: 0, luminanceClass: "dark", background: "transparent", surface: "light", status: "ready", note: "官方 Logo Pack 黑色 lockup，浅色底用" },
   mexc: { slug: "mexc", width: 518, height: 96, luminance: 30, luminanceClass: "dark", background: "transparent", surface: "light", status: "ready", note: "官方 Brand Hub WebP 518×96 光栅原生放置，浅色底用" },
+  okx: { slug: "okx", width: 916, height: 269, luminance: 0, luminanceClass: "dark", background: "transparent", surface: "light", status: "ready", note: "官方黑字标（方 O + OKX）：Wikimedia Commons File:OKX logo.svg（PD textlogo，Credit okx.com/web3，Artist OKX，558×157）；2026-12-03 视觉修复打包 lane 渲染验证（黑字透明底，全不透明像素亮度 0），黑字需白瓷砖；按 alpha bbox + 8px 留白裁为 916×269，四角 alpha 全 0" },
   pancakeswap: { slug: "pancakeswap", width: 900, height: 170, luminance: 216, luminanceClass: "white", background: "transparent", surface: "dark", status: "ready", note: "官方新锁形：Pancake 官网 CDN assets.pancakeswap.finance/web/homepage-v4/ nav-logo-mark.svg（新兔子头）+ footer-logo-wordmark.svg（白字）拼合；public/platforms/pancakeswap.png 900×170，亮度 215.8，白字需深色底；旧 JB8 二次设计 SVG 已归档 docs/archive/pancakeswap-jb8-secondary-20261129.svg" },
   phemex: { slug: "phemex", width: 900, height: 208, luminance: 28, luminanceClass: "dark", background: "transparent", surface: "light", status: "ready", note: "官方 SVG 黑色 lockup，浅色底用" },
   rainbet: { slug: "rainbet", width: 900, height: 305, luminance: 255, luminanceClass: "white", background: "transparent", surface: "dark", status: "ready", note: "白色手写体字标，需深色底" },
@@ -114,9 +118,8 @@ export const LOGO_MANIFEST: Readonly<Record<string, LogoManifestEntry>> = {
   tokenpocket: { slug: "tokenpocket", width: 900, height: 118, luminance: 65, luminanceClass: "color", background: "transparent", surface: "light", status: "ready", note: "官方 PNG 光栅等比缩小渲染，浅色底用" },
   uniswap: { slug: "uniswap", width: 900, height: 219, luminance: 0, luminanceClass: "dark", background: "transparent", surface: "light", status: "ready", note: "官方品牌包黑色 lockup，浅色底用" },
   upbit: { slug: "upbit", width: 900, height: 192, luminance: 50, luminanceClass: "dark", background: "transparent", surface: "light", status: "ready", note: "深蓝字标，浅色底用" },
-  // ---- text_chip 3：拿不到可用官方 Logo，走纯文字 chip（品牌色底 + 系统字体品牌名，不装成官方标） ----
-  okx: { slug: "okx", width: 160, height: 48, luminance: 255, luminanceClass: "white", background: "transparent", surface: "dark", status: "text_chip", chipBg: "#FFFFFF", chipFg: "#000000", note: "高清交易所版 lockup 官方与授权渠道均不存在（OKX CDN 目录、九家评测站、Wikimedia 均无；钱包版 SVG 依决定不用）；走纯文字 chip（白底黑字，OKX 品牌为黑白）；旧文件 160×48 仅作核对基准（与旧包 sha256 一致，非重制成果）；width/height 等为旧文件档案值" },
-  rollbit: { slug: "rollbit", width: 415, height: 102, luminance: 95, luminanceClass: "dark", background: "baked-dark", surface: "dark", status: "text_chip", chipBg: "#FFFC39", chipFg: "#000000", note: "官方博客 PNG 仅 113×32（低于验收线）；rollbit.com 451 地区屏蔽，站内 SVG 待浏览器下载；2026-11-30 云端浏览器下载失败：rollbit.com 卡 Cloudflare Turnstile，5 次验证点击全部重置，未取到文件，不再从云端出口重试；过渡走纯文字 chip（黄色底黑字，黄 #FFFC39 采自官方博客 logo 的 O 标实测色）；下载到站内 SVG 后翻为 ready；width/height 等为旧文件档案值" },
+  // ---- text_chip 2：拿不到可用官方 Logo，走纯文字 chip（品牌色底 + 系统字体品牌名，不装成官方标） ----
+  rollbit: { slug: "rollbit", width: 415, height: 102, luminance: 95, luminanceClass: "dark", background: "baked-dark", surface: "dark", status: "text_chip", chipBg: "#FFFC39", chipFg: "#000000", note: "官方博客 PNG 仅 113×32（低于验收线）；rollbit.com 451 地区屏蔽，站内 SVG 待浏览器下载；2026-11-30 云端浏览器下载失败：rollbit.com 卡 Cloudflare Turnstile，5 次验证点击全部重置，未取到文件，不再从云端出口重试；2026-12-03 视觉修复打包 lane 复核：rollbit.com 仍 451，官方博客 Logo-1.png 仍 113×32，维持 text_chip；过渡走纯文字 chip（黄色底黑字，黄 #FFFC39 采自官方博客 logo 的 O 标实测色）；下载到站内 SVG 后翻为 ready；width/height 等为旧文件档案值" },
   paradex: { slug: "paradex", width: 900, height: 123, luminance: 0, luminanceClass: "dark", background: "transparent", surface: "light", status: "text_chip", chipBg: "#FFFFFF", chipFg: "#000000", note: "官方 Media Kit 条款禁止将素材用于自有产品；依决定 P1 只留纯文字品牌名（白底黑字；存档 SVG 为单色黑标），绝不用存档 SVG；不擅自联系 marketing@paradex.trade；width/height 等为旧文件档案值" },
 };
 

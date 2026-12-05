@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
  * 两者均仿照 POST 的校验（1–2000 字）与审计写法。
  */
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const g = await guard("platforms");
+  const g = await guard("platforms", "write");
   if ("res" in g) return g.res;
   const { id } = await params;
   const review = await g.db
@@ -57,7 +57,7 @@ async function latestAdminReply(db: Guard["db"], reviewId: string) {
 }
 
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const g = await guard("platforms");
+  const g = await guard("platforms", "write");
   if ("res" in g) return g.res;
   const { id } = await params;
   const review = await g.db
@@ -91,7 +91,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
 }
 
 export async function DELETE(req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const g = await guard("platforms");
+  const g = await guard("platforms", "write");
   if ("res" in g) return g.res;
   const { id } = await params;
   const review = await g.db

@@ -26,7 +26,7 @@ function jsonResponse(body: unknown, status = 200): Response {
 }
 
 describe("lazyPerCoin 分层取价（首页批量取数专用）", () => {
-  it("批量源全覆盖时不问 Kraken / CoinPaprika，整批 3 次子请求", async () => {
+  it("批量源全覆盖时不问 Kraken / CoinPaprika，整批 2 次子请求", async () => {
     const seen: string[] = [];
     vi.stubGlobal(
       "fetch",
@@ -34,14 +34,6 @@ describe("lazyPerCoin 分层取价（首页批量取数专用）", () => {
         seen.push(url);
         if (url.includes("coingecko")) {
           return jsonResponse({ bitcoin: { usd: 60000, usd_24h_change: 1 }, ethereum: { usd: 3000, usd_24h_change: 2 } });
-        }
-        if (url.includes("coinlore")) {
-          return jsonResponse({
-            data: [
-              { symbol: "BTC", price_usd: "60000", percent_change_24h: "1", volume24: 100 },
-              { symbol: "ETH", price_usd: "3000", percent_change_24h: "2", volume24: 200 },
-            ],
-          });
         }
         if (url.includes("binance")) {
           return jsonResponse([
@@ -57,28 +49,52 @@ describe("lazyPerCoin 分层取价（首页批量取数专用）", () => {
     expect(res.prices.ethereum?.usd).toBeCloseTo(3000);
     expect(seen.some((u) => u.includes("kraken"))).toBe(false);
     expect(seen.some((u) => u.includes("coinpaprika"))).toBe(false);
-    expect(seen).toHaveLength(3);
+    expect(seen).toHaveLength(2);
   });
 
   it("批量源缺价的币种只问 Kraken（不问已覆盖币种的逐币源），仍缺才问 CoinPaprika", async () => {
     const krakenUrls: string[] = [];
     const paprikaUrls: string[] = [];
+    // OHLC 小时线 mock：两根线——收盘时间恰为 24h 前的那根收盘价为 refClose，
+    // 当刻收盘价为 lastClose（与 tests/chains.test.ts 的 krakenOhlcResponse 同口径）。
+    const ohlcResponse = (refClose: number, lastClose: number): unknown => {
+      const nowSec = Math.floor(Date.now() / 1000);
+      const target = nowSec - 24 * 3600;
+      const candleAt = (closeTime: number, close: number): [number, string, string, string, string, string, string, number] => [
+        closeTime - 3600,
+        String(close),
+        String(close),
+        String(close),
+        String(close),
+        "0",
+        "0",
+        0,
+      ];
+      return {
+        error: [],
+        result: {
+          XXBTZUSD: [candleAt(target, refClose), candleAt(nowSec, lastClose)],
+          last: nowSec,
+        },
+      };
+    };
     vi.stubGlobal(
       "fetch",
       vi.fn(async (url: string) => {
         if (url.includes("coingecko")) {
           return jsonResponse({ bitcoin: { usd: 60000, usd_24h_change: 1 } });
         }
-        if (url.includes("coinlore")) {
-          return jsonResponse({ data: [{ symbol: "BTC", price_usd: "60000", percent_change_24h: "1", volume24: 100 }] });
-        }
         if (url.includes("binance")) {
           return jsonResponse([{ symbol: "BTCUSDT", lastPrice: "60000", priceChangePercent: "1", quoteVolume: "300" }]);
         }
         if (url.includes("kraken")) {
           krakenUrls.push(url);
-          // ETH 有价；SOL 模拟 Kraken 缺价（走 Paprika 补位分支）。
-          if (url.includes("SOLUSD")) throw new Error("kraken no SOL");
+          if (url.includes("OHLC")) {
+            // ETH/SOL 均为 Live Prices 6 币，OHLC 仍取：24h 前基准 2900，最新 3000。
+            return jsonResponse(ohlcResponse(2900, 3000));
+          }
+          // 2026-12-04 预算修复：Ticker 一次批量问 ETHUSD+SOLUSD；响应只含
+          // ETH 行（SOL 模拟 Kraken 缺价，走 Paprika 补位分支）。
           return jsonResponse({ error: [], result: { ETHUSD: { c: ["3000", "1"], o: "2900" } } });
         }
         if (url.includes("coinpaprika")) {
@@ -93,11 +109,16 @@ describe("lazyPerCoin 分层取价（首页批量取数专用）", () => {
     expect(res.prices.bitcoin?.usd).toBeCloseTo(60000);
     expect(res.prices.ethereum?.usd).toBeCloseTo(3000);
     expect(res.sources.ethereum).toBe("kraken");
+    // ETH 为 Live Prices 6 币，Kraken OHLC 仍取，涨跌幅 = (3000-2900)/2900。
+    expect(res.prices.ethereum?.change24h).toBeCloseTo((100 / 2900) * 100, 4);
     expect(res.prices.solana?.usd).toBeCloseTo(150);
     expect(res.sources.solana).toBe("coinpaprika");
     // Kraken 只被问了缺价币种（ETHUSD、SOLUSD），已覆盖的 BTC 不问；
-    // Paprika 只被问了 Kraken 也缺价的 sol-solana。
-    expect(krakenUrls).toHaveLength(2);
+    // 2026-12-04 预算修复：Ticker 一次批量（1 次出 ETH+SOL 两币价），
+    // OHLC 只取 Live Prices 6 币（ETH 与 SOL 均在其中，各 1 次）。
+    expect(krakenUrls).toHaveLength(3);
+    expect(krakenUrls.filter((u) => u.includes("Ticker")).length).toBe(1);
+    expect(krakenUrls.filter((u) => u.includes("OHLC")).length).toBe(2);
     expect(krakenUrls.some((u) => u.includes("ETHUSD"))).toBe(true);
     expect(krakenUrls.some((u) => u.includes("SOLUSD"))).toBe(true);
     expect(krakenUrls.some((u) => u.includes("XBTUSD"))).toBe(false);
@@ -140,12 +161,10 @@ describe("首页取数模式总扇出（21 高度 + 6 区块 + 1 批报价）", 
     const metas = Object.values(CHAIN_METAS);
     const uniqueIds = [...new Set(metas.map((m) => m.coingeckoId))];
     const geckoObj: Record<string, { usd: number; usd_24h_change: number }> = {};
-    const loreRows: { symbol: string; price_usd: string; percent_change_24h: string; volume24: number }[] = [];
     const binanceRows: { symbol: string; lastPrice: string; priceChangePercent: string; quoteVolume: string }[] = [];
     for (const id of uniqueIds) {
       const meta = metas.find((m) => m.coingeckoId === id)!;
       geckoObj[id] = { usd: 100, usd_24h_change: 1 };
-      loreRows.push({ symbol: meta.symbol, price_usd: "100", percent_change_24h: "1", volume24: 100 });
       binanceRows.push({ symbol: meta.binanceSymbol, lastPrice: "100", priceChangePercent: "1", quoteVolume: "100" });
     }
     vi.stubGlobal(
@@ -193,7 +212,6 @@ describe("首页取数模式总扇出（21 高度 + 6 区块 + 1 批报价）", 
         if (url.includes("cosmos")) return jsonResponse({ block: { header: { height: "123" } } });
         if (url.includes("blockcypher")) return jsonResponse({ height: 123 });
         if (url.includes("coingecko")) return jsonResponse(geckoObj);
-        if (url.includes("coinlore")) return jsonResponse({ data: loreRows });
         if (url.includes("binance")) return jsonResponse(binanceRows);
         throw new Error(`unexpected fetch: ${url}`);
       }),
@@ -231,7 +249,7 @@ describe("首页取数模式总扇出（21 高度 + 6 区块 + 1 批报价）", 
     expect(uniqueIds.every((id) => prices.prices[id] !== null)).toBe(true);
 
     // 高度约 25 次（BTC 一轮 3 路、TRON/DOGE 各 2 路、其余 1 路）+
-    // 区块 6 次 + 报价 3 次（批量源全覆盖，逐币源不问）= 约 34 次。
+    // 区块 6 次 + 报价 2 次（批量源全覆盖，逐币源不问）= 约 33 次。
     expect(calls.length).toBeLessThanOrEqual(40);
   });
 });

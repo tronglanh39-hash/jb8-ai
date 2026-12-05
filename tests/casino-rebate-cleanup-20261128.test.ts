@@ -23,6 +23,12 @@ const CASINOS = [
   "sportsbet", "stake", "thrill",
 ];
 const HIT = ["duelbits", "fortunejack", "gamdom", "rollbit", "sportsbet"];
+/** Q1 一致性断言豁免的 9 家 Betting 平台（与 f-group-expansion 同款清单）：
+ * 种子 FAQ 已由迁移 083/084 改成专属描述，migration-013 翻译行仍是旧模板句——
+ * 有意不一致，migration-013 是历史文件不改。仅豁免本文件 Q1 一致性断言的等值比对。 */
+const Q1_BETTING_EXEMPT = [
+  "bc-game", "betfury", "betpanda", "rainbet", "roobet", "shuffle", "thrill", "stake", "cloudbet",
+];
 const Q4_SLUGS = CASINOS.filter((s) => s !== "dexsport");
 const FUNWEB = ["missav", "pornhub", "xvideos", "xnxx", "xhamster", "eslive", "nordvpn", "surfshark"];
 
@@ -443,7 +449,7 @@ describe("赌场返佣清理 migration-034 / 内容丰富 migration-035（内存
     }
   });
 
-  it("Q1 答案与介绍译文一致（J 组同款规则，非 zh-CN 语言，15 家全量；缺翻译行时回退基表介绍）", () => {
+  it("Q1 答案与介绍译文一致（J 组同款规则，非 zh-CN 语言；9 家 Betting 平台豁免等值比对——种子 FAQ 已由迁移 083/084 接管，migration-013 为历史文件；缺翻译行时回退基表介绍）", () => {
     for (const slug of CASINOS) {
       for (const loc of LOCALES.filter((l) => l !== "zh-CN")) {
         const faq = db
@@ -460,6 +466,8 @@ describe("赌场返佣清理 migration-034 / 内容丰富 migration-035（内存
           (db.prepare("SELECT description FROM platforms WHERE slug = ?").get(slug) as { description: string })
             .description;
         expect(faq?.answer, `${slug}/${loc} Q1`).toBeTruthy();
+        // 豁免：9 家 Betting 平台只验答案非空，不验与 migration-013 旧模板句等值。
+        if (Q1_BETTING_EXEMPT.includes(slug)) continue;
         expect(faq.answer, `${slug}/${loc} Q1`).toBe(desc);
       }
     }

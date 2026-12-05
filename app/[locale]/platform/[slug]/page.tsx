@@ -1,7 +1,6 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { headers } from "next/headers";
 import { RatingStars } from "@/components/RatingStars";
 import { getDb } from "@/lib/d1";
 import { applyPlatformDisplayOverrides } from "../../../api/_lib/display-overrides";
@@ -9,15 +8,16 @@ import { countParts, fmt, getPlatformCardStrings } from "@/lib/apps-strings";
 import { getLogoDims } from "@/lib/logo-dims";
 import { logoNeedsLightChip, logoNeedsTextChip, resolveLogoPath } from "@/lib/logo-manifest";
 import LogoTextChip from "@/components/LogoTextChip";
-import { getCurrentUser } from "@/lib/user-auth";
 import { isTurnstileConfigured } from "@/lib/turnstile";
 import {
   categoryDisplayFallback,
   getCategoryDisplayMap,
 } from "@/lib/categories";
 import { getPlatform, getPlatforms } from "@/lib/content";
-import { brandTitle, pageSeo } from "@/lib/seo";
-import { getDictionary, type Dictionary } from "@/lib/i18n";
+import { SITE_URL, brandTitle, pageSeo } from "@/lib/seo";
+import { productJsonLd } from "@/lib/page-jsonld";
+import { getDictionary, LOCALES, type Dictionary } from "@/lib/i18n";
+import { PLATFORMS } from "@/lib/data/platforms";
 import { getEffectiveRating, getRatingDistribution } from "@/lib/ratings";
 import {
   getPublishedDetail,
@@ -26,6 +26,7 @@ import {
   type EvaluationRankingRow,
 } from "@/lib/evaluation";
 import { listPublishedUpdates } from "@/lib/evaluation-updates";
+import { listPublishedMajorEvents } from "@/lib/platform-events";
 import {
   getBrandHistory,
   getHistoryModule,
@@ -43,17 +44,18 @@ import { getDetailSectionsForPlatform } from "@/lib/detail-sections";
 import {
   buildAboutQa,
   buildBonusFacts,
-  buildOfficialLinks,
-  buildPlatformFacts,
-  checkExternalLink,
-  getPlatformFactsMeta,
+  isVisibleDetailSection,
+  visibleAboutQa,
+  visibleBonusFacts,
+  visibleFaqs,
 } from "@/lib/detail-sections";
 import { getPlatformSubcategories, type FunWebSubcategory } from "@/lib/fun-web-subcategories";
 import { getPlatformReviewSummary, listPlatformReviews } from "@/lib/reviews";
 import ReviewSection, { type ReviewLabels } from "./ReviewSection";
 import TrackOutbound from "./TrackOutbound";
 import EvaluationArticle from "@/components/evaluation/EvaluationArticle";
-import BrandUpdatesFeed from "@/components/evaluation/BrandUpdatesFeed";
+import PlatformUpdatesSection from "@/components/evaluation/PlatformUpdatesSection";
+import { buildPlatformUpdatesLabels } from "@/components/evaluation/platform-updates-labels";
 import BrandHistoryFeed from "@/components/evaluation/BrandHistoryFeed";
 import { buildEvaluationLabels } from "@/components/evaluation/labels";
 import { buildUpdatesLabels } from "@/components/evaluation/updates-labels";
@@ -73,11 +75,40 @@ import { asLocale } from "../../layout";
 // “平台公告”区已按用户要求替换为“奖励信息”区（设计稿 v2）；
 // platform_announcements 表保留供后续公告流复用，不在详情页渲染。
 // 详情页七区模板（新需求文档 §3.3，D 组 2026-11-27）：品牌头部、奖励、
-// 参与条件 / 操作指引 / 风险披露（本页，migration-012）、FAQ、评价、关联平台。
+// 参与条件（本页，migration-012）、FAQ、评价、关联平台。
+// 2026-12-01：操作指引 / 风险披露两区删除，不在详情页渲染。
 // 条款说明（七区之四）不另建区：对应奖励卡的 terms 字段（奖励条款文本），
 // 未知信息在条款中标注待核实；三区无内容时不渲染空区、不编造。
 
 export const revalidate = 60;
+
+// E1 跟进（2026-12-03）：与首页同因——[slug] 无 generateStaticParams 时路由为 ƒ Dynamic，
+// 预取只取到 loading.tsx 边界；且本页实测为 private/no-cache，每次导航现算 2–4 秒。
+// 41 平台 × 10 语言全部预生成后路由为静态，全量预取；revalidate=60 保留。
+// 构建时无 D1，用种子 PLATFORMS 枚举（41 家 active；生产在线 49 家，差额为
+// 注册表外的 8 家趣站）；未列入的 slug 仍按请求渲染
+// （dynamicParams 默认 true）。CoinEx 已关闭、Sportsbet.io 已下架，生产均
+// 返回真 404，不预生成（否则上线后 60 秒内会短暂返回 200）；其余 slug 构建时读种子数据预渲染，
+// 上线后 60 秒内重验证为准。
+// 部署 #6 回滚修复（2026-12-03 17:5x）：generateStaticParams 已临时停用，
+// 原因：GSP 预渲染 + Suspense 内 headers()/cookies() 的动态洞模式在
+// Cloudflare Workers 运行时整页 500（flight 报 DYNAMIC_SERVER_USAGE，
+// /en/platform/binance 等 420 路全 500；e1caf683 无 GSP 时详情页 ƒ Dynamic
+// 正常 200）。停用后路由恢复 ƒ Dynamic、详情页按请求渲染。
+// GSP 根治（2026-12-03，lane gsp-root-fix）：动态洞已根除——pageUrl 改
+// 静态站址 SITE_URL（不再读 headers()）、会话改客户端 fetch /api/auth/me
+//（服务端不再读 cookies()，见 ReviewSection.tsx），渲染路径不再含任何
+// 动态 API 调用，GSP 恢复。
+// 详情页 headers() 根治（2026-12-03，lane detail-headers-root-fix）：
+// GSP lane 漏掉的最后一处——AdSlot slot G 经 getAdForSlot → requestDevice()
+// 读 headers()。try/catch 吞错挡不住：8dd336da 生产验证详情页 6/6 500
+//（Page changed from static to dynamic at runtime, reason: headers）。
+// 已根除：getAdForSlot 不再调 requestDevice()（函数已删，lib/content.ts
+// 不再引入 next/headers），device 未指定即不过滤设备；slot G 本就无投放。
+export async function generateStaticParams() {
+  const slugs = PLATFORMS.filter((p) => p.active).map((p) => p.slug);
+  return LOCALES.flatMap((locale) => slugs.map((slug) => ({ locale, slug })));
+}
 
 /** 平台详情元数据（P0-1）：标题取平台名（本地化），描述取平台独立简介
  *（description 优先，缺失时才用 tagline，截断 160 字）；P0 遗留 3：
@@ -152,7 +183,7 @@ export default async function PlatformPage({
   const cardStrings = getPlatformCardStrings(dict as unknown as Dictionary);
   const platformViews = (platform as { views?: number }).views ?? 0;
   const platformHotness = (platform as { hotness?: number }).hotness ?? 0;
-  const [effective, distribution, initialReviews, faqs, reward, detailSections, subcategories, relatedRewardSummaries, sessionUser, factsMeta] = await Promise.all([
+  const [effective, distribution, initialReviews, faqs, reward, detailSections, subcategories, relatedRewardSummaries] = await Promise.all([
     db
       ? getEffectiveRating(db, platform.slug).catch(() => ({ rating: null as number | null, reviewCount: 0 }))
       : getPlatformReviewSummary(platform.slug).then((s) => ({
@@ -163,7 +194,7 @@ export default async function PlatformPage({
       ? getRatingDistribution(db, platform.slug).catch(() => ({ 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 }))
       : getPlatformReviewSummary(platform.slug).then((s) => s.distribution),
     listPlatformReviews(platform.slug, 20),
-    // FAQ：按当前语言读 platform_faqs 表（当前语言 → en；都没有 → 空数组 → 本地化空状态）。
+    // FAQ：按当前语言读 platform_faqs 表（当前语言 → en；都没有 → 空数组 → 整区不渲染）。
     db ? getPlatformFaqs(db, platform.slug, locale).catch(() => []) : Promise.resolve([]),
     // 奖励信息：按当前语言读 platform_rewards 表（当前语言 → en；都没有 → null → 本地化空状态）。
     db ? getPlatformReward(db, platform.slug, locale).catch(() => null) : Promise.resolve(null),
@@ -182,11 +213,6 @@ export default async function PlatformPage({
           () => new Map<string, { title: string; badge: string }>(),
         )
       : Promise.resolve(new Map<string, { title: string; badge: string }>()),
-    // 前台登录态（P1 A-5）：评论须登录；读会话失败按未登录处理，绝不让页面 500。
-    db ? getCurrentUser(db).catch(() => null) : Promise.resolve(null),
-    // W-C 事实区元数据：platforms.updated_at + backup_url（现有列，见
-    // lib/detail-sections.ts getPlatformFactsMeta；查不到按缺失处理）。
-    db ? getPlatformFactsMeta(db, platform.slug).catch(() => null) : Promise.resolve(null),
   ]);
   // 六维评测文章（D11：有已发布评测的品牌渲染文章区；无评测不渲染，不留占位）。
   const evalModule: "betting" | "cex" | "dex" | null =
@@ -200,22 +226,35 @@ export default async function PlatformPage({
   const [evalDetail, evalRanking]: [EvaluationBrandDetail | null, EvaluationRankingRow[]] =
     evalModule && db
       ? await Promise.all([
-          getPublishedDetail(db, evalModule, platform.slug).catch(() => null),
+          getPublishedDetail(db, evalModule, platform.slug, locale).catch(() => null),
           listPublishedRanking(db, evalModule).catch(() => []),
         ])
       : [null, []];
   const evalLabels = buildEvaluationLabels((path, fallback) => t(dict, path, fallback));
-  const updatesLabels = buildUpdatesLabels((path, fallback) => t(dict, path, fallback));
-  // 分品牌动态（UPDATES_PLAN.md §6.2：服务端一次取好最近 5 条作 prop 传入；
-  // 无已发布动态时不传 updatesFeed，插槽不渲染占位）。
-  const brandUpdates =
+  // 平台动向两列（设计文档 §3.1–§3.2、§4.1）：左列重大事件与右列最新
+  // 动态并行取数，各自失败按空处理，绝不 500；首屏各 5 条 SSR 直出。
+  // 右列只对 43 家六维评测品牌有数据（evalModule 非 null 且 evalDetail
+  // 已发布），其余平台右列恒空；左列不限 43 家，任意平台可用。
+  const [brandUpdates, majorEvents] = await Promise.all([
     evalModule && db && evalDetail
-      ? await listPublishedUpdates(db, {
+      ? listPublishedUpdates(db, {
           brand: platform.slug,
           module: evalModule,
           limit: 5,
+          locale,
         }).catch(() => ({ items: [], nextCursor: null }))
-      : { items: [], nextCursor: null };
+      : Promise.resolve({ items: [], nextCursor: null }),
+    db
+      ? listPublishedMajorEvents(db, { brand: platform.slug, limit: 5, locale }).catch(() => ({
+          items: [],
+          nextCursor: null,
+        }))
+      : Promise.resolve({ items: [], nextCursor: null }),
+  ]);
+  const updatesLabels = buildUpdatesLabels((path, fallback) => t(dict, path, fallback), locale);
+  const platformUpdatesLabels = buildPlatformUpdatesLabels((path, fallback) =>
+    t(dict, path, fallback),
+  );
   // 分品牌历史评分（静态数据文件驱动；有历史记录的品牌才传 historyFeed，
   // 插槽不渲染占位；追加快照只需往数据文件加数据，UI 不用改）。
   const historyLabels = buildHistoryLabels((path, fallback) => t(dict, path, fallback));
@@ -231,8 +270,6 @@ export default async function PlatformPage({
   const historyDimensions = evalModule
     ? (getHistoryModule(latestHistorySnapshot(), evalModule)?.dimensions ?? [])
     : [];
-  const headersList = await headers();
-  const pageUrl = `https://${headersList.get("host") ?? "jb8.ai"}/${locale}/platform/${platform.slug}`;
   const reviewSummary = { average: effective.rating, count: effective.reviewCount, distribution };
   const reviewLabels: ReviewLabels = {
     title: t(dict, "reviews.title", "User reviews"),
@@ -321,11 +358,11 @@ export default async function PlatformPage({
     ? (process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? null)
     : null;
 
-  // W-C（W-3，详情页统一标准）：结构化事实 / 奖金固定字段 / 问答式 About /
-  // 官方外链。全部只用已核实字段（见 lib/detail-sections.ts 的 W-C 节）：
-  // 支持链 / 语言在 D1 中无列 → 事实行缺失；流水 / 最低存款 / 最高提现 /
-  // 适用游戏在 platform_rewards 中无结构化列 → 奖金行缺失；创始人 /
-  // 上线时间 / 费率无字段 → About 问答缺失。缺失一律写明，不编数。
+  // W-C（W-3，详情页统一标准）：奖金固定字段 / 问答式 About。
+  // 全部只用已核实字段（见 lib/detail-sections.ts 的 W-C 节）：
+  // 流水 / 最低存款 / 最高提现 /
+  // 适用游戏在 platform_rewards 中无结构化列 → 奖金行不渲染；创始人 /
+  // 上线时间 / 费率无字段 → About 问答不渲染。缺失一律不渲染，不编数。
   const eligibilitySection = detailSections.find((s) => s.section === "eligibility");
   const toDateLabel = (value: string | null | undefined): string | null => {
     if (!value) return null;
@@ -335,18 +372,8 @@ export default async function PlatformPage({
   const evalReviewDateText = evalDetail
     ? (toDateLabel(evalDetail.reviewDate) ?? evalDetail.reviewDate)
     : "";
-  const updatedLabel =
-    (reward?.verified_at ? toDateLabel(reward.verified_at) : null) ??
-    toDateLabel(factsMeta?.updatedAt ?? null);
   const verifiedLabel = reward?.verified_at ? toDateLabel(reward.verified_at) : null;
   const expiresLabel = reward?.expires_at ? toDateLabel(reward.expires_at) : null;
-  const platformFacts = buildPlatformFacts({
-    categoryName,
-    tags: (platform.tags ?? []).map((tg) => tg.name),
-    hasEligibilitySection: Boolean(eligibilitySection),
-    updatedLabel,
-    rating: effective.rating,
-  });
   const bonusFacts = reward
     ? buildBonusFacts({ isAdult: platform.isAdult, reward, expiresLabel })
     : [];
@@ -367,22 +394,52 @@ export default async function PlatformPage({
     hasEligibilitySection: Boolean(eligibilitySection),
     verifiedLabel,
   });
-  // 官方外链：官网 + 备用链接（有且不同才列出），目标原样；逐条点通只做
-  // 展示与有效性标注（HEAD + 2 秒超时，失败回落“未验证”，不阻塞渲染、
-  // 不改目标；失效回退是 W-E 的，本包不做）。
-  const officialLinks = buildOfficialLinks({
-    officialUrl: platform.officialUrl,
-    backupUrl: factsMeta?.backupUrl ?? null,
-  });
-  const linkChecks = await Promise.all(
-    officialLinks.map((l) =>
-      checkExternalLink(l.url).catch(() => ({ url: l.url, status: "unverified" as const })),
-    ),
+  // 2026-12-01 删除“暂未提供”类空字段：值为空（或本身就是占位文案）的行
+  // 整行不渲染；以后 builder 新增字段也走同一过滤，自动适用。
+  // 仍保留的行：regions 行指向参与条件区（锚点链接）、validUntil 行奖励
+  // 已结束（显示“已结束”）、About 中带链接 / 指向参与条件区 / 带奖励状态的行。
+  const visibleBonusFactsRows = visibleBonusFacts(bonusFacts);
+  const visibleAboutQaItems = visibleAboutQa(aboutQa);
+  // 风险披露（risk）与操作指引（guide）两区直接删除，不在详情页渲染；
+  // 参与条件（eligibility）保留，事实行与 About 的锚点仍指向它。
+  const visibleDetailSections = detailSections.filter((s) =>
+    isVisibleDetailSection(s.section),
   );
-  const linkStatusByUrl = new Map(linkChecks.map((c) => [c.url, c.status]));
+  const visibleFaqsList = visibleFaqs(faqs);
+
+  // P2（2026-12-01，SEO 走查）：详情页 Product + AggregateRating JSON-LD。
+  // 评分只用页上已展示的有效评分（rating null 或评价数 0 时不输出 aggregateRating）。
+  const jsonLdDesc = (platform.description || platform.tagline || "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 160);
+  const detailJsonLd = productJsonLd({
+    siteUrl: SITE_URL,
+    locale,
+    path: `/platform/${platform.slug}`,
+    name: platform.name,
+    description: jsonLdDesc || `${platform.name} — JB8.ai`,
+    rating: effective.rating,
+    reviewCount: effective.reviewCount,
+    parents: [
+      { name: t(dict, "apps.title", "Web3 App"), path: "/apps" },
+      { name: categoryName, path: `/apps/${platform.category}` },
+    ],
+  });
+
+  // GSP 根治（2026-12-03）：分享链接用静态站址 SITE_URL，不再读 headers()；
+  // 渲染路径至此无任何动态 API 调用，详情页可静态预生成。
+  const pageUrl = `${SITE_URL}/${locale}/platform/${platform.slug}`;
 
   return (
     <div className="mx-auto w-full max-w-7xl min-w-0 px-4 py-8 sm:px-6">
+      {detailJsonLd.map((node, i) => (
+        <script
+          key={i}
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(node) }}
+        />
+      ))}
       <nav aria-label={t(dict, "apps.breadcrumb", "Breadcrumb")} className="text-sm text-slate-400">
         <Link href={`/${locale}`} className="hover:text-slate-200">
           {t(dict, "nav.home", "Home")}
@@ -573,7 +630,9 @@ export default async function PlatformPage({
         </article>
       </div>
 
-      {/* 六维评测文章区（D11：评分摘要之后、平台事实之前；仅已发布评测的品牌渲染）。 */}
+      {/* 六维评测文章区（D11：评分摘要之后、平台事实之前；仅已发布评测的品牌渲染）。
+          GSP 根治：EvaluationArticle 直接渲染，pageUrl 取静态 SITE_URL，不再经
+          headers() 读数（旧 EvaluationArticleSection 包装已删除）。 */}
       {evalDetail ? (
         <EvaluationArticle
           detail={evalDetail}
@@ -584,16 +643,6 @@ export default async function PlatformPage({
           locale={locale}
           pageUrl={pageUrl}
           labels={evalLabels}
-          updatesFeed={
-            evalModule && brandUpdates.items.length > 0 ? (
-              <BrandUpdatesFeed
-                items={brandUpdates.items}
-                locale={locale}
-                labels={updatesLabels}
-                viewAllHref={`/${locale}/evaluation?module=${evalModule}&tab=updates&brand=${platform.slug}`}
-              />
-            ) : undefined
-          }
           historyFeed={
             evalModule && brandHistoryEntries.length > 0 ? (
               <BrandHistoryFeed
@@ -601,142 +650,30 @@ export default async function PlatformPage({
                 dimensions={historyDimensions}
                 labels={historyLabels}
                 badgeLabel={evalLabels.badgeLabel}
+                locale={locale}
               />
             ) : undefined
           }
         />
       ) : null}
 
-      {/* W-C（W-3）结构化事实：固定七行逐项核对，有就显示、没有就写明缺失、
-          不编数。支持链 / 语言当前 D1 无列，一律显示“未提供”（见报告 §5 补列方案）。 */}
-      <section aria-label={t(dict, "platform.factsTitle", "Platform facts")} data-testid="platform-facts" className="mt-12">
-        <h2 className="text-xl font-semibold text-slate-100">
-          {t(dict, "platform.factsTitle", "Platform facts")}
-        </h2>
-        <dl className="card mt-4 flex flex-col">
-          {platformFacts.map((row) => {
-            const labelKey =
-              row.key === "category"
-                ? "platform.factsCategory"
-                : row.key === "chains"
-                  ? "platform.factsChains"
-                  : row.key === "languages"
-                    ? "platform.factsLanguages"
-                    : row.key === "regions"
-                      ? "platform.factsRegions"
-                      : row.key === "features"
-                        ? "platform.factsFeatures"
-                        : row.key === "rating"
-                          ? "platform.factsRating"
-                          : "platform.factsUpdated";
-            const labelFallback =
-              row.key === "category"
-                ? "Category"
-                : row.key === "chains"
-                  ? "Supported chains"
-                  : row.key === "languages"
-                    ? "Languages"
-                    : row.key === "regions"
-                      ? "Regional restrictions"
-                      : row.key === "features"
-                        ? "Features"
-                        : row.key === "rating"
-                          ? "Rating"
-                          : "Last updated";
-            return (
-              <div key={row.key} className="flex min-w-0 flex-col gap-1 border-b border-slate-700/50 py-3 last:border-b-0">
-                <dt className="text-sm text-slate-400">{t(dict, labelKey, labelFallback)}</dt>
-                <dd className="min-w-0 text-base leading-relaxed text-slate-200">
-                  {row.key === "rating" ? (
-                    row.value !== null ? (
-                      <span>
-                        {row.value}
-                        <span className="text-slate-400">
-                          {" · "}
-                          {effective.reviewCount}{" "}
-                          {t(dict, "reviews.count", "Valid reviews")}
-                        </span>
-                      </span>
-                    ) : (
-                      <span className="text-slate-400">{cardStrings.noRating}</span>
-                    )
-                  ) : row.key === "regions" && row.pointsToEligibility ? (
-                    <a href="#detail-eligibility" className="inline-flex min-h-[44px] items-center text-[#7cc4ff] hover:underline">
-                      {t(dict, "platform.factsRegionsSeeEligibility", "See the eligibility section below")}
-                    </a>
-                  ) : Array.isArray(row.value) ? (
-                    <span className="flex flex-wrap gap-1.5">
-                      {row.value.map((v) => (
-                        <span key={v} className="inline-flex items-center rounded-full border border-slate-600/60 bg-slate-700/40 px-2.5 py-1 text-sm text-slate-200">
-                          {v}
-                        </span>
-                      ))}
-                    </span>
-                  ) : row.value ? (
-                    <span className="break-words">{row.value}</span>
-                  ) : (
-                    <span className="text-slate-400">
-                      {t(dict, "platform.factMissing", "Not provided yet")}
-                    </span>
-                  )}
-                </dd>
-              </div>
-            );
-          })}
-        </dl>
-      </section>
-
-      {/* W-C（W-3）官方外链：官网 + 备用链接，目标原样；逐条点通只做有效性
-          标注（可访问 / 未能连通 / 未验证），不改目标、不走 Affiliate 跳转。 */}
-      {officialLinks.length > 0 ? (
-        <section aria-label={t(dict, "platform.linksTitle", "Official links")} data-testid="official-links" className="mt-12">
-          <h2 className="text-xl font-semibold text-slate-100">
-            {t(dict, "platform.linksTitle", "Official links")}
-          </h2>
-          <ul className="card mt-4 flex flex-col">
-            {officialLinks.map((l) => {
-              const status = linkStatusByUrl.get(l.url) ?? "unverified";
-              return (
-                <li key={l.url} className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-slate-700/50 py-2 last:border-b-0">
-                  <TrackOutbound
-                    slug={platform.slug}
-                    href={l.url}
-                    className="inline-flex min-h-[44px] min-w-0 items-center break-all text-base text-[#7cc4ff] hover:underline"
-                  >
-                    {l.kind === "backup"
-                      ? t(dict, "platform.linksBackup", "Alternate official link")
-                      : t(dict, "platform.linksOfficial", "Official website")}
-                    {" — "}
-                    {l.host}
-                  </TrackOutbound>
-                  <span
-                    className={
-                      status === "ok"
-                        ? "inline-flex shrink-0 rounded-full bg-emerald-500/20 px-2.5 py-1 text-xs font-semibold text-emerald-300"
-                        : status === "unreachable"
-                          ? "inline-flex shrink-0 rounded-full bg-red-500/20 px-2.5 py-1 text-xs font-semibold text-red-300"
-                          : "inline-flex shrink-0 rounded-full bg-slate-500/20 px-2.5 py-1 text-xs font-semibold text-slate-300"
-                    }
-                  >
-                    {status === "ok"
-                      ? t(dict, "platform.linkOk", "Link works")
-                      : status === "unreachable"
-                        ? t(dict, "platform.linkUnreachable", "Could not connect")
-                        : t(dict, "platform.linkUnverified", "Not verified")}
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-          <p className="mt-2 text-xs leading-relaxed text-slate-400">
-            {t(
-              dict,
-              "platform.linksNote",
-              "Link status is checked when this page loads. If a link does not open, please use the official website address shown.",
-            )}
-          </p>
-        </section>
-      ) : null}
+      {/* 平台动向（2026-12-01，D1 替换）：删掉“平台事实”整段，在同一位置
+          （评测文章区之后、合规区之前）放两列新区块；两列都空时整块隐藏，
+          由 PlatformUpdatesSection 内部按空态规则决定。 */}
+      <PlatformUpdatesSection
+        brand={platform.slug}
+        locale={locale}
+        labels={updatesLabels}
+        updatesLabels={platformUpdatesLabels}
+        majorEvents={majorEvents.items}
+        majorNextCursor={majorEvents.nextCursor}
+        updates={brandUpdates.items}
+        updatesViewAllHref={
+          evalModule
+            ? `/${locale}/evaluation?module=${evalModule}&tab=updates&brand=${platform.slug}`
+            : null
+        }
+      />
 
       {/* B 组 migration-015：18+ 徽章与成人合规区以 isAdult 为准；fun-web 非成人站
           （ESLive 体育直播）显示体育直播合规提示，不加 18+。 */}
@@ -891,10 +828,11 @@ export default async function PlatformPage({
             ) : null}
             {/* W-C（W-3）奖金卡固定字段：适用人群 / 流水 / 最低存款 / 最高提现 /
                 适用游戏 / 有效期，六行固定；当前 D1 只有 expires_at 与 is_adult
-                可填，其余缺失写明、不编数（补列方案见报告 §5）。 */}
+                可填，其余缺失不渲染、六行全空则整块隐藏（补列方案见报告 §5）。 */}
+            {visibleBonusFactsRows.length > 0 ? (
             <dl data-testid="bonus-facts" aria-label={t(dict, "platform.bonusFactsTitle", "Bonus details")} className="mt-4 flex flex-col rounded-xl bg-white/40 p-3">
               <dt className="sr-only">{t(dict, "platform.bonusFactsTitle", "Bonus details")}</dt>
-              {bonusFacts.map((row) => {
+              {visibleBonusFactsRows.map((row) => {
                 const labelKey =
                   row.key === "audience"
                     ? "platform.bonusAudience"
@@ -939,6 +877,7 @@ export default async function PlatformPage({
                 );
               })}
             </dl>
+            ) : null}
             {/* 最后核验时间（按页面语言格式化），只显示日期，不显示来源域名/链接。
                 2026-11-30 用户纠正：前台绝不显示来源域名——显示第三方域名等于
                 给别家打广告；P1 A-7“显示真实域名”规则作废。source_url 只作后台
@@ -968,9 +907,9 @@ export default async function PlatformPage({
         )}
       </section>
 
-      {detailSections.length > 0 ? (
+      {visibleDetailSections.length > 0 ? (
         <>
-          {detailSections.map((s) => (
+          {visibleDetailSections.map((s) => (
             <section
               key={s.section}
               id={`detail-${s.section}`}
@@ -997,13 +936,15 @@ export default async function PlatformPage({
       ) : null}
 
       {/* W-C（W-3）问答式 About：答案只用已核实字段；创始人 / 上线时间 /
-          费率在 D1 中无字段，一律写明暂无资料、以官方为准，不编造。 */}
+          费率在 D1 中无字段，一律不渲染（2026-12-01：空答案整条隐藏，
+          全空则整区隐藏），不编造。 */}
+      {visibleAboutQaItems.length > 0 ? (
       <section aria-label={fmt(t(dict, "platform.aboutTitle", "About {name}"), { name: platform.name })} data-testid="about-qa" className="cv-below-fold mt-12">
         <h2 className="text-xl font-semibold text-slate-100">
           {fmt(t(dict, "platform.aboutTitle", "About {name}"), { name: platform.name })}
         </h2>
         <div className="card mt-4 flex flex-col gap-5">
-          {aboutQa.map((item) => {
+          {visibleAboutQaItems.map((item) => {
             const questionFallback =
               item.id === "what-is"
                 ? "What is {name}?"
@@ -1061,37 +1002,33 @@ export default async function PlatformPage({
           })}
         </div>
       </section>
+      ) : null}
 
+      {/* FAQ：答案为空或占位文案的整条隐藏；全部隐藏后整区不渲染。 */}
+      {visibleFaqsList.length > 0 ? (
       <section aria-label="FAQ" className="cv-below-fold mt-12">
         <h2 className="text-xl font-semibold text-slate-100">FAQ</h2>
-        {faqs.length > 0 ? (
-          <div className="card mt-4 flex flex-col gap-4">
-            {faqs.map((f) => (
-              <div key={f.id}>
-                <h3 className="font-semibold text-slate-100">{f.question}</h3>
-                <p className="mt-1 text-sm leading-relaxed whitespace-pre-line text-slate-400">
-                  {f.answer}
-                </p>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <div className="card mt-4">
-            <p className="text-sm text-slate-400">
-              {t(dict, "platform.noFaqs", "No FAQs yet.")}
-            </p>
-          </div>
-        )}
+        <div className="card mt-4 flex flex-col gap-4">
+          {visibleFaqsList.map((f) => (
+            <div key={f.id}>
+              <h3 className="font-semibold text-slate-100">{f.question}</h3>
+              <p className="mt-1 text-sm leading-relaxed whitespace-pre-line text-slate-400">
+                {f.answer}
+              </p>
+            </div>
+          ))}
+        </div>
       </section>
+      ) : null}
 
+      {/* 评论区：GSP 根治——登录态由 ReviewSection 客户端 fetch /api/auth/me
+          自取，服务端不再读会话（旧 ReviewSectionWithSession 包装已删除）。 */}
       <ReviewSection
         slug={platform.slug}
         locale={locale}
         initialSummary={reviewSummary}
         initialReviews={initialReviews}
         labels={reviewLabels}
-        loggedIn={Boolean(sessionUser)}
-        displayName={sessionUser?.user.display_name ?? ""}
         loginUrl={`/${locale}/login`}
         turnstileSiteKey={turnstileSiteKey}
       />

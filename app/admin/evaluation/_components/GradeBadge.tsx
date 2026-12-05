@@ -3,10 +3,12 @@
  * 单独成 .tsx 文件——JSX 不能写在 types.ts 里（会导致 next build 类型检查失败）。
  */
 import { gradeBadgeStyle } from "./types";
+import { getAdminDict, resolveAdminLocale } from "@/lib/admin-i18n";
 
 export function GradeBadge({ grade, composite }: { grade: string | null; composite: number | null }) {
+  const t = getAdminDict(resolveAdminLocale()).evaluation;
   if (!grade || composite === null) {
-    return <span className="text-sm text-zinc-500">待评分</span>;
+    return <span className="text-sm text-zinc-500">{t.unscored}</span>;
   }
   return (
     <span

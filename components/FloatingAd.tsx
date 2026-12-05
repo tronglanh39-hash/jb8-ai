@@ -3,7 +3,9 @@
  *
  * 形态（定稿 §6.1，2026-12-01 懂球帝式收紧）：懂球帝式底部固定横条，
  * 紧凑单行（图标 + 粗标题 + 灰色副标题 + 右侧药丸 CTA）+ 收起 chevron；
- * 关闭 × 为 20px 小圆徽，绝对定位在条右上角（半叠在条顶缘）。移动端
+ * 关闭 × 视觉为 20px 小圆徽，绝对定位在条右上角（半叠在条顶缘），
+ * 触摸区 44×44（2026-12-02 前端 P1：按钮盒 44px，圆徽贴其右下角，
+ * 视觉位置不变）。移动端
  * 全宽贴底、单行约 60px + 安全区；桌面端 720px 居中卡片、圆角 16px +
  * 阴影、单行 64px。标题与副标题各只一行（line-clamp-1，超长截断，
  * 与懂球帝参考一致）。深色表面（站内 #2b1b60/97 系，与 #050914 页底
@@ -115,7 +117,7 @@ export default function FloatingAd({
 
   const barStyle: CSSProperties = {
     background: BAR_BG,
-    // 安全区：env() 生效的前提是 viewport-fit=cover（app/layout.tsx 已补）；
+    // 安全区：env() 生效的前提是 viewport-fit=cover（三根布局已补）；
     // constant() 回退只覆盖 iOS 11.0–11.2，现代浏览器 env() 带 0px 兜底即可。
     paddingBottom: "env(safe-area-inset-bottom, 0px)",
     transform: entered ? "translateY(0)" : "translateY(110%)",
@@ -149,16 +151,20 @@ export default function FloatingAd({
         className="relative w-full border-t border-white/25 shadow-[0_-8px_30px_rgba(0,0,0,0.55)] md:rounded-2xl md:border md:border-white/15 md:shadow-2xl md:shadow-black/50"
         style={barStyle}
       >
-        {/* 关闭 ×（2026-12-01 懂球帝式收紧）：20px 小圆徽，绝对定位在条
-            右上角、半叠在条顶缘（-top-2.5 end-2）；与条内 CTA 纵向错开
-            （CTA 顶缘距条顶 ≥12px，× 底缘在条顶 +10px），无重叠。 */}
+        {/* 关闭 ×（2026-12-01 懂球帝式收紧）：视觉仍是 20px 小圆徽，
+            半叠在条顶缘；触摸区放大到 44×44（2026-12-02 前端 P1）——
+            按钮盒 44px，圆徽贴在其右下角（视觉位置与原来完全一致，
+            底缘在条顶 +10px）；触摸区向上/左延伸，不盖住条内收起
+            chevron（其顶缘在条顶 +8px），也不伸出视口右缘。 */}
         <button
           type="button"
           onClick={onClose}
           aria-label={strings.close}
-          className="absolute -top-2.5 end-2 z-10 flex h-5 w-5 items-center justify-center rounded-full bg-black/70 text-xs leading-none text-white ring-1 ring-white/30 shadow-lg transition hover:bg-black/90 motion-reduce:transition-none"
+          className="group absolute -top-[34px] end-2 z-10 flex h-11 w-11 items-end justify-end"
         >
-          ×
+          <span className="flex h-5 w-5 items-center justify-center rounded-full bg-black/70 text-xs leading-none text-white ring-1 ring-white/30 shadow-lg transition group-hover:bg-black/90 motion-reduce:transition-none">
+            ×
+          </span>
         </button>
         {/* 紧凑单行栅格（见 app/globals.css .floating-ad-grid）：图标 +
             文案（标题/副标题上下叠放，各一行）+ CTA + 收起 chevron；

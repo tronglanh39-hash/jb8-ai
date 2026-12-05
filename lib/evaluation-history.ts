@@ -29,6 +29,12 @@ export interface HistoryBrand {
   rank: number | null;
   reviewDate: string | null;
   dataSource: string | null;
+  /**
+   * 数据来源按语言译文（locale → 译文）；只对含中文原文的 dataSource 加，
+   * 缺某语种时回退 dataSource 原文。快照只追加不修改：新快照由生成脚本带
+   * 该字段，旧快照缺字段时行为不变。
+   */
+  dataSourceI18n?: Record<string, string> | null;
   /** 各维度分（key -> 0–100）。 */
   dims: Record<string, number>;
 }

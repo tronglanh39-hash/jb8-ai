@@ -1,7 +1,7 @@
 /** GET /api/community/levels — 等级 V1–V10 配置（阈值/名称/徽章/权益，后台可改）。 */
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/d1";
-import { getLevelConfigs, parsePerks } from "@/lib/community";
+import { getLevelConfigs, parsePerks } from "@/lib/user-points";
 
 export const dynamic = "force-dynamic";
 

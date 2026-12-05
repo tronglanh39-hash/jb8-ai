@@ -12,6 +12,7 @@ import {
   findCampaignByCreative,
   getAdStat,
   getClientIp,
+  isAdsEnabled,
   recordAdEvent,
   serveAd,
 } from "@/lib/ads";
@@ -27,6 +28,18 @@ export async function POST(request: Request) {
   // Staging 只读展示（Logo 替换轮 B 组）：不写生产 D1，直接返回未计入。
   if (isStagingServer()) {
     return NextResponse.json({ ok: true, counted: false, staging: true });
+  }
+  // 广告总开关关闭（2026-12-03 用户令）：拒绝一切曝光记事件，含显式
+  // campaignId / adId 解析的 bypass 路径；不写任何事件。
+  if (!isAdsEnabled()) {
+    return NextResponse.json({
+      ok: true,
+      counted: false,
+      deduped: false,
+      recorded: "none",
+      reason: "ads_disabled",
+      note: "广告总开关已关闭，未记录曝光。",
+    });
   }
   let body: unknown;
   try {

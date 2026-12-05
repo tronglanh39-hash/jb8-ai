@@ -12,9 +12,13 @@ const root = process.cwd();
 const read = (p: string) => fs.readFileSync(path.join(root, p), "utf8");
 
 describe("平台（需求书第4节：43家真实平台 = 30家原有 + 2026-11-27 扩容14家；GMGN 已于 2026-11-27 下线，BK8 已于 2026-11-28 下线）", () => {
-  it("平台总数=43，全部上线", () => {
+  it("平台总数=43，41 家在线（coinex 已关闭、sportsbet 已下架，D 修复 2026-12-03）", () => {
     expect(PLATFORMS).toHaveLength(43);
-    expect(PLATFORMS.filter((p) => p.active)).toHaveLength(43);
+    expect(PLATFORMS.filter((p) => p.active)).toHaveLength(41);
+    expect(PLATFORMS.filter((p) => !p.active).map((p) => p.slug).sort()).toEqual([
+      "coinex",
+      "sportsbet",
+    ]);
     const slugs = PLATFORMS.map((p) => p.slug);
     expect(new Set(slugs).size).toBe(43);
   });
@@ -89,17 +93,36 @@ describe("十种语言（第11节）", () => {
     expect(keys.length).toBeGreaterThan(0);
     const totalKeys = dicts[0] && Object.values(dicts[0]).reduce((n, s) => n + Object.keys(s).length, 0);
     expect(totalKeys).toBeGreaterThan(0);
+    // 字典允许嵌套对象（如 platform.updates.eventType，SEO lane 2026-12-02
+    // 补的 18 key）：按叶子路径比对 key 集、叶子值须为非空字符串。
+    const leafPaths = (d: unknown, prefix = ""): string[] => {
+      if (typeof d === "string") return [prefix];
+      if (d && typeof d === "object") {
+        return Object.entries(d as Record<string, unknown>).flatMap(([k, v]) =>
+          leafPaths(v, prefix ? `${prefix}.${k}` : k),
+        );
+      }
+      return [prefix];
+    };
+    const leafValues = (d: unknown): unknown[] => {
+      if (typeof d === "string") return [d];
+      if (d && typeof d === "object") {
+        return Object.values(d as Record<string, unknown>).flatMap((v) => leafValues(v));
+      }
+      return [d];
+    };
+    const basePaths = leafPaths(dicts[0]).sort();
+    expect(basePaths.length).toBeGreaterThan(0);
     for (const d of dicts) {
       expect(Object.keys(d).sort()).toEqual(keys);
-      for (const section of Object.values(d)) {
-        expect(Object.keys(section).length).toBeGreaterThan(0);
-        for (const v of Object.values(section)) {
-          expect(typeof v).toBe("string");
-          expect(v.length).toBeGreaterThan(0);
-        }
+      expect(leafPaths(d).sort()).toEqual(basePaths);
+      for (const v of leafValues(d)) {
+        expect(typeof v).toBe("string");
+        expect((v as string).length).toBeGreaterThan(0);
       }
     }
-  });
+    // 30s：10 语种字典动态 import 在并行负载下偶超默认 5s（实测 1.8s→5s+ 抖动），断言本身不变。
+  }, 30000);
 });
 
 describe("五链（第7节）", () => {
@@ -195,6 +218,9 @@ describe("品牌牌（用户 2026-11-25 决定：直接二次设计，无需等�
   it("JB8.ai 自有品牌资产齐全", () => {
     for (const f of ["logo.svg","logo-icon.svg","favicon.svg","logo-dark.svg","logo-light.svg"])
       expect(fs.existsSync(path.join(root, "public/brand", f))).toBe(true);
+    // 2026-12-04 发光款（全站 Logo）：横版 lockup + 独立图标裁切 + 动态版视频。
+    for (const f of ["logo-luminous.png","logo-icon-luminous.png","logo-luminous-animated.mp4"])
+      expect(fs.existsSync(path.join(root, "public/brand", f))).toBe(true);
   });
   it("轨道、Web3 App、详情页引用品牌牌 SVG（V3.8：旧分类页已下线，改为 /apps；Logo 替换轮 B 组：回退集中到 lib/logo-manifest.ts）", () => {
     // 渲染处统一走 resolveLogoPath（manifest 内 ready 品牌走新 PNG，其余回退原地址）
@@ -220,7 +246,11 @@ describe("品牌牌（用户 2026-11-25 决定：直接二次设计，无需等�
 describe("语言路由与健康检查（回归：vi 已下线；AD-7（2026-11-30）曾以 proxy.ts 写 <html lang>，因 OpenNext 1.20.18 中间件转换层带 Cookie 即崩溃（ab5b3674 回归：全部已登录 /api/* 500）已删除、永不再建；<html lang> 改由根布局按 Cookie > Accept-Language 判定，URL 语言由 [locale]/layout 的外层 div 与 DocumentLocale 承担；语言校验仍由 [locale]/layout.tsx 承担）", () => {
   it("[locale]/layout 对非法语言（含 vi）重定向到 /zh-CN，i18n 清单不含 vi", () => {
     const src = read("app/[locale]/layout.tsx");
-    expect(src).toContain('redirect(`/${DEFAULT_LOCALE}`)');
+    // 2026-12-05 行情统一修复 E：非法语言的重定向目标改由
+    // invalidLocaleRedirectTarget 统一算（裸顶级 slug 保留、其余回首页），
+    // 不再是写死的 redirect(`/${DEFAULT_LOCALE}`)；目标值本身由
+    // tests/market-unify.test.ts E 节断言（非法语言 → /zh-CN）。
+    expect(src).toContain("redirect(invalidLocaleRedirectTarget(raw))");
     expect(src).toContain("LOCALES");
     expect(read("lib/i18n.ts")).not.toContain('"vi"');
     // AD-7 回归底线：proxy.ts / middleware.ts 均不存在——OpenNext 1.20.18
@@ -229,7 +259,10 @@ describe("语言路由与健康检查（回归：vi 已下线；AD-7（2026-11-3
     //（2026-11-30 ab5b3674 回归）。根布局与 resolveLocale 不得再读中间件请求头。
     expect(fs.existsSync(path.join(root, "proxy.ts"))).toBe(false);
     expect(fs.existsSync(path.join(root, "middleware.ts"))).toBe(false);
-    expect(read("app/layout.tsx")).not.toContain("x-jb8-locale");
+    // 2026-12-02 lang 修复（多根布局）：顶层 app/layout.tsx 已删除，根布局现为
+    // app/[locale]/layout.tsx 与 app/(root)/layout.tsx，两处均不得读中间件请求头。
+    expect(read("app/[locale]/layout.tsx")).not.toContain("x-jb8-locale");
+    expect(read("app/(root)/layout.tsx")).not.toContain("x-jb8-locale");
     expect(read("lib/i18n.ts")).not.toContain("x-jb8-locale");
     expect(read("lib/i18n.ts")).not.toContain("headerLocale");
   });
@@ -237,8 +270,13 @@ describe("语言路由与健康检查（回归：vi 已下线；AD-7（2026-11-3
     const src = read("app/api/health/route.ts");
     expect(src).not.toContain("locales: 8");
     expect(src).toContain("LOCALES.length");
-    expect(src).toContain("PLATFORMS.length");
     expect(src).toContain("CHAIN_IDS20.length");
+    // D 修复（2026-12-03）：平台数以 D1 在线 COUNT 为准（与 /apps 的 49 一致），
+    // D1 不可用时回退注册表 active 数并在响应里注明来源；不再用 PLATFORMS.length
+    //（静态注册表 43 家含已下线的 coinex、sportsbet，缺 8 趣站）。
+    expect(src).toContain("active = 1 AND deleted_at IS NULL");
+    expect(src).toContain("platformsSource");
+    expect(src).not.toContain("PLATFORMS.length");
   });
 });
 

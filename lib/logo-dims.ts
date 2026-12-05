@@ -67,7 +67,7 @@ const PNG_BBOX: Record<string, readonly [number, number]> = {
   "lighter": [276, 500],
   "metamask": [900, 123],
   "mexc": [518, 96],
-  "okx": [160, 48],
+  "okx": [916, 269], // 2026-12-03 视觉修复打包 lane：官方黑字标 Wikimedia 渲染，alpha bbox 900×253 + 8px 留白
   "pancakeswap": [900, 170],
   "paradex": [900, 123],
   "phemex": [900, 208],

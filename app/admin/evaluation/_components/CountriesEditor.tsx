@@ -8,6 +8,7 @@ import { useState } from "react";
 import { ISO_TO_CONTINENT } from "@/lib/evaluation-continents";
 import { Btn } from "../../client";
 import type { CountryItem } from "./types";
+import { getAdminDict, resolveAdminLocale } from "@/lib/admin-i18n";
 
 export function CountriesEditor({
   title,
@@ -20,6 +21,7 @@ export function CountriesEditor({
   items: CountryItem[];
   onChange: (next: CountryItem[]) => void;
 }) {
+  const t = getAdminDict(resolveAdminLocale()).evaluation;
   const [iso, setIso] = useState("");
   const [nameZh, setNameZh] = useState("");
   const [error, setError] = useState("");
@@ -27,19 +29,19 @@ export function CountriesEditor({
   const add = () => {
     const code = iso.trim().toUpperCase();
     if (!/^[A-Z]{2}$/.test(code)) {
-      setError("ISO 须为两位大写字母。");
+      setError(t.countries.errIsoFormat);
       return;
     }
     if (!ISO_TO_CONTINENT[code]) {
-      setError(`ISO 未知（不在 161 大洲映射中）：${code}`);
+      setError(t.countries.errIsoUnknown(code));
       return;
     }
     if (items.some((i) => i.iso === code)) {
-      setError(`已在列表中：${code}`);
+      setError(t.countries.errIsoDup(code));
       return;
     }
     if (!nameZh.trim()) {
-      setError("中文名为必填。");
+      setError(t.countries.errNameRequired);
       return;
     }
     onChange([...items, { iso: code, nameZh: nameZh.trim(), note: null, source: null }]);
@@ -51,7 +53,7 @@ export function CountriesEditor({
   return (
     <div>
       <p className="text-sm font-medium text-white">
-        {title}（{items.length}）
+        {t.countries.countTitle(title, items.length)}
       </p>
       <p className="mt-0.5 text-xs text-zinc-500">{desc}</p>
       <div className="mt-2 flex flex-wrap gap-1.5">
@@ -64,7 +66,7 @@ export function CountriesEditor({
             <span>{item.nameZh}</span>
             <button
               type="button"
-              aria-label={`移除 ${item.iso}`}
+              aria-label={t.countries.removeAria(item.iso)}
               className="ml-0.5 text-zinc-500 hover:text-red-300"
               onClick={() => onChange(items.filter((i) => i.iso !== item.iso))}
             >
@@ -72,25 +74,25 @@ export function CountriesEditor({
             </button>
           </span>
         ))}
-        {items.length === 0 ? <span className="text-xs text-zinc-500">空。</span> : null}
+        {items.length === 0 ? <span className="text-xs text-zinc-500">{t.countries.empty}</span> : null}
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-2">
         <input
           value={iso}
           onChange={(e) => setIso(e.target.value.toUpperCase().slice(0, 2))}
-          placeholder="ISO（如 US）"
-          aria-label="ISO 代码"
+          placeholder={t.countries.isoPlaceholder}
+          aria-label={t.countries.isoAria}
           className="w-24 rounded-lg border border-white/10 bg-bg px-2 py-1.5 text-xs text-zinc-100 placeholder:text-zinc-600"
         />
         <input
           value={nameZh}
           onChange={(e) => setNameZh(e.target.value)}
-          placeholder="中文名（如 美国）"
-          aria-label="中文名"
+          placeholder={t.countries.namePlaceholder}
+          aria-label={t.countries.nameAria}
           className="w-32 rounded-lg border border-white/10 bg-bg px-2 py-1.5 text-xs text-zinc-100 placeholder:text-zinc-600"
         />
         <Btn kind="subtle" onClick={add}>
-          添加
+          {t.countries.add}
         </Btn>
         {error ? <span className="text-xs text-red-300">{error}</span> : null}
       </div>

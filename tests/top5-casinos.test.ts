@@ -1,7 +1,7 @@
 /**
  * 专题《2026年亚洲五大在线赌场顶级品牌测评》前端实测（2026-11-28 专题轮）。
  * 覆盖：zh-CN SEO 给定准确值、九语言 hreflang、品牌链接走 brand_links_json
- * （BK8 一律 bk8.io，绝无 /platform/bk8）、结构化数据（Article +
+ * （BK8 已下线：品牌链接绝无 bk8 与 /platform/bk8）、结构化数据（Article +
  * BreadcrumbList；FAQPage 只在 FAQ 非空时输出）、赞助图片位（品牌节内
  * 大图 + 访问官网按钮，收尾段之前）、无资料卡/比较表/趋势/FAQ/参考资料节。
  * 五家章节无视觉模块/资料卡、CMS 字段解析与缺列回退、首页资讯精选含本文章。
@@ -40,12 +40,12 @@ import { LOCALES } from "@/lib/i18n";
 
 describe("专题 SEO：zh-CN 给定准确值", () => {
   it("标题/描述/关键词与任务书给定值一字不差", () => {
-    expect(TOP5_SEO_ZH_CN.title).toBe("2026年亚洲五大在线赌场评测：M88、BK8、FUN88、平博与MK体育");
+    expect(TOP5_SEO_ZH_CN.title).toBe("2026年亚洲五大在线赌场评测：M88、FUN88、平博与MK体育");
     expect(TOP5_SEO_ZH_CN.description).toBe(
-      "深入评测2026年亚洲五大在线娱乐品牌，分析M88、BK8、FUN88、平博与MK体育的品牌发展、体育赞助、支持地区、货币及市场趋势。",
+      "深入评测2026年亚洲五大在线娱乐品牌，分析M88、FUN88、平博与MK体育的品牌发展、体育赞助、支持地区、货币及市场趋势。",
     );
     expect([...TOP5_SEO_ZH_CN.keywords].join("、")).toBe(
-      "2026年亚洲在线赌场、亚洲在线赌场评测、M88、BK8、FUN88、平博、Pinnacle、MK体育、阿拉维斯赞助、亚洲体育博彩",
+      "2026年亚洲在线赌场、亚洲在线赌场评测、M88、FUN88、平博、Pinnacle、MK体育、阿拉维斯赞助、亚洲体育博彩",
     );
     const seo = top5Seo("zh-CN");
     expect(seo.title).toBe(TOP5_SEO_ZH_CN.title);
@@ -82,10 +82,10 @@ describe("专题 hreflang 与首页卡片", () => {
   });
 });
 
-describe("品牌链接：走 brand_links_json，BK8 一律 bk8.io", () => {
-  it("默认值：bk8 为 bk8.io，其余为官网公开链接，无站内 /platform/ 链接", () => {
+describe("品牌链接：走 brand_links_json，BK8 已下线", () => {
+  it("默认值：四家均为官网公开链接，无站内 /platform/ 链接，无 bk8 键", () => {
     const links = parseBrandLinks(null);
-    expect(links.bk8).toBe("https://bk8.io/");
+    expect(links).not.toHaveProperty("bk8");
     expect(links.m88).toBe("https://www.m88.io/");
     expect(links.fun88).toBe("https://global.fun88.com/");
     expect(links.pinnacle).toBe("https://www.pinnacle.com/");
@@ -93,7 +93,7 @@ describe("品牌链接：走 brand_links_json，BK8 一律 bk8.io", () => {
     for (const v of Object.values(links)) expect(v).not.toContain("/platform/");
   });
 
-  it("拒绝 /platform/bk8、拒绝 bk8.com、接受 bk8.io 子路径", () => {
+  it("拒绝 /platform/bk8：含 bk8 键的输入被忽略，/platform/bk8 值一律丢弃", () => {
     const links = parseBrandLinks(
       JSON.stringify({
         m88: "https://www.m88.io/",
@@ -104,12 +104,10 @@ describe("品牌链接：走 brand_links_json，BK8 一律 bk8.io", () => {
         mk: "https://mkusdt.com/",
       }),
     );
-    expect(links.bk8).toBe("https://bk8.io/");
+    expect(links).not.toHaveProperty("bk8");
     expect(links.mk).toBe("https://mkusdt.com/");
-    const bad = parseBrandLinks(JSON.stringify({ bk8: "https://www.bk8.com/" }));
-    expect(bad.bk8).toBe("https://bk8.io/");
-    const internal = parseBrandLinks(JSON.stringify({ bk8: "https://jb8.ai/zh-CN/platform/bk8" }));
-    expect(internal.bk8).toBe("https://bk8.io/");
+    const internal = parseBrandLinks(JSON.stringify({ m88: "https://jb8.ai/zh-CN/platform/bk8" }));
+    expect(internal.m88).toBe("https://www.m88.io/");
     expect(JSON.stringify(parseBrandLinks("not-json"))).not.toContain("/platform/bk8");
   });
 });
@@ -176,9 +174,9 @@ describe("结构化数据", () => {
 });
 
 describe("专题内容结构", () => {
-  it("五家章节无视觉模块：无 visual/tagline/highlight 字段，每家只剩正文", () => {
+  it("四家章节无视觉模块：无 visual/tagline/highlight 字段，每家只剩正文", () => {
     const mock = getTop5MockContent("zh-CN");
-    expect(mock.brands.map((b) => b.key)).toEqual(["m88", "bk8", "fun88", "pinnacle", "mk"]);
+    expect(mock.brands.map((b) => b.key)).toEqual(["m88", "fun88", "pinnacle", "mk"]);
     for (const b of mock.brands) {
       expect(b, b.key).not.toHaveProperty("visual");
       expect(b, b.key).not.toHaveProperty("tagline");
@@ -241,10 +239,10 @@ describe("专题内容结构", () => {
     expect(resolveTop5Content({ locale: "en", author: "Tester" }).author).toBe("Tester");
   });
 
-  it("赞助图片：5 项齐全，站内路径、官方来源、license official，图注诚实（M88 合作已结束、Pinnacle 为公告横幅）", () => {
+  it("赞助图片：4 项齐全，站内路径、官方来源、license official，图注诚实（M88 合作已结束、Pinnacle 为公告横幅）", () => {
     const mock = getTop5MockContent("zh-CN");
-    expect(mock.sponsorImages).toHaveLength(5);
-    expect(mock.sponsorImages.map((s) => s.brand)).toEqual(["m88", "bk8", "fun88", "pinnacle", "mk"]);
+    expect(mock.sponsorImages).toHaveLength(4);
+    expect(mock.sponsorImages.map((s) => s.brand)).toEqual(["m88", "fun88", "pinnacle", "mk"]);
     for (const s of mock.sponsorImages) {
       expect(s.license_status).toBe("official");
       expect(s.image_url).toMatch(/^\/articles\/top5-casinos-2026\/\w+-sponsorship\.(png|jpg)$/);
@@ -261,16 +259,17 @@ describe("专题内容结构", () => {
       ]),
     );
     expect(parsed.find((p) => p.brand === "m88")?.license_status).toBe("official");
-    expect(parsed.find((p) => p.brand === "bk8")?.license_status).toBe("official"); // 未提供的品牌回退 mock，mock 现为 official
+    expect(parsed.find((p) => p.brand === "fun88")?.license_status).toBe("official"); // 未提供的品牌回退 mock，mock 现为 official
   });
 });
 
 describe("CMS 正文分段与字段解析", () => {
-  it("splitBodyByBrands 按 ## 品牌标题切分正文", () => {
+  it("splitBodyByBrands 按 ## 品牌标题切分正文；已下线品牌章节整段丢弃、不并入上一品牌", () => {
     const md = "导语段落。\n\n## M88\n\nM88 正文。\n\n## BK8\n\nBK8 正文。\n\n## 平博\n\nPinnacle 正文。";
     const split = splitBodyByBrands(md);
     expect(split.perBrand.m88).toContain("M88 正文");
-    expect(split.perBrand.bk8).toContain("BK8 正文");
+    expect(split.perBrand.m88).not.toContain("BK8 正文");
+    expect(split.perBrand).not.toHaveProperty("bk8");
     expect(split.perBrand.pinnacle).toContain("Pinnacle 正文");
     expect(split.intro).toContain("导语段落");
   });
@@ -363,7 +362,7 @@ describe("CMS 正文分段与字段解析", () => {
       cmsBody: "## M88\n\nCMS 的 M88 正文。",
       cmsFaq: [{ q: "CMS 问", a: "CMS 答" }],
       extra: {
-        brand_links: parseBrandLinks(JSON.stringify({ bk8: "https://bk8.io/" })),
+        brand_links: parseBrandLinks(JSON.stringify({ m88: "https://www.m88.io/" })),
         related_slugs: [],
         update_log: parseUpdateLog(null),
         subtitle: "CMS 副标题",
@@ -373,22 +372,23 @@ describe("CMS 正文分段与字段解析", () => {
     expect(resolved.seo.title).toBe("CMS 标题");
     expect(resolved.subtitle).toBe("CMS 副标题");
     expect(resolved.brands.find((b) => b.key === "m88")?.bodyMarkdown).toContain("CMS 的 M88 正文");
-    expect(resolved.brands.find((b) => b.key === "bk8")?.bodyMarkdown).toContain("BK8");
+    expect(resolved.brands).toHaveLength(4);
+    expect(resolved.brands.map((b) => b.key)).not.toContain("bk8");
     expect(resolved.faq).toEqual([{ q: "CMS 问", a: "CMS 答" }]);
   });
 });
 
 describe("真实主稿集成（docs/drafts/top5-asian-casinos-2026*.json）", () => {
-  it("zh-CN 主稿（改写新稿）：SEO 与任务书给定值一致，五家正文可分段，无横评/趋势/来源/免责/FAQ", async () => {
+  it("zh-CN 主稿（下线前旧稿）：四家正文可分段，BK8 章节被丢弃，无横评/趋势/来源/免责/FAQ", async () => {
     const fs = await import("node:fs");
     const path = await import("node:path");
     const draft = JSON.parse(
       fs.readFileSync(path.join(process.cwd(), "docs/drafts/top5-asian-casinos-2026.json"), "utf8"),
     ) as Record<string, unknown>;
     expect(draft.slug).toBe("top-5-asian-online-casinos-2026");
-    expect(draft.seo_title).toBe(TOP5_SEO_ZH_CN.title);
-    expect(draft.meta_description).toBe(TOP5_SEO_ZH_CN.description);
-    expect(draft.keywords).toEqual([...TOP5_SEO_ZH_CN.keywords]);
+    // 旧稿为 BK8 下线前版本：稿内 SEO 仍含 BK8，代码 SEO 已去掉 BK8（2026-12-02 下线）。
+    expect(String(draft.seo_title)).toContain("BK8");
+    expect(TOP5_SEO_ZH_CN.title).not.toContain("BK8");
     const resolved = resolveTop5Content({
       locale: "zh-CN",
       cmsSeo: {
@@ -407,7 +407,9 @@ describe("真实主稿集成（docs/drafts/top5-asian-casinos-2026*.json）", ()
       },
     });
     expect(resolved.faq).toHaveLength(0);
-    for (const key of ["m88", "bk8", "fun88", "pinnacle", "mk"] as const) {
+    expect(resolved.brands).toHaveLength(4);
+    expect(resolved.brands.map((b) => b.key)).not.toContain("bk8");
+    for (const key of ["m88", "fun88", "pinnacle", "mk"] as const) {
       const body = resolved.brands.find((b) => b.key === key)?.bodyMarkdown ?? "";
       expect(body.length, key).toBeGreaterThan(500);
       expect(body, key).not.toContain("资料卡");
@@ -422,14 +424,14 @@ describe("真实主稿集成（docs/drafts/top5-asian-casinos-2026*.json）", ()
     expect(resolved.intro).not.toContain("常见问题");
   });
 
-  it("zh-TW 译稿：品牌链接缺 mk 时回退用户确认的 MKusdt.com，BK8 仍为 bk8.io", async () => {
+  it("zh-TW 译稿：品牌链接缺 mk 时回退用户确认的 MKusdt.com，BK8 键已移除", async () => {
     const fs = await import("node:fs");
     const path = await import("node:path");
     const draft = JSON.parse(
       fs.readFileSync(path.join(process.cwd(), "docs/drafts/top5-asian-casinos-2026.zh-TW.json"), "utf8"),
     ) as Record<string, unknown>;
     const links = parseBrandLinks(JSON.stringify(draft.brand_links ?? null));
-    expect(links.bk8).toBe("https://bk8.io/");
+    expect(links).not.toHaveProperty("bk8");
     expect(links.m88).toBe("https://www.m88.io/");
     expect(links.mk).toBe("https://mkusdt.com/"); // mk 缺失时回退用户确认的官网
     expect(JSON.stringify(links)).not.toContain("sportsmk");
@@ -480,14 +482,14 @@ describe("getTop5ExtraFields 缺列回退", () => {
         "CREATE TABLE cms_article_translations (article_id TEXT, locale TEXT, subtitle TEXT, sponsor_images_json TEXT);",
     );
     testDb.exec(
-      "INSERT INTO cms_articles (id, slug, brand_links_json, related_articles_json, update_log_json) VALUES ('a1', 'top-5-asian-online-casinos-2026', '{\"bk8\":\"https://bk8.io/\"}', '[]', '[]');",
+      "INSERT INTO cms_articles (id, slug, brand_links_json, related_articles_json, update_log_json) VALUES ('a1', 'top-5-asian-online-casinos-2026', '{\"m88\":\"https://www.m88.io/\"}', '[]', '[]');",
     );
     testDb.exec(
       "INSERT INTO cms_article_translations (article_id, locale, subtitle, sponsor_images_json) VALUES ('a1', 'zh-CN', '副标题', '[]');",
     );
     const d1 = makeD1(testDb);
     const extra = await getTop5ExtraFields(d1 as never, "a1", "zh-CN");
-    expect(extra?.brand_links_json).toContain("bk8.io");
+    expect(extra?.brand_links_json).toContain("m88.io");
     expect(extra?.subtitle).toBe("副标题");
   });
 });
@@ -518,7 +520,7 @@ describe("不可靠内部备注清理（2026-11-30）", () => {
       const mock = getTop5MockContent(locale);
       expect(mock.updateLog, locale).toEqual([]);
       expect(mock.brandLinks.mk, locale).toBe("https://mkusdt.com/");
-      for (const key of ["m88", "bk8", "fun88", "pinnacle"] as const) {
+      for (const key of ["m88", "fun88", "pinnacle"] as const) {
         expect(mock.brandLinks[key], `${locale}.${key}`).toMatch(/^https:\/\//);
       }
     }

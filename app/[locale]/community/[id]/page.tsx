@@ -16,14 +16,14 @@ import {
   getCommunityCategories,
   getCommunitySettings,
   getPostById,
-  getSessionUser,
-  getUserLevel,
   getUserPostFlags,
   isCommunityLocale,
   listComments,
   recordPostView,
   viewerHash,
 } from "@/lib/community";
+import { getUserLevel } from "@/lib/user-points";
+import { getSessionUser } from "@/lib/user-auth";
 import { asLocale } from "../../layout";
 import { formatDateTime, formatNumber, truncateSummary } from "@/lib/format";
 import { languageLabel } from "@/lib/i18n";
@@ -151,7 +151,7 @@ export default async function CommunityDetailPage({
                 src={src}
                 alt=""
                 loading="lazy"
-                className={`w-full rounded-xl bg-slate-900 ${post.images.length === 1 ? "max-h-[32rem] object-contain" : "aspect-[4/3] object-cover"}`}
+                className={`w-full rounded-xl bg-slate-900 ${post.images.length === 1 ? "max-h-[32rem] object-contain" : "aspect-[16/9] object-cover"}`}
               />
             ))}
           </div>

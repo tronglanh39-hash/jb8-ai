@@ -125,6 +125,56 @@ describe("上传共享库（魔数 / URL 安全 / 配置）", () => {
     expect(lib.isValidUploadKey(k1 ?? "")).toBe(true);
   });
 
+  it("地球仪贴图键：5 个固定 globe 键放行，.. 越界与非常规键拒绝（lane 3b）", async () => {
+    const lib = await import("@/lib/uploads");
+    // 5 个键形全部放行（含法线贴图 earth-normal-4k，lane 3a 登记后同形）
+    expect(lib.isValidUploadKey("uploads/globe/earth-day-4k.jpg")).toBe(true);
+    expect(lib.isValidUploadKey("uploads/globe/earth-night-4k.jpg")).toBe(true);
+    expect(lib.isValidUploadKey("uploads/globe/earth-water-4k.png")).toBe(true);
+    expect(lib.isValidUploadKey("uploads/globe/earth-clouds-4k.png")).toBe(true);
+    expect(lib.isValidUploadKey("uploads/globe/earth-normal-4k.png")).toBe(true);
+    // .. 越界拒绝
+    expect(lib.isValidUploadKey("uploads/globe/../article/2026/12/" + "a".repeat(32) + ".png")).toBe(false);
+    expect(lib.isValidUploadKey("uploads/globe/earth-day-4k.jpg/../../etc/passwd")).toBe(false);
+    expect(lib.isValidUploadKey("uploads/../globe/earth-day-4k.jpg")).toBe(false);
+    // 非常规后缀 / 未知名 / 无限制前缀拒绝
+    expect(lib.isValidUploadKey("uploads/globe/earth-day-4k.gif")).toBe(false);
+    // K5-B：WebP 主用键放行（lane 3b 时 WebP 未落地才拒绝，现已改为放行）
+    expect(lib.isValidUploadKey("uploads/globe/earth-day-4k.webp")).toBe(true);
+    expect(lib.isValidUploadKey("uploads/globe/earth-water-4k.webp")).toBe(true);
+    // K5-B：512 预览键放行（其余键形收紧见 tests/globe-k5b.test.ts）
+    expect(lib.isValidUploadKey("uploads/globe/preview/earth-day-512.webp")).toBe(true);
+    expect(lib.isValidUploadKey("uploads/globe/preview/earth-clouds-512.webp")).toBe(true);
+    expect(lib.isValidUploadKey("uploads/globe/earth-moon-4k.jpg")).toBe(false);
+    expect(lib.isValidUploadKey("uploads/globe/earth-day-8k.jpg")).toBe(false);
+    expect(lib.isValidUploadKey("uploads/globe/random-name.png")).toBe(false);
+    expect(lib.isValidUploadKey("uploads/globe/earth-day-4k.jpg.exe")).toBe(false);
+    // 既有严格键形不受影响
+    expect(lib.isValidUploadKey("uploads/post/2026/11/" + "a".repeat(32) + ".png")).toBe(true);
+    // globe 键经 isSafeImageUrl 同样放行
+    expect(lib.isSafeImageUrl("/api/uploads/file/uploads/globe/earth-day-4k.jpg")).toBe(true);
+    expect(lib.isSafeImageUrl("/api/uploads/file/uploads/globe/earth-moon-4k.jpg")).toBe(false);
+  });
+
+  it("英文版成对键：<32hex>.en.<ext> 放行，其他语种后缀与畸形拒绝（december-cover-en）", async () => {
+    const lib = await import("@/lib/uploads");
+    const hex = "1c7bb98de43c5fa79b1c5637d66e67c1";
+    // 十二月大事记英文图成对键放行
+    expect(lib.isValidUploadKey(`uploads/article/2026/12/${hex}.en.png`)).toBe(true);
+    expect(lib.isValidUploadKey(`uploads/article/2026/12/${hex}.en.jpg`)).toBe(true);
+    expect(lib.isSafeImageUrl(`/api/uploads/file/uploads/article/2026/12/${hex}.en.png`)).toBe(true);
+    // 原中文键不受影响
+    expect(lib.isValidUploadKey(`uploads/article/2026/12/${hex}.png`)).toBe(true);
+    // 其他语种后缀不放行（只认 .en）
+    expect(lib.isValidUploadKey(`uploads/article/2026/12/${hex}.fr.png`)).toBe(false);
+    expect(lib.isValidUploadKey(`uploads/article/2026/12/${hex}.zh.png`)).toBe(false);
+    // 畸形：hex 不足 32 位、双后缀、越界
+    expect(lib.isValidUploadKey(`uploads/article/2026/12/${"a".repeat(31)}.en.png`)).toBe(false);
+    expect(lib.isValidUploadKey(`uploads/article/2026/12/${hex}.en.en.png`)).toBe(false);
+    expect(lib.isValidUploadKey(`uploads/article/2026/12/${hex}.en.png/../../etc/passwd`)).toBe(false);
+    expect(lib.isSafeImageUrl(`/api/uploads/file/uploads/article/2026/12/${hex}.fr.png`)).toBe(false);
+  });
+
   it("配置：缺键回默认；后台 JSON 可改上限，越界值被钳制", async () => {
     const lib = await import("@/lib/uploads");
     const d1 = makeD1(db);

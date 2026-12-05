@@ -8,14 +8,13 @@ import {
   awardPoints,
   containsBlockedWord,
   getCommunitySettings,
-  getPointsConfig,
   getPostById,
-  getSessionUser,
-  getUserLevel,
   isUserBanned,
   listComments,
   refreshPostCounts,
 } from "@/lib/community";
+import { getPointsConfig, getUserLevel } from "@/lib/user-points";
+import { getSessionUser } from "@/lib/user-auth";
 import { notifyUserTemplated } from "@/lib/notify";
 
 export const dynamic = "force-dynamic";

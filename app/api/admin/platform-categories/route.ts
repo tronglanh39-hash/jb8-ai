@@ -17,7 +17,7 @@ export async function GET() {
 
 /** POST /api/admin/platform-categories — 新增分类。 */
 export async function POST(req: Request) {
-  const g = await guard("platforms");
+  const g = await guard("platforms", "write");
   if ("res" in g) return g.res;
   const body = await parseBody(req);
   if (!body) return fail("VALIDATION", "请求体须为 JSON 对象", 400);

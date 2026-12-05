@@ -28,6 +28,19 @@
   --color-text-faint: #94a3b8;
   --color-line: #1e293b;
   --color-line-strong: #334155;
+  /* GALACTIC ATLAS 任务 A（2026-12-04，M14）：银河分类色 + 星云色。
+     与 components/galactic/galactic.config.ts 的 GALAXY_COLORS 同值，
+     改动须两边同步（tests/galactic-background.test.ts 断言一致）。
+     用途：CEX 蓝 / DEX 紫 / 链生态青绿 / 特殊交互淡金（任务 B/C 导航
+     语言与交互响应色）+ 星云三色 + 星体高光冰蓝。 */
+  --color-galaxy-cex: #3b82f6;
+  --color-galaxy-dex: #a78bfa;
+  --color-galaxy-eco: #2dd4bf;
+  --color-galaxy-gold: #e8c97a;
+  --color-galaxy-nebula-violet: #7c5cff;
+  --color-galaxy-nebula-indigo: #4a5fd6;
+  --color-galaxy-nebula-blue: #3b82c4;
+  --color-galaxy-star-ice: #bfe3ff;
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
@@ -39,16 +52,36 @@
   /* AD-A 底部间距契约（2026-11-30，定稿 §6.4）：底部悬浮广告条内容高；
      移动端紧凑单行 61px、桌面端单行 66px（2026-12-01 懂球帝式收紧：
      移动端由两行 109px 改为单行——py-2 16px + 内容 44px（chevron）
-     + border-t 1px；桌面端 md:h-16 64px + border 上下各 1px 不变，
-     spacer 须同步，否则页尾内容被条盖住。只追加本变量，不改 .card
-     内边距与 overflow-x 规则（P2-E 所有）。 */
+     + border-t 1px；桌面端 md:h-16 64px + border 上下各 1px 不变。
+     桌面端条底离视口底 20px（FloatingAd md:bottom-5），补偿须含该偏移，
+     故 --jb8-floating-bar-offset-bottom 移动端 0、桌面端 20px。
+     补偿用文档末尾 in-flow 占位 div（.floating-ad-spacer），不用
+     html padding-bottom——2026-12-02 Playwright 实测：html padding-bottom
+     160px 时 scrollHeight 变化为 0（Chromium 下不扩展滚动区），占位 div
+     则 1:1 生效。只追加本变量与本类，不改 .card 内边距与 overflow-x
+     规则（P2-E 所有）。 */
   --jb8-floating-bar-h: 61px;
+  --jb8-floating-bar-offset-bottom: 0px;
 }
 
 @media (min-width: 768px) {
   :root {
     --jb8-floating-bar-h: 66px;
+    --jb8-floating-bar-offset-bottom: 20px;
   }
+}
+
+/* AD-A 底部补偿占位（2026-12-02 悬浮条遮挡修复）：条可见时由
+   FloatingAdClient 在文档末尾渲染，高度 = 条高 + 底偏移 + 安全区 +
+   1px 裕量——页脚 fractional 高度会让末行压进条顶约 0.25px（390px
+   e2e 实测版权行被盖），1px 裕量吃掉亚像素舍入，视觉上不可见；
+   使页尾内容能滚动到横条上方；条隐藏/收起/关闭时不渲染，不留白。 */
+.floating-ad-spacer {
+  flex-shrink: 0;
+  height: calc(
+    var(--jb8-floating-bar-h, 60px) + var(--jb8-floating-bar-offset-bottom, 0px) +
+      env(safe-area-inset-bottom, 0px) + 1px
+  );
 }
 
 html,
@@ -76,53 +109,14 @@ textarea:focus-visible {
   outline-offset: 2px;
 }
 
-/* 三条 Logo 轨道：无缝循环滚动（轨道内放两份相同列表，位移 -50% 即一圈）。 */
-@keyframes marquee {
-  from {
-    transform: translateX(0);
-  }
-  to {
-    transform: translateX(-50%);
-  }
-}
-
-@keyframes marquee-reverse {
-  from {
-    transform: translateX(-50%);
-  }
-  to {
-    transform: translateX(0);
-  }
-}
-
-.logo-track .track-inner {
-  animation: marquee 60s linear infinite;
-  will-change: transform;
-}
-
-.logo-track.reverse .track-inner {
-  animation-name: marquee-reverse;
-}
-
-/* 悬停暂停；键盘 Tab 进轨道时同样暂停（P2-1 无障碍化）。 */
-.logo-track:hover .track-inner,
-.logo-track:focus-within .track-inner {
-  animation-play-state: paused;
-}
-
-/* 移动端不自动滚动，改为手指横向滑动（overflow-x-auto 在组件上）。 */
-@media (max-width: 767px) {
-  .logo-track .track-inner {
-    animation: none;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .logo-track .track-inner {
-    animation: none;
-  }
-  /* P2-1：减动效下静态展示，轨道改为横向滚动（见 rtl.css 同名媒体查询，
-     含桌面 LTR 的 overflow 与遮罩处理），全部平台仍可触达。 */
+/* 合作平台轨道（2026-12-01 首页卡顿修复 home-lag）：默认静止，不再自动
+   跑马灯——跑马灯在点击瞬间把卡片移出指针下方，mousedown 与 mouseup 落
+   在两张不同卡片上导致点击丢失/点错（云端浏览器复现：Binance 两次点不
+   开，Phemex 点中 Jupiter）。轨道改为横向滚动 + 箭头（见 LogoTrack），
+   卡片只在用户主动滑动/点箭头时移动，点按时位置稳定。
+   滚动贴合：滑动后停在卡片边界，不留半截卡片在边缘。 */
+.logo-track {
+  scroll-snap-type: x proximity;
 }
 
 /* 卡片 / 按钮基础样式（组件内仍可用 Tailwind 覆盖）。 */
@@ -241,9 +235,48 @@ textarea:focus-visible {
 
 @media (prefers-reduced-motion: reduce) {
   .logo-spin,
-  .logo-twinkle {
+  .logo-twinkle,
+  .hero-star-breathe,
+  .hero-orbit-spin {
     animation: none;
   }
+}
+
+/* ---- Hero 大星星动效（2026-12-04 视觉修复，克制可见） ---- */
+/* 主星呼吸：3.2 秒缩放 + 明暗起伏（与页眉 lockup 呼吸同周期、同节奏）；
+   轨道环缓慢旋转：24 秒一圈（从 -24° 倾斜起转，transform 覆盖 SVG 的
+   rotate 属性，故关键帧须含 -24° 起点）。两者均尊重减弱动效偏好。 */
+@keyframes hero-star-breathe {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.92;
+  }
+  50% {
+    transform: scale(1.05);
+    opacity: 1;
+  }
+}
+
+@keyframes hero-orbit-spin {
+  from {
+    transform: rotate(-24deg);
+  }
+  to {
+    transform: rotate(336deg);
+  }
+}
+
+.hero-star-breathe {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: hero-star-breathe 3.2s ease-in-out infinite;
+}
+
+.hero-orbit-spin {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: hero-orbit-spin 24s linear infinite;
 }
 
 /* ---- G1（2026-11-26）：品牌主题前台接线 ---- */
@@ -339,4 +372,429 @@ textarea:focus-visible {
 
 .floating-ad-collapse {
   grid-area: chevron;
+}
+/* ==========================================================================
+   JB8.ai 站内动态特效（jb8-motion.css）
+   --------------------------------------------------------------------------
+   用途：与 app/globals.css 配套的动效层。纯 CSS，零依赖，可直接追加进
+   globals.css 末尾，或单独 import。
+   Token 与 globals.css 一致：底 #050914、紫 #6A4FE0、丁香紫 #8b7fd4、
+   冰蓝 #7CC4FF。已有动效（雷达绽放 2200ms、价格闪 1.2s、Logo 轨道 10s、
+   Leaderboard 数字滚动 400ms）不在此重复，只补缺口。
+   全部动效只在 prefers-reduced-motion: no-preference 时生效；
+   减弱偏好时元素直接呈现终态，不留透明/位移残态。
+   ========================================================================== */
+
+/* ---- 动效 token ---- */
+:root {
+  --jb8-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --jb8-ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
+  --jb8-ease-press: cubic-bezier(0.3, 0, 0.2, 1);
+  --jb8-dur-micro: 150ms;
+  --jb8-dur-fast: 250ms;
+  --jb8-dur-standard: 400ms;
+  --jb8-dur-reveal: 600ms;
+  --jb8-dur-ceremony: 1200ms;
+}
+
+/* ==========================================================================
+   1. 首页 Hero
+   ========================================================================== */
+
+/* 1.1 动态背景：两层辉光缓慢漂移 + 微粒上浮（环境层，置于 HeroVisual
+   鼠标辉光之下）。只做 transform / opacity，不触发布局。 */
+@keyframes jb8-ambient-drift-a {
+  0%, 100% { transform: translate3d(0, 0, 0); opacity: 0.1; }
+  50% { transform: translate3d(24px, -18px, 0); opacity: 0.16; }
+}
+@keyframes jb8-ambient-drift-b {
+  0%, 100% { transform: translate3d(0, 0, 0); opacity: 0.08; }
+  50% { transform: translate3d(-20px, 14px, 0); opacity: 0.13; }
+}
+@keyframes jb8-particle-rise {
+  0% { transform: translate3d(0, 12px, 0); opacity: 0; }
+  25% { opacity: 0.5; }
+  75% { opacity: 0.35; }
+  100% { transform: translate3d(6px, -28px, 0); opacity: 0; }
+}
+
+.hero-ambient {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.hero-ambient::before,
+.hero-ambient::after {
+  content: "";
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(2px);
+}
+.hero-ambient::before {
+  width: 520px;
+  height: 520px;
+  left: -80px;
+  top: -140px;
+  background: radial-gradient(circle, rgb(124 92 255 / 0.14), transparent 65%);
+  animation: jb8-ambient-drift-a 60s ease-in-out infinite;
+}
+.hero-ambient::after {
+  width: 420px;
+  height: 420px;
+  right: -60px;
+  bottom: -160px;
+  background: radial-gradient(circle, rgb(124 196 255 / 0.12), transparent 65%);
+  animation: jb8-ambient-drift-b 72s ease-in-out infinite;
+}
+/* 微粒：6 颗 2px 冰蓝点，用内联 style 写 --px/--py 定位与 --pd 周期 */
+.hero-particle {
+  position: absolute;
+  width: 2px;
+  height: 2px;
+  border-radius: 9999px;
+  background: rgb(124 196 255 / 0.55);
+  animation: jb8-particle-rise var(--pd, 22s) ease-in-out infinite;
+  animation-delay: var(--pdelay, 0s);
+}
+
+/* 1.2 标题逐行入场：h1 → 副标题 → 搜索框，延迟 80ms 递进。
+   与 HeroVisual 的整块 500ms 淡入叠加使用（外层整块、内层逐行）。 */
+@keyframes jb8-hero-line-in {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.hero-line {
+  animation: jb8-hero-line-in var(--jb8-dur-reveal) var(--jb8-ease-out) both;
+  animation-delay: var(--hdelay, 0ms);
+}
+
+/* 1.3 Hero 数字滚动由 CountUp.tsx（JS）驱动；CSS 只给数字留一个
+   tabular-nums，避免滚动时宽度抖动。 */
+.hero-stat-num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* 1.4 Hero 背景视频层：叠在环境层之上、内容之下，opacity 0.5；
+   减弱动效或省流量时隐藏，只留 CSS 环境层。 */
+.hero-bg-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+/* ==========================================================================
+   2. 卡片与交互
+   ========================================================================== */
+
+/* 2.1 卡片悬停：抬升 2px + 边框变冰蓝 + 极淡紫晕。不改 .card 本体。 */
+.card-hover {
+  transition:
+    transform var(--jb8-dur-fast) var(--jb8-ease-standard),
+    border-color var(--jb8-dur-fast) var(--jb8-ease-standard),
+    box-shadow var(--jb8-dur-fast) var(--jb8-ease-standard);
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .card-hover:hover {
+    transform: translateY(-2px);
+    border-color: rgb(124 196 255 / 0.4);
+    box-shadow: 0 8px 30px rgb(106 79 224 / 0.18);
+  }
+}
+
+/* 2.2 按钮微交互：按下缩 0.98；主按钮悬停加一道光泽扫过
+   （复用 LogoVisual.css 的 logo-shine 渐变带口径）。 */
+.btn-press {
+  transition:
+    transform var(--jb8-dur-micro) var(--jb8-ease-press),
+    filter var(--jb8-dur-fast) var(--jb8-ease-standard);
+}
+.btn-press:active {
+  transform: scale(0.98);
+}
+.btn-shine {
+  position: relative;
+  overflow: hidden;
+}
+.btn-shine::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    105deg,
+    transparent 40%,
+    rgb(124 196 255 / 0.22) 50%,
+    transparent 60%
+  );
+  transform: translateX(-130%);
+  pointer-events: none;
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .btn-shine:hover::after {
+    animation: jb8-shine-sweep 0.9s ease-out;
+  }
+}
+@keyframes jb8-shine-sweep {
+  to { transform: translateX(130%); }
+}
+
+/* 2.3 切换淡入淡出：排行榜范围 / 筛选 tab。JS 在切换时给容器加
+   .toggle-leaving（150ms），再换内容加 .toggle-entering。 */
+.toggle-leaving {
+  opacity: 0;
+  transition: opacity var(--jb8-dur-micro) var(--jb8-ease-standard);
+}
+@keyframes jb8-toggle-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.toggle-entering {
+  animation: jb8-toggle-in 300ms var(--jb8-ease-out) both;
+}
+
+/* ==========================================================================
+   3. 页面过渡与加载
+   ========================================================================== */
+
+/* 3.1 页面淡入：PageFade.tsx 挂载后加 .page-faded。只做淡入，不位移。 */
+.page-fade {
+  opacity: 0;
+  transition: opacity 300ms var(--jb8-ease-out);
+}
+.page-fade.page-faded {
+  opacity: 1;
+}
+
+/* 3.2 滚动显现：jb8-motion.js 的 observer 给进入视口的元素加
+   .reveal-visible；--reveal-delay 控制组内 stagger（默认 0ms）。 */
+.reveal {
+  opacity: 0;
+  transform: translateY(16px);
+  transition:
+    opacity var(--jb8-dur-reveal) var(--jb8-ease-out),
+    transform var(--jb8-dur-reveal) var(--jb8-ease-out);
+  transition-delay: var(--reveal-delay, 0ms);
+}
+.reveal.reveal-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* 3.3 骨架屏微光：在现有 animate-pulse 色块上加一道斜向微光带横扫。
+   用法：<div class="skeleton-shimmer ...">，不改骨架结构与尺寸。 */
+@keyframes jb8-shimmer-sweep {
+  from { transform: translateX(-130%); }
+  to { transform: translateX(130%); }
+}
+.skeleton-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+.skeleton-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    105deg,
+    transparent 40%,
+    rgb(232 236 245 / 0.06) 50%,
+    transparent 60%
+  );
+  transform: translateX(-130%);
+  animation: jb8-shimmer-sweep 1.6s linear infinite;
+  pointer-events: none;
+}
+
+/* ==========================================================================
+   4. 数据可视化入场
+   ========================================================================== */
+
+/* 4.1 雷达绽放沿用 components/evaluation/radar-animation.ts
+  （BLOOM_MS 2200ms、easeOutQuint），此处不重复定义。 */
+
+/* 4.2 三线图描绘：SVG path 用 pathLength="1"，首挂载时加 .line-draw，
+   三线按 --line-delay 依次生长。只跑首次挂载；维度切换沿用
+   CexReserves 已有的形变，不重复描绘。 */
+@keyframes jb8-line-draw {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+.line-draw {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: jb8-line-draw var(--jb8-dur-ceremony) var(--jb8-ease-out) both;
+  animation-delay: var(--line-delay, 0ms);
+}
+
+/* 4.3 排行榜行入场：逐行淡入上浮，--row-index 控制延迟；
+   名次变化时行背景闪一次淡紫（复用价格闪的 1.2s 模式，色值改紫）。 */
+@keyframes jb8-rank-row-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.rank-row {
+  animation: jb8-rank-row-in var(--jb8-dur-standard) var(--jb8-ease-out) both;
+  animation-delay: calc(var(--row-index, 0) * 40ms);
+}
+@keyframes jb8-rank-flash {
+  0% { background-color: rgb(139 127 212 / 0.14); }
+  100% { background-color: transparent; }
+}
+.rank-flash {
+  animation: jb8-rank-flash 1.2s ease-out;
+}
+
+/* ==========================================================================
+   5. 品牌动效（Logo 在站内的使用）
+   ========================================================================== */
+
+/* 5.1 加载 / 启动页：全屏深底，Logo 居中（复用 .logo-spin /
+   .logo-twinkle），下方 120px 细进度线横扫；完成加 .splash-done 淡出。 */
+@keyframes jb8-splash-bar {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(100%); }
+}
+.logo-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 28px;
+  background: #050914;
+  transition: opacity 400ms var(--jb8-ease-out);
+}
+.logo-splash.splash-done {
+  opacity: 0;
+  pointer-events: none;
+}
+.logo-splash-bar {
+  width: 120px;
+  height: 2px;
+  overflow: hidden;
+  border-radius: 9999px;
+  background: rgb(255 255 255 / 0.08);
+}
+.logo-splash-bar::after {
+  content: "";
+  display: block;
+  width: 50%;
+  height: 100%;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, #6a4fe0, #7cc4ff);
+  animation: jb8-splash-bar 1.2s var(--jb8-ease-standard) infinite;
+}
+
+/* 5.2 页脚 Logo：平时静止，悬停复用 logo-shine 光泽扫过与
+   logo-anim 辉光（见 LogoVisual.css 与 globals.css），此处不重复定义。 */
+
+/* 5.3 局部加载 Logo：32px 星轨缩小版，轨道环转 + 星呼吸；
+   用于按钮/卡片内加载态，替代通用 spinner。 */
+@keyframes jb8-loader-breathe {
+  0%, 100% { transform: scale(1); opacity: 0.85; }
+  50% { transform: scale(1.06); opacity: 1; }
+}
+.logo-loader {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+}
+.logo-loader svg {
+  width: 100%;
+  height: 100%;
+  animation: jb8-loader-breathe 3s ease-in-out infinite;
+}
+.logo-loader .logo-spin {
+  animation-duration: 3s;
+}
+
+/* ==========================================================================
+   减弱动效：全部静止，直接呈现终态
+   ========================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  .hero-ambient::before,
+  .hero-ambient::after,
+  .hero-particle,
+  .hero-line,
+  .card-hover,
+  .btn-press,
+  .btn-shine::after,
+  .toggle-entering,
+  .page-fade,
+  .reveal,
+  .skeleton-shimmer::after,
+  .line-draw,
+  .rank-row,
+  .rank-flash,
+  .logo-splash-bar::after,
+  .logo-loader svg,
+  .logo-loader .logo-spin {
+    animation: none !important;
+    transition: none !important;
+  }
+  .hero-line,
+  .reveal,
+  .page-fade,
+  .rank-row {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  .line-draw {
+    stroke-dashoffset: 0 !important;
+  }
+  .logo-splash {
+    display: none;
+  }
+}
+
+/* 动效总开关（与 [data-logo-animation="off"] 同口径）：
+   根元素加 data-motion="off" 时全站动效静止。 */
+[data-motion="off"] .hero-ambient::before,
+[data-motion="off"] .hero-ambient::after,
+[data-motion="off"] .hero-particle,
+[data-motion="off"] .hero-line,
+[data-motion="off"] .skeleton-shimmer::after,
+[data-motion="off"] .line-draw,
+[data-motion="off"] .rank-row,
+[data-motion="off"] .logo-splash-bar::after,
+[data-motion="off"] .logo-loader svg {
+  animation: none !important;
+}
+[data-motion="off"] .hero-line,
+[data-motion="off"] .reveal,
+[data-motion="off"] .rank-row {
+  opacity: 1 !important;
+  transform: none !important;
+}
+[data-motion="off"] .line-draw {
+  stroke-dashoffset: 0 !important;
+}
+[data-motion="off"] .logo-splash {
+  display: none;
+}
+
+/* ==========================================================================
+   动效层（2026-12-05，effects-integration lane 接入）
+   来源：备件库 effects/jb8-motion.css（AI 创作团队，2026-12-03）全文原样
+   追加；与 lib/jb8-motion.ts + components/MotionInit.tsx 配套使用。
+   集成补丁：设计文件未覆盖视频层——减弱动效 / data-motion="off"
+   时隐藏 .hero-bg-video，只留 CSS 环境层（与 spec §1.4 口径一致）。
+   ========================================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-bg-video {
+    display: none;
+  }
+}
+[data-motion="off"] .hero-bg-video {
+  display: none;
 }

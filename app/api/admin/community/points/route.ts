@@ -3,7 +3,7 @@
  * POST — 更新积分规则（各行为分值、每日上限、签到奖励、补签规则），记审计。
  */
 import { guard, ok, fail, parseBody, asInt, audit, nowIso } from "../../_lib";
-import { DEFAULT_POINTS_CONFIG, getPointsConfig } from "@/lib/community";
+import { DEFAULT_POINTS_CONFIG, getPointsConfig } from "@/lib/user-points";
 
 export const dynamic = "force-dynamic";
 
@@ -36,7 +36,7 @@ const NUM_FIELDS = [
 ] as const;
 
 export async function POST(req: Request) {
-  const g = await guard("communities");
+  const g = await guard("communities", "write");
   if ("res" in g) return g.res;
   const body = await parseBody(req);
   if (!body) return fail("VALIDATION", "请求体须为 JSON 对象", 400);

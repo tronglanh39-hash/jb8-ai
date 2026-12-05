@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, Btn, Err, useDirtyGuard, useErr } from "../../client";
 import { PageHead, Section } from "../../ui";
+import { getAdminDict, resolveAdminLocale } from "@/lib/admin-i18n";
 import ArticleForm, {
   EMPTY_ARTICLE, EMPTY_TRANSLATION, saveTranslation, articleToPayload,
   type ArticleFormValue, type TranslationFormValue,
@@ -16,6 +17,7 @@ export default function AdminCmsArticleNewPage() {
   const [article, setArticle] = useState<ArticleFormValue>(EMPTY_ARTICLE);
   const [translation, setTranslation] = useState<TranslationFormValue>(EMPTY_TRANSLATION);
   const [saving, setSaving] = useState(false);
+  const t = getAdminDict(resolveAdminLocale()).articleNew;
 
   const dirty = useMemo(
     () =>
@@ -44,14 +46,14 @@ export default function AdminCmsArticleNewPage() {
 
   return (
     <div>
-      <PageHead title="新建文章" intro="先建草稿，再走审核流程：草稿 → 待审 → 已排期/已发布。发布前至少一个语言版本须为已发布。" />
+      <PageHead title={t.title} intro={t.intro} />
       <Err text={err} />
       {discardDialog}
-      <Section title="文章内容">
+      <Section title={t.contentTitle}>
         <ArticleForm article={article} setArticle={setArticle} translation={translation} setTranslation={setTranslation} />
         <div className="flex gap-2 px-4 pb-4">
-          <Btn disabled={saving} onClick={() => void save()}>{saving ? "保存中…" : "保存为草稿"}</Btn>
-          <Btn kind="ghost" onClick={() => guard(() => router.push("/admin/articles"))}>返回列表</Btn>
+          <Btn disabled={saving} onClick={() => void save()}>{saving ? t.saving : t.saveDraft}</Btn>
+          <Btn kind="ghost" onClick={() => guard(() => router.push("/admin/articles"))}>{t.backToList}</Btn>
         </div>
       </Section>
     </div>

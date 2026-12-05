@@ -5,7 +5,11 @@
  * - 两个位置二选一：主页中央弹窗（遮罩 + 居中卡片）或右下角弹窗
  *   （全站右下角浮动卡片，H5 为底部上方浮动卡片，不遮挡关键操作按钮）。
  * - 默认延迟 5 秒弹出、每会话最多 1 次（frequency=session，2026-11-30 起默认）；
- *   关闭（× / 点击遮罩，右下角只有 ×）后本会话不再展示（sessionStorage 会话键）；
+ *   关闭（×，右下角只有 ×）后本会话不再展示（sessionStorage 会话键）；
+ *   遮罩不拦截点击（2026-12-02 修复：中央弹窗在场时页面仍可点——遮罩
+ *   pointer-events-none，卡片 pointer-events-auto；此前全屏遮罩拦截全部
+ *   点击，390px 下筛选首点命中遮罩、30 秒超时，是走查④“首点无反应”
+ *   的真因。投放规则不变：延迟/频次/抑制/曝光上报均未动，关闭仍走 ×）。
  *   day/week 频次时关闭或勾选“今天不再显示”后当天不再展示（localStorage +
  *   Cookie + 服务端 popup_events 频控三重保障）。
  * - 滑入 300ms 缓动、关闭淡出 200ms；尊重 prefers-reduced-motion；
@@ -19,6 +23,7 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { usePathname } from "next/navigation";
 import type { PopupStrings } from "@/lib/apps-strings";
+import { getOrCreateViewerToken } from "@/lib/floating-ad";
 
 /** 未传 strings 时的英文兜底（布局正常会传入字典值）。 */
 const DEFAULT_STRINGS: PopupStrings = {
@@ -101,10 +106,12 @@ function suppressToday(id: string): void {
 
 async function postEvent(type: "impression" | "click" | "close"): Promise<void> {
   try {
+    // viewer token（2026-12-01 挂载修复）：与 serve 侧同一 token，
+    // 曝光才能记到频控要查的那一行；否则频控永远拦不住。
     await fetch("/api/ads/popup/event", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ type }),
+      body: JSON.stringify({ type, viewer: getOrCreateViewerToken() }),
     });
   } catch {
     // 统计上报失败不影响展示与关闭。
@@ -174,7 +181,7 @@ export default function PopupAd({
     const device = window.innerWidth < 768 ? "h5" : "pc";
     const controller = new AbortController();
     const timer = window.setTimeout(() => controller.abort(), POPUP_SERVE_TIMEOUT_MS);
-    fetch(`/api/ads/popup/serve?path=${encodeURIComponent(pathname ?? "/")}&device=${device}`, { signal: controller.signal })
+    fetch(`/api/ads/popup/serve?path=${encodeURIComponent(pathname ?? "/")}&device=${device}&viewer=${encodeURIComponent(getOrCreateViewerToken())}`, { signal: controller.signal })
       .then((r) => r.json())
       .then((j: { ok: boolean; data?: { ad: ServeAd | null } }) => {
         if (cancelled) return;
@@ -247,14 +254,15 @@ export default function PopupAd({
     if (!ad || closing) return;
     setClosing(true);
     void postEvent("close");
-    // frequency=session 时会话键已足够，不再写天级抑制；day/week 保留现有行为。
-    if (ad.frequency !== "session") suppressToday(ad.id);
+    // “今天不再显示”勾选时无论频次都写天级抑制；未勾选时沿用旧行为
+    //（frequency=session 靠会话键，day/week 写天级抑制）。
+    if (dontShowToday || ad.frequency !== "session") suppressToday(ad.id);
     const wait = reducedMotion ? 0 : 200;
     window.setTimeout(() => {
       setVisible(false);
       setAd(null);
     }, wait);
-  }, [ad, closing, reducedMotion]);
+  }, [ad, closing, dontShowToday, reducedMotion]);
 
   const clickAd = useCallback(() => {
     if (!ad) return;
@@ -296,7 +304,7 @@ export default function PopupAd({
           type="button"
           onClick={close}
           aria-label={strings.close}
-          className="shrink-0 rounded-full border border-white/15 px-2 py-0.5 text-sm text-slate-300 hover:bg-white/10"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/15 text-lg leading-none text-slate-300 hover:bg-white/10"
         >
           ×
         </button>
@@ -331,16 +339,14 @@ export default function PopupAd({
     return (
       <div
         role="dialog"
-        aria-modal="true"
+        aria-modal="false"
         aria-label={ad.title}
-        className="fixed inset-0 z-[90] flex items-center justify-center bg-black/70 p-4"
+        className="pointer-events-none fixed inset-0 z-[90] flex items-center justify-center bg-black/70 p-4"
         style={{ transitionDuration: `${closing ? exitMs : enterMs}ms`, opacity: closing ? 0 : 1 }}
-        onClick={close}
       >
         <div
-          className="card w-full max-w-md transition-all ease-out"
+          className="card pointer-events-auto w-full max-w-md transition-all ease-out"
           style={cardStyle}
-          onClick={(e) => e.stopPropagation()}
         >
           {body}
         </div>

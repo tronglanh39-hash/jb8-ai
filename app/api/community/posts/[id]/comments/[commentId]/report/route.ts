@@ -1,7 +1,7 @@
 /** POST /api/community/posts/[id]/comments/[commentId]/report — 举报评论（需登录；写 community_reports）。 */
 import { NextResponse } from "next/server";
 import { getDb, newId } from "@/lib/d1";
-import { getSessionUser } from "@/lib/community";
+import { getSessionUser } from "@/lib/user-auth";
 
 export const dynamic = "force-dynamic";
 

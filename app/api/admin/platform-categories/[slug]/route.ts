@@ -5,7 +5,7 @@ export const dynamic = "force-dynamic";
 
 /** PATCH /api/admin/platform-categories/[slug] — 编辑分类（名称/描述/排序/启用）。 */
 export async function PATCH(req: Request, ctx: { params: Promise<{ slug: string }> }) {
-  const g = await guard("platforms");
+  const g = await guard("platforms", "write");
   if ("res" in g) return g.res;
   const { slug } = await ctx.params;
   const { db, user } = g;
@@ -33,7 +33,7 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ slug: string 
 
 /** DELETE /api/admin/platform-categories/[slug] — 仅当分类下无平台时可删。 */
 export async function DELETE(req: Request, ctx: { params: Promise<{ slug: string }> }) {
-  const g = await guard("platforms");
+  const g = await guard("platforms", "write");
   if ("res" in g) return g.res;
   const { slug } = await ctx.params;
   const { db, user } = g;

@@ -17,7 +17,7 @@ import {
   type DimLike,
 } from "@/components/evaluation/evaluation-helpers";
 import { ISO_TO_CONTINENT } from "@/lib/evaluation-continents";
-import { METHODOLOGY_VERBATIM, buildEvaluationLabels } from "@/components/evaluation/labels";
+import { DIM_DICT_KEYS, METHODOLOGY_VERBATIM, buildEvaluationLabels } from "@/components/evaluation/labels";
 
 const read = (p: string) => fs.readFileSync(path.join(process.cwd(), p), "utf8");
 const evalDir = fs
@@ -50,10 +50,31 @@ function dimsOf(b: PreviewBrand): DimLike[] {
   }));
 }
 
+/** zh-CN 标题模板 + 维度名（与词典 zh-CN 一致；zh-CN 期望值不变）。 */
+const ZH_TEMPLATE = "{name} 六维评测：{composite} 分 {grade} 级，{strong}最强、{weak}最弱";
+const ZH_DIM_NAMES: Record<string, string> = {
+  kyc: "KYC 与风控",
+  license: "合规与牌照",
+  ui: "UI 体验",
+  service: "客服服务",
+  games: "游戏场馆",
+  rewards: "奖励与出金",
+};
+const EN_TEMPLATE =
+  "{name} 6D Evaluation: {composite} points, Grade {grade}, {strong} strongest, {weak} weakest";
+const EN_DIM_NAMES: Record<string, string> = {
+  kyc: "KYC & Risk Control",
+  license: "Compliance & Licensing",
+  ui: "UI Experience",
+  service: "Customer Service",
+  games: "Games",
+  rewards: "Rewards & Withdrawals",
+};
+
 describe("编辑标题由真实数据生成（17 家 PDF 数据）", () => {
   it("全部 17 家标题含综合分 + 评级 + 最强/最弱维度名", () => {
     for (const b of preview.brands) {
-      const title = buildArticleTitle(b.name, b.composite, b.grade, dimsOf(b));
+      const title = buildArticleTitle(b.name, b.composite, b.grade, dimsOf(b), ZH_TEMPLATE, ZH_DIM_NAMES);
       expect(title).toContain(`${b.name} 六维评测`);
       expect(title).toContain(`${b.composite.toFixed(1)} 分 ${b.grade} 级`);
       expect(title).toMatch(/最强、.*最弱$/);
@@ -61,13 +82,13 @@ describe("编辑标题由真实数据生成（17 家 PDF 数据）", () => {
   });
   it("Stake 标题：85.6 分 A 级，游戏场馆最强、奖励与出金最弱（82 并列取权重更高者）", () => {
     const stake = preview.brands.find((b) => b.slug === "stake")!;
-    expect(buildArticleTitle(stake.name, stake.composite, stake.grade, dimsOf(stake))).toBe(
+    expect(buildArticleTitle(stake.name, stake.composite, stake.grade, dimsOf(stake), ZH_TEMPLATE, ZH_DIM_NAMES)).toBe(
       "Stake 六维评测：85.6 分 A 级，游戏场馆最强、奖励与出金最弱",
     );
   });
   it("BetFury 标题取整 80.3（不取 80.4）", () => {
     const betfury = preview.brands.find((b) => b.slug === "betfury")!;
-    expect(buildArticleTitle(betfury.name, betfury.composite, betfury.grade, dimsOf(betfury))).toContain(
+    expect(buildArticleTitle(betfury.name, betfury.composite, betfury.grade, dimsOf(betfury), ZH_TEMPLATE, ZH_DIM_NAMES)).toContain(
       "80.3 分 A- 级",
     );
   });
@@ -81,6 +102,88 @@ describe("编辑标题由真实数据生成（17 家 PDF 数据）", () => {
     const { strongest, weakest } = strongestWeakest(dims);
     expect(strongest?.name).toBe("乙");
     expect(weakest?.name).toBe("丙");
+  });
+  it("en 标题本地化：Stake 85.6 points, Grade A, Games strongest, Rewards & Withdrawals weakest", () => {
+    const stake = preview.brands.find((b) => b.slug === "stake")!;
+    expect(
+      buildArticleTitle(stake.name, stake.composite, stake.grade, dimsOf(stake), EN_TEMPLATE, EN_DIM_NAMES),
+    ).toBe("Stake 6D Evaluation: 85.6 points, Grade A, Games strongest, Rewards & Withdrawals weakest");
+  });
+  it("ko 标题用词典实译模板 + 维度名（非英文回退、非中文）", () => {
+    const ko = JSON.parse(read("locales/ko.json")) as { evaluation: Record<string, string> };
+    const dimNames: Record<string, string> = {};
+    for (const [dimKey, dictKey] of Object.entries(DIM_DICT_KEYS)) {
+      dimNames[dimKey] = ko.evaluation[dictKey];
+    }
+    const stake = preview.brands.find((b) => b.slug === "stake")!;
+    const title = buildArticleTitle(
+      stake.name,
+      stake.composite,
+      stake.grade,
+      dimsOf(stake),
+      ko.evaluation.articleTitle,
+      dimNames,
+    );
+    expect(title).toContain("6D 평가");
+    expect(title).toContain("게임");
+    expect(title).toContain("보상 및 출금");
+    expect(title).not.toContain("六维评测");
+    expect(title).not.toMatch(/[\u4e00-\u9fff]/);
+  });
+  it("维度名缺 key 时回退 D1 原名（dimNames[d.key] ?? d.name）", () => {
+    const dims: DimLike[] = [
+      { key: "kyc", name: "KYC 与风控", score: 90, weight: 15 },
+      { key: "unknown-dim", name: "未知维度", score: 60, weight: 10 },
+    ];
+    const title = buildArticleTitle("Test", 75.0, "B+", dims, ZH_TEMPLATE, { kyc: "KYC 与风控" });
+    expect(title).toContain("KYC 与风控最强");
+    expect(title).toContain("未知维度最弱");
+  });
+  it("新 key 17 个十语种齐全、非空、实译（非英文回退、非中文串入）", () => {
+    const keys = [
+      "articleTitle",
+      "dimKyc",
+      "dimLicense",
+      "dimUi",
+      "dimService",
+      "dimGames",
+      "dimRewards",
+      "dimFunds",
+      "dimDepth",
+      "dimFees",
+      "dimProduct",
+      "dimSupport",
+      "dimAudit",
+      "dimLiquidity",
+      "dimExperience",
+      "dimCoverage",
+      "dimCommunity",
+    ];
+    const locales = ["zh-CN", "zh-TW", "en", "ko", "ja", "ar", "th", "es", "fr", "ru"];
+    const dicts: Record<string, { evaluation: Record<string, string> }> = {};
+    for (const f of locales) {
+      dicts[f] = JSON.parse(read(`locales/${f}.json`)) as { evaluation: Record<string, string> };
+    }
+    for (const k of keys) {
+      for (const f of locales) {
+        expect(dicts[f].evaluation[k], `${f} evaluation.${k}`).toBeTruthy();
+      }
+      for (const f of ["zh-CN", "zh-TW", "ko", "ja", "ar", "th", "es", "fr", "ru"]) {
+        expect(dicts[f].evaluation[k], `${f} evaluation.${k} not en`).not.toBe(dicts.en.evaluation[k]);
+      }
+      for (const f of ["ko", "th", "es", "fr", "ar", "ru"]) {
+        expect(dicts[f].evaluation[k], `${f} evaluation.${k} no CJK`).not.toMatch(/[\u4e00-\u9fff]/);
+      }
+      expect(dicts.ja.evaluation[k], `ja evaluation.${k} != zh-CN`).not.toBe(dicts["zh-CN"].evaluation[k]);
+      expect(dicts["zh-TW"].evaluation[k], `zh-TW evaluation.${k} != zh-CN`).not.toBe(
+        dicts["zh-CN"].evaluation[k],
+      );
+      for (const f of locales) {
+        for (const ph of ["{name}", "{composite}", "{grade}", "{strong}", "{weak}"]) {
+          if (k === "articleTitle") expect(dicts[f].evaluation[k]).toContain(ph);
+        }
+      }
+    }
   });
 });
 
@@ -216,12 +319,18 @@ describe("紫色 token（无写死色值、无已废弃评级变量）", () => {
 });
 
 describe("接线（详情页 / 分类页 / hub）", () => {
-  it("详情页接入文章区（评分摘要之后、平台事实之前）", () => {
+  it("详情页接入文章区（评分摘要之后、平台动向之前）", () => {
     const page = read("app/[locale]/platform/[slug]/page.tsx");
     expect(page).toContain("getPublishedDetail");
     expect(page).toContain("<EvaluationArticle");
+    // GSP 根治（2026-12-03）：EvaluationArticleSection 包装已删除——它用 headers()
+    // 拼 pageUrl，是动态洞之一；现 <EvaluationArticle 直接渲染，pageUrl 取静态
+    // SITE_URL。顺序断言改为对直接渲染调用处；渲染顺序未变
+    // （评分摘要 </article> 之后、平台动向 <PlatformUpdatesSection 之前）。
+    // 包装不得复活：复活即重新引入 headers() 动态读数，毁掉 generateStaticParams。
+    expect(page).not.toContain("<EvaluationArticleSection");
     expect(page.indexOf("<EvaluationArticle")).toBeGreaterThan(page.indexOf("</article>"));
-    expect(page.indexOf("<EvaluationArticle")).toBeLessThan(page.indexOf('data-testid="platform-facts"'));
+    expect(page.indexOf("<EvaluationArticle")).toBeLessThan(page.indexOf("<PlatformUpdatesSection"));
   });
   it("分类页接入 Top10 + 综合分排序 + 卡片徽章", () => {
     const page = read("app/[locale]/apps/[category]/page.tsx");
@@ -249,6 +358,33 @@ describe("接线（详情页 / 分类页 / hub）", () => {
   });
 });
 
+describe("P2 维度名本地化接线（雷达/breakdown/排序下拉/对比表读 labels.dimNames）", () => {
+  it("RadarSection 接 dimNames：雷达点/breakdown/证据行用 dimNames[d.key] ?? d.name", () => {
+    const radar = read("components/evaluation/RadarSection.tsx");
+    expect(radar).toContain("dimNames: Record<string, string>");
+    expect(radar).toContain("dimNames[d.key] ?? d.name");
+    expect(radar).toContain("deriveShortNames");
+    expect(radar).toContain("shortNames={shortNames}");
+  });
+  it("EvaluationArticle 传 labels.dimNames 给 RadarSection，breakdown 与权重表本地化", () => {
+    const article = read("components/evaluation/EvaluationArticle.tsx");
+    expect(article).toContain("dimNames={labels.dimNames}");
+    expect(article).toContain("{labels.dimNames[d.key] ?? d.name}");
+  });
+  it("RankingList 排序下拉用 labels.dimNames，CompareTable 收到 dimNames", () => {
+    const ranking = read("components/evaluation/RankingList.tsx");
+    expect(ranking).toContain("{labels.dimNames[d.key] ?? d.name}");
+    expect(ranking).toContain("dimNames: labels.dimNames");
+    const compare = read("components/evaluation/CompareTable.tsx");
+    expect(compare).toContain("dimNames: Record<string, string>");
+    expect(compare).toContain("{labels.dimNames[dim.key] ?? dim.name}");
+  });
+  it("RadarSection 证据行去掉硬编码中文单位“分”", () => {
+    const radar = read("components/evaluation/RadarSection.tsx");
+    expect(radar).not.toContain("{active.score} 分");
+  });
+});
+
 describe("更名 Crypto Casino → We3 Betting", () => {
   it("10 语种词典 category.casino 均为 We3 Betting", () => {
     for (const f of ["zh-CN", "zh-TW", "en", "ko", "ja", "ar", "th", "es", "fr", "ru"]) {
@@ -262,13 +398,47 @@ describe("更名 Crypto Casino → We3 Betting", () => {
     expect(read("lib/legal-content.ts")).not.toContain("Crypto Casino");
     expect(read("lib/legal-content.ts")).toContain("We3 Betting");
   });
-  it("evaluation.* 键在 zh-CN 与 en 均存在，方法论原文一致", () => {
-    for (const f of ["zh-CN", "en"]) {
-      const d = JSON.parse(read(`locales/${f}.json`)) as { evaluation: Record<string, string> };
-      expect(d.evaluation.title).toBeTruthy();
-      expect(d.evaluation.methodology).toBe(METHODOLOGY_VERBATIM);
-      expect(d.evaluation.sortComposite).toBeTruthy();
-      expect(d.evaluation.top10Title).toBeTruthy();
-    }
+  it("evaluation.* 键在 zh-CN 与 en 均存在；zh-CN 方法论为原文，en 方法论为英文译文", () => {
+    const zh = JSON.parse(read("locales/zh-CN.json")) as { evaluation: Record<string, string> };
+    expect(zh.evaluation.title).toBeTruthy();
+    expect(zh.evaluation.methodology).toBe(METHODOLOGY_VERBATIM);
+    expect(zh.evaluation.sortComposite).toBeTruthy();
+    expect(zh.evaluation.top10Title).toBeTruthy();
+    const en = JSON.parse(read("locales/en.json")) as { evaluation: Record<string, string> };
+    expect(en.evaluation.title).toBeTruthy();
+    expect(en.evaluation.methodology).toBeTruthy();
+    expect(en.evaluation.methodology).not.toMatch(/[\u4e00-\u9fff]/);
+    expect(en.evaluation.methodology).toContain("six-dimension evaluation system");
+    expect(en.evaluation.sortComposite).toBeTruthy();
+    expect(en.evaluation.top10Title).toBeTruthy();
+  });
+});
+
+describe("英文详情页中文残留修复（2026-12-04，浏览器实测 22b68d7a）", () => {
+  it("雷达图 aria-label 走本地化 radarTitle，不再硬编码中文", () => {
+    const radar = read("components/evaluation/RadarChart.tsx");
+    expect(radar).not.toContain('aria-label="六维雷达图"');
+    expect(radar).toContain("ariaLabel");
+    expect(radar).toContain('aria-label={ariaLabel ?? "六维雷达图"}');
+    const section = read("components/evaluation/RadarSection.tsx");
+    expect(section).toContain("radarTitle: string");
+    expect(section).toContain("ariaLabel={labels.radarTitle}");
+    // 两处调用方均传入 radarTitle（详情页 + 评测排行榜页）
+    expect(read("components/evaluation/EvaluationArticle.tsx")).toContain(
+      "radarTitle: labels.radarTitle,",
+    );
+    expect(read("app/[locale]/evaluation/page.tsx")).toContain("radarTitle: labels.radarTitle,");
+    // 词典既有值：en 为 6D Radar，zh-CN 为六维雷达图（不编造新译文）
+    const en = JSON.parse(read("locales/en.json")) as { evaluation: Record<string, string> };
+    expect(en.evaluation.radarTitle).toBe("6D Radar");
+    const zh = JSON.parse(read("locales/zh-CN.json")) as { evaluation: Record<string, string> };
+    expect(zh.evaluation.radarTitle).toBe("六维雷达图");
+  });
+  it("Market share 备注括号按 locale：CJK 全角、其余半角，无无条件硬编码全角", () => {
+    const article = read("components/evaluation/EvaluationArticle.tsx");
+    expect(article).not.toContain("{detail.marketShareNote ? `（${detail.marketShareNote}）` : \"\"}");
+    expect(article).toContain("isCjkLocale");
+    expect(article).toContain("`(${detail.marketShareNote})`");
+    expect(article).toContain("`（${detail.marketShareNote}）`");
   });
 });

@@ -9,7 +9,7 @@ const SELECT = "id, platform_id, locale, question, answer, sort_order, status, c
 
 /** PATCH /api/admin/platforms/[id]/faqs/[faqId] — 编辑一条 FAQ。 */
 export async function PATCH(req: Request, ctx: { params: Promise<{ id: string; faqId: string }> }) {
-  const g = await guard("platforms");
+  const g = await guard("platforms", "write");
   if ("res" in g) return g.res;
   const { id, faqId } = await ctx.params;
   const { db, user } = g;
@@ -41,7 +41,7 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string; f
 
 /** DELETE /api/admin/platforms/[id]/faqs/[faqId] — 删除一条 FAQ（记审计）。 */
 export async function DELETE(req: Request, ctx: { params: Promise<{ id: string; faqId: string }> }) {
-  const g = await guard("platforms");
+  const g = await guard("platforms", "write");
   if ("res" in g) return g.res;
   const { id, faqId } = await ctx.params;
   const { db, user } = g;

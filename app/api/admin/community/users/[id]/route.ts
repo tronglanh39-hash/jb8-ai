@@ -1,6 +1,6 @@
 /** GET /api/admin/community/users/[id] — 用户详情（积分明细、发帖/评论记录、封禁记录、等级变更）。 */
 import { guard, ok, fail } from "../../../_lib";
-import { getUserLevel } from "@/lib/community";
+import { getUserLevel } from "@/lib/user-points";
 
 export const dynamic = "force-dynamic";
 

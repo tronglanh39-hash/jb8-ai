@@ -23,6 +23,11 @@ export async function POST(req: Request) {
   const code = asStr(body.code);
   if (!code) return fail("MFA_CODE_REQUIRED", "请输入 6 位验证码或恢复码以确认解绑", 400);
   const { db, user } = g;
+  // 超级管理员强制 MFA：本人也不可解绑（否则强制形同虚设）；如需解绑须由
+  // 另一名超级管理员在“用户与登录”页撤销。
+  if (user.role === "super_admin") {
+    return fail("MFA_REQUIRED_FOR_SUPER_ADMIN", "超级管理员必须启用 MFA，不可解绑", 403);
+  }
   const mfa = await getMfaRow(db, user.id);
   if (!mfa) return fail("MFA_CONFIG_MISSING", "请先应用 migration-043（admin_users 缺 MFA 列）", 503);
   if (mfa.mfa_enabled !== 1 || !mfa.mfa_secret_enc) return fail("MFA_NOT_ENABLED", "该账号未启用 MFA", 409);

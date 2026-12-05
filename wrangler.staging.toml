@@ -34,10 +34,34 @@ binding = "DB"
 database_name = "jb8-ai-staging"
 database_id = "afb2bf95-25b1-4820-a561-6387b6ce2c1c"
 
+# Cloudflare Workers AI（平台动态自动翻译，迁移 080，2026-12-03，与生产同结构）。
+[ai]
+binding = "AI"
+
 # R2（沿用生产桶；staging 不做上传写操作）。
 [[r2_buckets]]
 binding = "UPLOADS"
 bucket_name = "jb8-ai-uploads"
+
+# OpenNext R2 增量缓存 + DO 队列 + D1 标签缓存（页面缓存 2026-12-01，
+# 与生产 wrangler.toml 同结构；桶与库均指向 staging 自身）。
+# 桶 jb8-ai-staging-opennext-cache 已建（2026-12-01）。
+[[r2_buckets]]
+binding = "NEXT_INC_CACHE_R2_BUCKET"
+bucket_name = "jb8-ai-staging-opennext-cache"
+
+[[durable_objects.bindings]]
+name = "NEXT_CACHE_DO_QUEUE"
+class_name = "DOQueueHandler"
+
+[[d1_databases]]
+binding = "NEXT_TAG_CACHE_D1"
+database_name = "jb8-ai-staging"
+database_id = "afb2bf95-25b1-4820-a561-6387b6ce2c1c"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["DOQueueHandler"]
 
 [vars]
 STAGING = "1"

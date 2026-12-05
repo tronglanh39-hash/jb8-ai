@@ -9,6 +9,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import AdSlot from "@/components/AdSlot";
+import CountUp from "@/components/CountUp";
 import type {
   EvaluationBrandDetail,
   EvaluationRankingRow,
@@ -54,7 +55,16 @@ export default function EvaluationArticle({
    */
   historyFeed?: ReactNode;
 }) {
-  const title = buildArticleTitle(detail.name, detail.composite, detail.grade, detail.dimensions);
+  const title = buildArticleTitle(
+    detail.name,
+    detail.composite,
+    detail.grade,
+    detail.dimensions,
+    labels.articleTitle,
+    labels.dimNames,
+  );
+  /** CJK 语种用全角括号（），其余语种用半角 ()（marketShareNote 等硬编码标点）。 */
+  const isCjkLocale = locale.startsWith("zh") || locale === "ja" || locale === "ko";
   const idx = ranking.findIndex((r) => r.slug === detail.slug);
   const prev = idx > 0 ? ranking[idx - 1] : null;
   const next = idx >= 0 && idx < ranking.length - 1 ? ranking[idx + 1] : null;
@@ -121,12 +131,12 @@ export default function EvaluationArticle({
           <p className="text-xs font-semibold text-slate-400">{labels.expertReview}</p>
           <p className="mt-1 flex flex-wrap items-center gap-2">
             <span className="text-4xl font-bold tabular-nums text-slate-100">
-              {detail.composite.toFixed(1)}
+              <CountUp value={detail.composite} decimals={1} />
             </span>
             <EvaluationBadge composite={detail.composite} grade={detail.grade} label={labels.badgeLabel} />
             {detail.fundRisk ? (
               <span className="inline-flex items-center rounded-full border border-white/15 px-2 py-0.5 text-[11px] font-medium text-slate-300">
-                {labels.fundRisk} {detail.fundRisk}
+                {labels.fundRisk} {labels.fundRiskValues[detail.fundRisk] ?? detail.fundRisk}
               </span>
             ) : null}
           </p>
@@ -155,50 +165,27 @@ export default function EvaluationArticle({
           ) : null}
         </div>
       </div>
-      {/* 5. 雷达图（带标题的 figure） */}
+      {/* 5. 雷达图（带标题的 figure）：雷达图 + 维度条，双向高亮 */}
       <figure className="mt-8">
         <figcaption className="text-lg font-semibold text-slate-100">{labels.radarTitle}</figcaption>
-        <RadarSection
-          dimensions={detail.dimensions}
-          labels={{
-            title: labels.radarTitle,
-            weight: labels.weight,
-            score: labels.score,
-            evidence: labels.evidence,
-          }}
-        />
+        <div className="mt-4">
+          <RadarSection
+            dimensions={detail.dimensions}
+            dimNames={labels.dimNames}
+            labels={{
+              weight: labels.weight,
+              score: labels.score,
+              evidence: labels.evidence,
+              radarTitle: labels.radarTitle,
+            }}
+          />
+        </div>
       </figure>
-      {/* 6. 逐项解析（维度名、分数、权重、分数条、证据句；不渲染来源） */}
-      <div className="mt-8">
-        <h3 className="text-lg font-semibold text-slate-100">{labels.dimensionsTitle}</h3>
-        {detail.dimensions.map((d) => (
-          <section key={d.key} className="mt-4 border-t border-white/5 pt-4 first:border-t-0 first:pt-0">
-            <h4 className="flex flex-wrap items-baseline justify-between gap-2 text-base font-semibold text-slate-100">
-              <span>{d.name}</span>
-              <span className="text-sm font-normal text-slate-400">
-                {labels.score} {d.score} · {labels.weight} {d.weight}%
-              </span>
-            </h4>
-            <span className="mt-2 block h-2 overflow-hidden rounded-full" style={{ background: "var(--color-panel)" }}>
-              <span
-                className="block h-full rounded-full"
-                style={{
-                  width: `${Math.max(0, Math.min(100, d.score))}%`,
-                  background: "var(--jb8-primary, var(--color-lilac))",
-                }}
-              />
-            </span>
-            {d.evidence ? (
-              <p className="mt-2 text-sm leading-relaxed text-slate-300">{d.evidence}</p>
-            ) : null}
-          </section>
-        ))}
-      </div>
-      {/* 7. 细长广告条 slot G（约 50px，逐项解析与牌照与资金之间） */}
+      {/* 6. 细长广告条 slot G（约 50px，雷达区与牌照与资金之间） */}
       <div className="mt-8">
         <AdSlot slot="G" variant="strip" locale={locale} />
       </div>
-      {/* 8. 牌照与资金 */}
+      {/* 7. 牌照与资金 */}
       <div className="mt-8">
         <h3 className="text-lg font-semibold text-slate-100">{labels.licenseTitle}</h3>
         {detail.licenseText ? (
@@ -207,7 +194,10 @@ export default function EvaluationArticle({
         <p className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-400">
           {detail.licenseStatus ? (
             <span className="inline-flex items-center rounded-full border border-white/15 px-2 py-0.5 font-medium text-slate-300">
-              {labels.licenseStatus} {detail.licenseStatus}
+              {labels.licenseStatus}{" "}
+              {detail.licenseStatus
+                ? (labels.licenseStatusValues[detail.licenseStatus] ?? detail.licenseStatus)
+                : null}
             </span>
           ) : null}
           {detail.licenseNote ? <span>{detail.licenseNote}</span> : null}
@@ -215,7 +205,7 @@ export default function EvaluationArticle({
         {detail.fundRisk ? (
           <p className="mt-3 flex flex-wrap items-center gap-2 text-sm text-slate-300">
             <span className="inline-flex items-center rounded-full border border-white/15 px-2 py-0.5 text-[11px] font-medium">
-              {labels.fundRisk} {detail.fundRisk}
+              {labels.fundRisk} {labels.fundRiskValues[detail.fundRisk] ?? detail.fundRisk}
             </span>
             {detail.fundRiskNote ? <span className="text-xs text-slate-400">{detail.fundRiskNote}</span> : null}
           </p>
@@ -254,7 +244,11 @@ export default function EvaluationArticle({
           {detail.marketShare ? (
             <span>
               {labels.marketShare} {detail.marketShare}
-              {detail.marketShareNote ? `（${detail.marketShareNote}）` : ""}
+              {detail.marketShareNote
+                ? isCjkLocale
+                  ? `（${detail.marketShareNote}）`
+                  : `(${detail.marketShareNote})`
+                : ""}
             </span>
           ) : null}
           {detail.deposits ? (
@@ -264,14 +258,14 @@ export default function EvaluationArticle({
           ) : null}
         </p>
       </div>
-      {/* 9. 奖励（PDF 融合口径的 rewardsNote；数字仍以现有 platform_rewards 为准） */}
+      {/* 8. 奖励（PDF 融合口径的 rewardsNote；数字仍以现有 platform_rewards 为准） */}
       {detail.rewardsNote ? (
         <div className="mt-8">
           <h3 className="text-lg font-semibold text-slate-100">{labels.rewardsTitle}</h3>
           <p className="mt-3 text-sm leading-relaxed text-slate-300">{detail.rewardsNote}</p>
         </div>
       ) : null}
-      {/* 10. 受限国家 */}
+      {/* 9. 受限国家 */}
       <div className="mt-8">
         <h3 className="text-lg font-semibold text-slate-100">{labels.countriesTitle}</h3>
         <div className="mt-3">
@@ -294,7 +288,7 @@ export default function EvaluationArticle({
           />
         </div>
       </div>
-      {/* 11. 视频与分享 */}
+      {/* 10. 视频与分享 */}
       <div className="mt-8">
         <h3 className="text-lg font-semibold text-slate-100">{labels.videoTitle}</h3>
         <div className="mt-3 max-w-[720px]">
@@ -343,7 +337,7 @@ export default function EvaluationArticle({
       {/* 历史评分插槽：分品牌历次快照（最新动态之后、方法与免责之前）；
           未传入 historyFeed 时不渲染任何占位。 */}
       {historyFeed ?? null}
-      {/* 12. 方法与免责（方法论原文；权重表；评级标尺；评测日期；免责声明；不列来源） */}
+      {/* 11. 方法与免责（方法论原文；权重表；评级标尺；评测日期；免责声明；不列来源） */}
       <div className="mt-8">
         <h3 className="text-lg font-semibold text-slate-100">{labels.methodTitle}</h3>
         <p className="mt-3 text-sm leading-relaxed text-slate-300">{labels.methodology}</p>
@@ -354,7 +348,7 @@ export default function EvaluationArticle({
               key={d.key}
               className="inline-flex items-center rounded-full border border-white/10 bg-white/[0.03] px-2.5 py-1 text-xs text-slate-300"
             >
-              {d.name} {d.weight}%
+              {labels.dimNames[d.key] ?? d.name} {d.weight}%
             </li>
           ))}
         </ul>
@@ -366,7 +360,7 @@ export default function EvaluationArticle({
               className="inline-flex items-center rounded-full border border-white/10 bg-white/[0.03] px-2.5 py-1 text-xs text-slate-300"
             >
               {g.grade} · {g.min}+
-              {g.label ? ` · ${g.label}` : ""}
+              {g.label ? ` · ${labels.gradeScaleLabels[g.label] ?? g.label}` : ""}
             </li>
           ))}
         </ul>
@@ -374,7 +368,7 @@ export default function EvaluationArticle({
           {labels.reviewDate} {reviewDateText} · {labels.disclaimer}
         </p>
       </div>
-      {/* 13. 上下一家（按综合分名次；首尾禁用；URL 同步 ?brand=） */}
+      {/* 12. 上下一家（按综合分名次；首尾禁用；URL 同步 ?brand=） */}
       <nav aria-label={labels.title} className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-4">
         {prev ? (
           <Link

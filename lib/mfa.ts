@@ -282,6 +282,17 @@ export async function getMfaRow(db: D1Like, userId: string): Promise<MfaRow | nu
   }
 }
 
+/**
+ * 超级管理员是否须强制绑定 MFA（2026-12-02 起）：角色为 super_admin 且
+ * 尚未启用 MFA 时为 true。迁移 043 未应用（mfa 为 null）时返回 false，
+ * 绝不因缺列锁死登录，与 getMfaRow 的容错口径一致。
+ */
+export function mfaSetupRequiredFor(role: string, mfa: MfaRow | null): boolean {
+  if (role !== "super_admin") return false;
+  if (mfa === null) return false;
+  return !(mfa.mfa_enabled === 1 && mfa.mfa_secret_enc);
+}
+
 export async function setMfaFields(db: D1Like, userId: string, fields: Partial<Record<keyof MfaRow, string | number | null>>): Promise<void> {
   const keys = Object.keys(fields);
   if (keys.length === 0) return;

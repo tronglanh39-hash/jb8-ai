@@ -53,7 +53,8 @@ export function AuthForms(props: {
   labels: AccountLabels;
   loginTitle?: string;
   registerTitle?: string;
-  /** OAuth 可用性（服务端页按环境变量传入；未传时按未配置处理，绝不假装可用）。 */
+  /** OAuth 登录就绪状态（服务端页按“配置 AND 回调已实现”传入；
+      未传时按未就绪处理，入口不渲染，绝不假装可用）。 */
   oauth?: { google: boolean; telegram: boolean };
 }) {
   const { labels, loginTitle, registerTitle } = props;
@@ -116,29 +117,24 @@ export function AuthForms(props: {
         </button>
       </div>
       <Msg text={msg} ok={msgOk} />
-      <div className="mt-5 flex flex-col gap-2">
-        {/* F1（N01）：OAuth 按钮按服务端传入的配置状态渲染——已配置时为
-            真实授权入口（/api/auth/google、/api/auth/telegram），未配置时
-            禁用并诚实标注“未配置”，不模拟成功。 */}
-        {oauth.google ? (
-          <Link href="/api/auth/google" className="btn-ghost min-h-11 w-full">
-            {labels.googleBtn}
-          </Link>
-        ) : (
-          <button type="button" disabled className="btn-ghost min-h-11 w-full opacity-50" title={labels.googleUnavailable}>
-            {labels.googleBtn} · {labels.oauthNotConfigured}
-          </button>
-        )}
-        {oauth.telegram ? (
-          <Link href="/api/auth/telegram" className="btn-ghost min-h-11 w-full">
-            {labels.telegramBtn}
-          </Link>
-        ) : (
-          <button type="button" disabled className="btn-ghost min-h-11 w-full opacity-50" title={labels.telegramUnavailable}>
-            {labels.telegramBtn} · {labels.oauthNotConfigured}
-          </button>
-        )}
-      </div>
+      {/* F1（N01）：OAuth 按钮只在登录就绪（已配置 AND 回调已实现）时渲染
+          为真实授权入口（/api/auth/google、/api/auth/telegram）；回调未
+          接通时入口下线（2026-12-02 前端 P1），不渲染死链，下方说明文案
+          诚实标注“暂不可用”，不模拟成功。 */}
+      {oauth.google || oauth.telegram ? (
+        <div className="mt-5 flex flex-col gap-2">
+          {oauth.google ? (
+            <Link href="/api/auth/google" className="btn-ghost min-h-11 w-full">
+              {labels.googleBtn}
+            </Link>
+          ) : null}
+          {oauth.telegram ? (
+            <Link href="/api/auth/telegram" className="btn-ghost min-h-11 w-full">
+              {labels.telegramBtn}
+            </Link>
+          ) : null}
+        </div>
+      ) : null}
       <p className="mt-4 text-xs leading-relaxed text-slate-500">
         {oauth.google && oauth.telegram
           ? labels.oauthAvailable

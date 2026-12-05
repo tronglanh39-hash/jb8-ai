@@ -83,13 +83,20 @@ describe("F 组：后台与语言（内存 D1 实测）", () => {
         n++;
         continue;
       }
+      // 2026-12-03 SEO Betting 描述去重：9 家 Betting 平台的回退表已改成
+      // 最终 D1 专属描述，与 migration-013 的模板句有意不一致，只计数、不核对文案。
+      // （7 家 + stake/cloudbet：migration-084 回退表同步 lane 同款豁免。）
+      if (["bc-game", "betfury", "betpanda", "rainbet", "roobet", "shuffle", "thrill", "stake", "cloudbet"].includes(slug)) {
+        n++;
+        continue;
+      }
       const desc = raw.replace(/''/g, "'");
       expect(PLATFORM_DESCRIPTION_I18N[slug]?.[locale as keyof (typeof PLATFORM_DESCRIPTION_I18N)[string]]).toBe(desc);
       seen.add(`${slug}:${locale}`);
       n++;
     }
     expect(n).toBe(210); // 30 家 × 7 语言（migration-013 历史文件本身未改；含已下线 BK8 的 7 条）
-    expect(seen.size).toBe(203); // 210 − BK8 7 条
+    expect(seen.size).toBe(140); // 210 − BK8 7 条 − Betting 9 家 × 7 语言 63 条
   });
 
   it("migration-013 应用：logo_path_prev 列 + 7 语言种子行 + TikTok/YouTube 禁用", () => {

@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
  * 改动记审计，并失效 Fun Web 列表页与该平台详情页缓存。
  */
 export async function POST(req: Request) {
-  const g = await guard("platforms");
+  const g = await guard("platforms", "write");
   if ("res" in g) return g.res;
   const body = await parseBody(req);
   if (!body) return fail("VALIDATION", "请求体须为 JSON 对象", 400);

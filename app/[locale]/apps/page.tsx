@@ -15,7 +15,8 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { getDb } from "@/lib/d1";
 import { getSiteTexts } from "@/lib/site-config";
-import { pageSeo, pickSeoCopy, seoDict } from "@/lib/seo";
+import { SITE_URL, pageSeo, pickSeoCopy, seoDict } from "@/lib/seo";
+import { collectionJsonLd } from "@/lib/page-jsonld";
 import { getPlatforms } from "@/lib/content";
 import { applyPlatformDisplayOverrides } from "../../api/_lib/display-overrides";
 import { getEffectiveRatings } from "@/lib/ratings";
@@ -86,13 +87,40 @@ export default async function AppsPage({
 }) {
   const { locale: rawLocale } = await params;
   const locale = asLocale(rawLocale);
+  const db = getDb();
   const dict = await getDictionary(locale);
   // 文案接线（2026-11-26）：本次渲染只查一次 site_texts（与 layout 共用
   // 请求缓存）。apps.title → h1（本页标题是写死的 "Web3 App"，词典里
   // 没有 apps.title）；apps.search_placeholder → 搜索框；apps.empty →
   // 空分类卡片行（emptyCategory）；common.loading / common.no_data →
   // 榜单的加载 / 空状态（经 boardStrings 传入，Leaderboard 本身不改）。
-  const texts = await getSiteTexts(getDb(), locale);
+  // 批 1（2026-12-01 首页卡顿修复 home-lag：此前串行 await，约 10 次
+  // D1 往返排队是 /apps TTFB 约 3 秒的主因）：文案、分类、分类展示名、
+  // 全平台、榜单配置互不依赖，并行取。getCategoryDisplayMap 需 dict，
+  // 故 dict 先单独取一次（本地词典文件，快）。
+  const loadCategories = async (): Promise<CategoryRow[]> => {
+    if (!db) return [];
+    try {
+      const { results } = await db
+        .prepare(
+          `SELECT c.slug, c.name, c.description, c.sort_order,
+                  (SELECT COUNT(*) FROM platforms p WHERE p.category = c.slug AND p.active = 1 AND p.deleted_at IS NULL) AS platform_count
+             FROM platform_categories c WHERE c.active = 1 ORDER BY c.sort_order ASC`,
+        )
+        .all<CategoryRow>();
+      return results;
+    } catch {
+      return [];
+    }
+  };
+  const [texts, loadedCategories, displayMap, all, config] = await Promise.all([
+    getSiteTexts(db, locale),
+    loadCategories(),
+    getCategoryDisplayMap(db, locale, dict),
+    getPlatforms(locale),
+    db ? getLeaderboardConfig(db) : Promise.resolve(null),
+  ]);
+  let categories = loadedCategories;
   const ov = (page: string, key: string, fallback: string): string =>
     texts.get(`${page}:${key}`) ?? fallback;
   const baseStrings = getAppsStrings(dict);
@@ -101,7 +129,6 @@ export default async function AppsPage({
     searchPlaceholder: ov("apps", "search_placeholder", baseStrings.searchPlaceholder),
     emptyCategory: ov("apps", "empty", baseStrings.emptyCategory),
   };
-  const db = getDb();
   // 浏览区筛选 / 搜索 / 排序（W-A/W-1）：状态全进 URL（?q=&category=&sort=），
   // 可分享、可返回恢复；非法 category/sort 视为未筛选/默认排序，不 404。
   const sp = await searchParams;
@@ -116,21 +143,6 @@ export default async function AppsPage({
   const browseSort: PlatformSortKey = parseSortParam(sp.sort);
   const baseHref = `/${locale}/apps`;
 
-  let categories: CategoryRow[] = [];
-  if (db) {
-    try {
-      const { results } = await db
-        .prepare(
-          `SELECT c.slug, c.name, c.description, c.sort_order,
-                  (SELECT COUNT(*) FROM platforms p WHERE p.category = c.slug AND p.active = 1 AND p.deleted_at IS NULL) AS platform_count
-             FROM platform_categories c WHERE c.active = 1 ORDER BY c.sort_order ASC`,
-        )
-        .all<CategoryRow>();
-      categories = results;
-    } catch {
-      categories = [];
-    }
-  }
   if (categories.length === 0) {
     // 无 D1 或分类表为空：按 slug 回退词典/内置品牌名，永不空白。
     categories = ORDER.map((slug, i) => {
@@ -147,14 +159,12 @@ export default async function AppsPage({
   // F1（N03）：分类名/描述以 D1 platform_categories 为准
   // （lib/categories.ts：品牌名、本地化短名、描述三槽位一次解析），
   // 词典只作回退；新增分类无词典行时名称取 D1 名，永不为空。
-  const displayMap = await getCategoryDisplayMap(db, locale, dict);
   const displayOf = (slug: string) =>
     displayMap.get(slug) ?? categoryDisplayFallback(slug, locale, dict);
   categories = [...categories].sort(
     (a, b) => (ORDER.indexOf(a.slug) === -1 ? 99 : ORDER.indexOf(a.slug)) - (ORDER.indexOf(b.slug) === -1 ? 99 : ORDER.indexOf(b.slug)) || a.sort_order - b.sort_order,
   );
 
-  const all = await getPlatforms(locale);
   // 浏览区基数：先按分类筛选（计数为各分类真实平台数，搜不到不编数）。
   const browseBase = activeCategory
     ? all.filter((p) => p.category === activeCategory)
@@ -167,57 +177,69 @@ export default async function AppsPage({
     .filter((p) => p.featured)
     .slice(0, 8)
     .map((p) => ({ ...p, views: 0, hotness: 0, displayClicks: 0 }));
-  // 手动展示值优先：有手动锁定则卡片显示手动值，否则浏览量、热度与展示点击数均取按 slug 生成的种子默认值（300–1200，固定不变）。
-  if (db && recommended.length > 0) {
+  // 批 2（2026-12-01 首页卡顿修复 home-lag：此前串行 await）：评分、
+  // 奖励摘要、点击数、更新时间、榜单依赖全平台列表、彼此独立，并行取。
+  // 各路自带与原来逐个 await 时相同的守卫与 try/catch 回退，行为不变。
+  const slugs = all.map((p) => p.slug);
+  const loadRatings = async (): Promise<Map<string, { rating: number | null; reviewCount: number }>> => {
+    if (!db || all.length === 0) return new Map();
     try {
-      await applyPlatformDisplayOverrides(db, recommended);
+      return await getEffectiveRatings(db, slugs);
     } catch {
-      // 覆盖失败不阻塞前台。
+      return new Map();
     }
-  }
-  let ratings = new Map<string, { rating: number | null; reviewCount: number }>();
-  // 推荐卡片奖励摘要行：批量取已发布奖励标题/徽章，无奖励不占位。
-  // 评分与奖励摘要按全部平台批量取一次：推荐区与浏览区共用同一份真实数据。
-  let rewardSummaries = new Map<string, RewardSummary>();
-  if (db && all.length > 0) {
+  };
+  const loadRewardSummaries = async (): Promise<Map<string, RewardSummary>> => {
+    if (!db || all.length === 0) return new Map();
     try {
-      ratings = await getEffectiveRatings(db, all.map((p) => p.slug));
+      return await getPublishedRewardSummaries(db, slugs, locale);
     } catch {
-      ratings = new Map();
+      return new Map();
     }
+  };
+  const loadBrowseClicks = async (): Promise<Map<string, number>> => {
+    if (!db || all.length === 0) return new Map();
     try {
-      rewardSummaries = await getPublishedRewardSummaries(
-        db,
-        all.map((p) => p.slug),
-        locale,
-      );
+      return await getClickCounts(db, slugs, "week");
     } catch {
-      rewardSummaries = new Map();
+      return new Map();
     }
-  }
-  // 浏览区排序用的热度与更新时间（与分类页同一口径；无库/失败时为空，
-  // 热度排序退回 0、最新排序退回 sortOrder，不阻塞列表）。
-  let browseClicks = new Map<string, number>();
-  let browseUpdatedAt = new Map<string, string>();
-  if (db && all.length > 0) {
+  };
+  const loadBrowseUpdatedAt = async (): Promise<Map<string, string>> => {
+    if (!db || all.length === 0) return new Map();
     try {
-      browseClicks = await getClickCounts(db, all.map((p) => p.slug), "week");
-    } catch {
-      browseClicks = new Map();
-    }
-    try {
-      const placeholders = all.map(() => "?").join(",");
+      const placeholders = slugs.map(() => "?").join(",");
       const { results } = await db
         .prepare(`SELECT slug, updated_at FROM platforms WHERE slug IN (${placeholders})`)
-        .bind(...all.map((p) => p.slug))
+        .bind(...slugs)
         .all<{ slug: string; updated_at: string }>();
-      browseUpdatedAt = new Map(
+      return new Map(
         results.filter((r) => r?.slug).map((r) => [r.slug, r.updated_at] as const),
       );
     } catch {
-      browseUpdatedAt = new Map();
+      return new Map();
     }
-  }
+  };
+  const loadBoard = async () => {
+    if (!db) return { items: [], updatedAt: new Date().toISOString(), range: "week" as const };
+    return getLeaderboard(db, { range: config?.defaultRange ?? "week" }).catch(() => ({
+      items: [],
+      updatedAt: new Date().toISOString(),
+      range: config?.defaultRange ?? ("week" as const),
+      config: config ?? { enabled: true, limitCount: 10, defaultRange: "week" as const, sortRule: "clicks" as const, position: "right" as const },
+    }));
+  };
+  // 推荐卡片奖励摘要行：批量取已发布奖励标题/徽章，无奖励不占位。
+  // 评分与奖励摘要按全部平台批量取一次：推荐区与浏览区共用同一份真实数据。
+  // 浏览区排序用的热度与更新时间（与分类页同一口径；无库/失败时为空，
+  // 热度排序退回 0、最新排序退回 sortOrder，不阻塞列表）。
+  const [ratings, rewardSummaries, browseClicks, browseUpdatedAt, board] = await Promise.all([
+    loadRatings(),
+    loadRewardSummaries(),
+    loadBrowseClicks(),
+    loadBrowseUpdatedAt(),
+    loadBoard(),
+  ]);
   // 浏览区：在分类筛选后的列表上做加权搜索，再按所选排序；
   // 评分口径与分类页一致（评分 → sort_order → 评价数），排序函数共用。
   // 有查询词时匹配分优先（精确 / 前缀在前），同分内保持所选排序。
@@ -243,9 +265,17 @@ export default async function AppsPage({
   }));
   // 手动展示值优先（与推荐区同一规则）：有手动锁定则卡片显示手动值，
   // 否则浏览量、热度与展示点击数均取按 slug 生成的种子默认值；排序仍用真实 clicks。
-  if (db && browseItems.length > 0) {
+  // 两区互不依赖，并行覆盖；覆盖失败不阻塞前台。
+  if (db) {
     try {
-      await applyPlatformDisplayOverrides(db, browseItems);
+      await Promise.all([
+        recommended.length > 0
+          ? applyPlatformDisplayOverrides(db, recommended)
+          : Promise.resolve(),
+        browseItems.length > 0
+          ? applyPlatformDisplayOverrides(db, browseItems)
+          : Promise.resolve(),
+      ]);
     } catch {
       // 覆盖失败不阻塞前台。
     }
@@ -256,15 +286,6 @@ export default async function AppsPage({
       (a, b) => (browseScoreBySlug.get(b.slug) ?? 0) - (browseScoreBySlug.get(a.slug) ?? 0),
     );
   }
-  const config = db ? await getLeaderboardConfig(db) : null;
-  const board = db
-    ? await getLeaderboard(db, { range: config?.defaultRange ?? "week" }).catch(() => ({
-        items: [],
-        updatedAt: new Date().toISOString(),
-        range: config?.defaultRange ?? ("week" as const),
-        config: config ?? { enabled: true, limitCount: 10, defaultRange: "week" as const, sortRule: "clicks" as const, position: "right" as const },
-      }))
-    : { items: [], updatedAt: new Date().toISOString(), range: "week" as const };
 
   const browseCatQuery = activeCategory
     ? `&category=${encodeURIComponent(activeCategory)}`
@@ -285,8 +306,24 @@ export default async function AppsPage({
     noData: ov("common", "no_data", baseBoardStrings.noData),
   };
 
+  // P2（2026-12-01，SEO 走查）：Web3 App 总览页 CollectionPage + 面包屑 JSON-LD（标题/描述与 metadata 同源）。
+  const appsJsonLd = collectionJsonLd({
+    siteUrl: SITE_URL,
+    locale,
+    path: "/apps",
+    name: ov("apps", "title", "Web3 App"),
+    description: pickSeoCopy(texts, "apps", "description", s.subtitle),
+  });
+
   return (
     <div className="mx-auto w-full max-w-7xl min-w-0 px-4 py-8 sm:px-6">
+      {appsJsonLd.map((node, i) => (
+        <script
+          key={i}
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(node) }}
+        />
+      ))}
       <h1 className="text-2xl font-bold text-slate-100 sm:text-3xl">{ov("apps", "title", "Web3 App")}</h1>
       <p className="mt-2 text-sm text-slate-400">{s.subtitle}</p>
 

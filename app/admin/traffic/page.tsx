@@ -5,6 +5,7 @@ import { api } from "../client";
 import { Card, EmptyState, ErrorState, PageHead, Section, SkeletonCards, SparkBars, Table, Tabs } from "../ui";
 import { DonutChart, LineChart } from "../charts";
 import type { TrafficStats } from "@/lib/traffic";
+import { getAdminDict, resolveAdminLocale } from "@/lib/admin-i18n";
 
 /**
  * 后台流量统计报表（C 组）：全部数字来自 GET /api/admin/traffic 的真实
@@ -27,7 +28,6 @@ function rangeToDates(range: Range, customFrom: string, customTo: string): { fro
   return { from: from.toISOString().slice(0, 10), to };
 }
 
-const DEVICE_LABELS: Record<string, string> = { desktop: "桌面", mobile: "手机", tablet: "平板" };
 const LOCALE_LABELS: Record<string, string> = {
   "zh-CN": "简体中文",
   "zh-TW": "繁體中文",
@@ -41,19 +41,23 @@ const LOCALE_LABELS: Record<string, string> = {
   ru: "Русский",
 };
 
-/** 分布榜：label + CSS 条形 + PV（无数据时“暂无数据”）；可选配环形图（占比）。 */
+/** 分布榜：label + CSS 条形 + PV（无数据时空态由调用方传词典文案）；可选配环形图（占比）。 */
 function DistList({
   title,
   desc,
   rows,
   labelFor,
   donut,
+  emptyTitle,
+  emptyDesc,
 }: {
   title: string;
   desc: string;
   rows: Array<{ value: string; pv: number; uv: number }>;
   labelFor: (value: string) => string;
   donut?: boolean;
+  emptyTitle: string;
+  emptyDesc: string;
 }) {
   const max = Math.max(...rows.map((r) => r.pv), 1);
   return (
@@ -61,7 +65,7 @@ function DistList({
       <h3 className="font-semibold text-white">{title}</h3>
       <p className="mt-0.5 text-xs text-zinc-500">{desc}</p>
       {rows.length === 0 ? (
-        <EmptyState title="暂无数据" desc="当前日期范围内没有记录。" />
+        <EmptyState title={emptyTitle} desc={emptyDesc} />
       ) : (
         <>
           {donut ? (
@@ -93,14 +97,8 @@ function DistList({
   );
 }
 
-const EVENT_TYPE_LABELS: Record<string, string> = {
-  search: "搜索",
-  filter: "筛选",
-  reward_expand: "优惠展开",
-  outbound_click: "外链点击",
-};
-
 export default function AdminTrafficPage() {
+  const t = getAdminDict(resolveAdminLocale()).traffic;
   const [range, setRange] = useState<Range>("30d");
   const [customFrom, setCustomFrom] = useState("");
   const [customTo, setCustomTo] = useState("");
@@ -120,11 +118,11 @@ export default function AdminTrafficPage() {
       const q = range === "custom" ? `from=${dates.from}&to=${dates.to}` : `range=${range}`;
       setData(await api<TrafficStats>(`/api/admin/traffic?${q}`));
     } catch (e) {
-      setErr(e instanceof Error ? e.message : "流量统计加载失败");
+      setErr(e instanceof Error ? e.message : t.loadFailed);
     } finally {
       setLoading(false);
     }
-  }, [range, dates.from, dates.to]);
+  }, [range, dates.from, dates.to, t.loadFailed]);
 
   useEffect(() => {
     let alive = true;
@@ -146,21 +144,21 @@ export default function AdminTrafficPage() {
   if (loading) {
     return (
       <div>
-        <PageHead title="流量统计" intro="页面浏览（PV）、访客（UV）与会话数：全部来自真实上报事件，无数据即为 0。" source="D1 traffic_events · /api/admin/traffic" />
+        <PageHead title={t.title} intro={t.introLoading} source="D1 traffic_events · /api/admin/traffic" />
         <div className="mt-6">
           <SkeletonCards count={4} />
         </div>
       </div>
     );
   }
-  if (!data) return <ErrorState text={err || "流量统计加载失败"} onRetry={load} />;
+  if (!data) return <ErrorState text={err || t.loadFailed} onRetry={load} />;
 
   const kpis = [
-    { label: "今日 PV", value: String(data.today.pv), source: "traffic_events · 今日（UTC 日期）" },
-    { label: "今日 UV", value: String(data.today.uv), source: "traffic_events · 今日去重视访客" },
-    { label: "区间 PV", value: String(data.summary.pv), source: `traffic_events · ${data.from} 至 ${data.to}` },
-    { label: "区间 UV", value: String(data.summary.uv), source: "区间内去重视访客（跨日不重复计）" },
-    { label: "区间会话数", value: String(data.summary.sessions), source: "区间内去重 session_id" },
+    { label: t.kpiLabels.todayPv, value: String(data.today.pv), source: t.kpiSources.todayPv },
+    { label: t.kpiLabels.todayUv, value: String(data.today.uv), source: t.kpiSources.todayUv },
+    { label: t.kpiLabels.rangePv, value: String(data.summary.pv), source: t.rangePvSource(data.from, data.to) },
+    { label: t.kpiLabels.rangeUv, value: String(data.summary.uv), source: t.kpiSources.rangeUv },
+    { label: t.kpiLabels.rangeSessions, value: String(data.summary.sessions), source: t.kpiSources.rangeSessions },
   ];
 
   // 互动事件（P2-4）：按类型计数 + 最近 20 条明细；旧库未应用 migration-046
@@ -169,33 +167,26 @@ export default function AdminTrafficPage() {
     acc[e.type] = e.count;
     return acc;
   }, {});
-  const eventKpis = (["search", "filter", "reward_expand", "outbound_click"] as const).map((t) => ({
-    label: `${EVENT_TYPE_LABELS[t]}事件`,
-    value: String(eventCounts[t] ?? 0),
-    source:
-      t === "search"
-        ? "搜索提交（查询词 + 结果数）"
-        : t === "filter"
-          ? "分类 / 筛选条件变更"
-          : t === "reward_expand"
-            ? "优惠展开（平台 slug + 奖励标识）"
-            : "外链点击（只记目标域名）",
+  const eventKpis = (["search", "filter", "reward_expand", "outbound_click"] as const).map((t2) => ({
+    label: t.eventKpiLabel(t.eventTypeLabels[t2]),
+    value: String(eventCounts[t2] ?? 0),
+    source: t.eventSources[t2],
   }));
   const recentEvents = data.recentEvents ?? [];
 
   return (
     <div>
       <PageHead
-        title="流量统计"
-        intro="页面浏览（PV）、访客（UV）与会话数：全部来自真实上报事件，无数据即为 0，不编造。"
-        source={`D1 traffic_events · ${data.from} 至 ${data.to} · /api/admin/traffic`}
+        title={t.title}
+        intro={t.intro}
+        source={t.pageHeadSource(data.from, data.to)}
         actions={
           <a
             href={exportUrl}
             download
             className="inline-flex items-center rounded-xl bg-[#7C5CFF] px-3.5 py-2 text-sm font-medium text-white transition-all hover:brightness-110"
           >
-            导出 CSV
+            {t.exportCsv}
           </a>
         }
       />
@@ -204,10 +195,10 @@ export default function AdminTrafficPage() {
       <div className="mt-6">
         <Tabs<Range>
           tabs={[
-            { value: "7d", label: "近 7 天" },
-            { value: "30d", label: "近 30 天" },
-            { value: "90d", label: "近 90 天" },
-            { value: "custom", label: "自定义" },
+            { value: "7d", label: t.rangeLabels["7d"] },
+            { value: "30d", label: t.rangeLabels["30d"] },
+            { value: "90d", label: t.rangeLabels["90d"] },
+            { value: "custom", label: t.rangeLabels.custom },
           ]}
           value={range}
           onChange={(v) => {
@@ -220,7 +211,7 @@ export default function AdminTrafficPage() {
       {range === "custom" ? (
         <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-zinc-300">
           <label>
-            从{" "}
+            {t.fromLabel}{" "}
             <input
               type="date"
               value={customFrom}
@@ -229,7 +220,7 @@ export default function AdminTrafficPage() {
             />
           </label>
           <label>
-            到{" "}
+            {t.toLabel}{" "}
             <input
               type="date"
               value={customTo}
@@ -241,7 +232,7 @@ export default function AdminTrafficPage() {
             onClick={load}
             className="rounded-xl bg-[#7C5CFF] px-4 py-2 text-sm font-medium text-white hover:brightness-110"
           >
-            查询
+            {t.queryBtn}
           </button>
         </div>
       ) : null}
@@ -259,21 +250,21 @@ export default function AdminTrafficPage() {
       <Card className="mt-6 p-5">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
-            <h3 className="font-semibold text-white">按日趋势（PV）</h3>
+            <h3 className="font-semibold text-white">{t.trendTitle}</h3>
             <p className="mt-0.5 text-xs text-zinc-500">
-              来源：traffic_events 按日聚合 · {data.from} 至 {data.to} · 无数据的天补 0
+              {t.trendSource(data.from, data.to)}
             </p>
           </div>
-          <div className="flex gap-1 rounded-xl border border-white/10 p-1" role="tablist" aria-label="图表类型">
-            {(["bars", "line"] as const).map((t) => (
+          <div className="flex gap-1 rounded-xl border border-white/10 p-1" role="tablist" aria-label={t.chartTypeAria}>
+            {(["bars", "line"] as const).map((ct) => (
               <button
-                key={t}
+                key={ct}
                 role="tab"
-                aria-selected={dailyChart === t}
-                onClick={() => setDailyChart(t)}
-                className={`rounded-lg px-3 py-1.5 text-xs font-medium ${dailyChart === t ? "bg-[#7C5CFF] text-white" : "text-zinc-400 hover:text-white"}`}
+                aria-selected={dailyChart === ct}
+                onClick={() => setDailyChart(ct)}
+                className={`rounded-lg px-3 py-1.5 text-xs font-medium ${dailyChart === ct ? "bg-[#7C5CFF] text-white" : "text-zinc-400 hover:text-white"}`}
               >
-                {t === "bars" ? "柱状图" : "折线图"}
+                {ct === "bars" ? t.chartBars : t.chartLine}
               </button>
             ))}
           </div>
@@ -282,9 +273,9 @@ export default function AdminTrafficPage() {
           {dailyChart === "line" ? (
             <LineChart
               series={[
-                { label: "PV", values: data.daily.map((d) => d.pv), color: "#7C5CFF" },
-                { label: "UV", values: data.daily.map((d) => d.uv), color: "#7cc4ff" },
-                { label: "会话数", values: data.daily.map((d) => d.sessions), color: "#e8b64c" },
+                { label: t.seriesLabels.pv, values: data.daily.map((d) => d.pv), color: "#7C5CFF" },
+                { label: t.seriesLabels.uv, values: data.daily.map((d) => d.uv), color: "#7cc4ff" },
+                { label: t.seriesLabels.sessions, values: data.daily.map((d) => d.sessions), color: "#e8b64c" },
               ]}
               labels={data.daily.map((d) => d.date)}
               height={180}
@@ -295,7 +286,7 @@ export default function AdminTrafficPage() {
               <div className="mt-2 flex justify-between text-xs text-zinc-500">
                 <span>{data.daily[0]?.date ?? "—"}</span>
                 <span>
-                  合计 {data.summary.pv} PV · 峰值 {Math.max(...data.daily.map((d) => d.pv), 0)}
+                  {t.trendSummary(data.summary.pv, Math.max(...data.daily.map((d) => d.pv), 0))}
                 </span>
                 <span>{data.daily[data.daily.length - 1]?.date ?? "—"}</span>
               </div>
@@ -305,22 +296,22 @@ export default function AdminTrafficPage() {
       </Card>
 
       <Section
-        title="按日明细"
-        desc="日期、PV、UV、会话数（UV / 会话数按日去重；区间汇总见上方 KPI）"
+        title={t.dailyDetailTitle}
+        desc={t.dailyDetailDesc}
       >
         <Table
-          headers={["日期", "PV", "UV", "会话数"]}
+          headers={t.tableHeadersDaily}
           rows={data.daily.map((d) => [d.date, String(d.pv), String(d.uv), String(d.sessions)])}
-          empty={<EmptyState title="暂无数据" desc="当前日期范围内没有浏览记录。" />}
+          empty={<EmptyState title={t.noData} desc={t.noDataViews} />}
         />
       </Section>
 
-      <Section title="热门页面 Top 榜" desc="按 PV 排序，前 20 名">
+      <Section title={t.topPagesTitle} desc={t.topPagesDesc}>
         {data.topPages.length === 0 ? (
-          <EmptyState title="暂无数据" desc="当前日期范围内没有浏览记录。" />
+          <EmptyState title={t.noData} desc={t.noDataViews} />
         ) : (
           <Table
-            headers={["页面", "PV", "UV"]}
+            headers={t.tableHeadersTop}
             rows={data.topPages.map((r) => [
               <span key="p" className="break-all font-mono text-[13px] text-zinc-200">
                 {r.path}
@@ -333,8 +324,8 @@ export default function AdminTrafficPage() {
       </Section>
 
       <Section
-        title="互动事件"
-        desc="搜索、筛选、优惠展开、外链点击（P2-4，traffic_events event_type 区分；同一会话同一事件明细一天只计一次）"
+        title={t.eventsTitle}
+        desc={t.eventsDesc}
       >
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {eventKpis.map((k) => (
@@ -347,15 +338,15 @@ export default function AdminTrafficPage() {
         </div>
         <div className="mt-4">
           {recentEvents.length === 0 ? (
-            <EmptyState title="暂无互动事件" desc="当前日期范围内没有搜索、筛选、优惠展开或外链点击记录。" />
+            <EmptyState title={t.noEventsTitle} desc={t.noEventsDesc} />
           ) : (
             <Table
-              headers={["时间（UTC）", "类型", "页面", "明细"]}
+              headers={t.tableHeadersEvents}
               rows={recentEvents.map((r) => [
                 <span key="t" className="font-mono text-[13px] text-zinc-300">
                   {r.createdAt}
                 </span>,
-                EVENT_TYPE_LABELS[r.type] ?? r.type,
+                t.eventTypeLabels[r.type] ?? r.type,
                 <span key="p" className="break-all font-mono text-[13px] text-zinc-200">
                   {r.path}
                 </span>,
@@ -370,52 +361,58 @@ export default function AdminTrafficPage() {
 
       <div className="mt-8 grid gap-4 lg:grid-cols-2">
         <DistList
-          title="来源榜"
-          desc="referrer host 分布；直接访问（无来源）记为“直接访问”"
+          title={t.sourceTitle}
+          desc={t.sourceDesc}
           rows={data.referrers}
-          labelFor={(v) => (v === "" ? "直接访问" : v)}
+          labelFor={(v) => (v === "" ? t.directVisit : v)}
+          emptyTitle={t.noData}
+          emptyDesc={t.noDataRange}
         />
         <DistList
-          title="设备分布"
-          desc="UA 解析：桌面 / 手机 / 平板"
+          title={t.deviceTitle}
+          desc={t.deviceDesc}
           rows={data.devices}
-          labelFor={(v) => DEVICE_LABELS[v] ?? (v === "" ? "未知" : v)}
+          labelFor={(v) => t.deviceLabels[v] ?? (v === "" ? t.unknown : v)}
           donut
+          emptyTitle={t.noData}
+          emptyDesc={t.noDataRange}
         />
         <DistList
-          title="浏览器分布"
-          desc="UA 解析：Chrome / Safari / Firefox / Edge / 其他"
+          title={t.browserTitle}
+          desc={t.browserDesc}
           rows={data.browsers}
-          labelFor={(v) => (v === "" ? "未知" : v)}
+          labelFor={(v) => (v === "" ? t.unknown : v)}
+          emptyTitle={t.noData}
+          emptyDesc={t.noDataRange}
         />
         <DistList
-          title="国家分布"
-          desc="cf-ipcountry（大写 2 字母国家码）"
+          title={t.countryTitle}
+          desc={t.countryDesc}
           rows={data.countries}
-          labelFor={(v) => (v === "" ? "未知" : v)}
+          labelFor={(v) => (v === "" ? t.unknown : v)}
+          emptyTitle={t.noData}
+          emptyDesc={t.noDataRange}
         />
         <DistList
-          title="语言分布"
-          desc="path 第一段语言（9 语言之一；非语言路径记为“未识别”）"
+          title={t.localeTitle}
+          desc={t.localeDesc}
           rows={data.locales}
-          labelFor={(v) => (v === "" ? "未识别" : (LOCALE_LABELS[v] ?? v))}
+          labelFor={(v) => (v === "" ? t.unrecognized : (LOCALE_LABELS[v] ?? v))}
           donut
+          emptyTitle={t.noData}
+          emptyDesc={t.noDataRange}
         />
         <Card className="p-5">
-          <h3 className="font-semibold text-white">口径说明</h3>
+          <h3 className="font-semibold text-white">{t.methodTitle}</h3>
           <ul className="mt-3 list-disc space-y-1.5 pl-5 text-sm text-zinc-400">
-            <li>PV：同一会话同一页一天只计一次（session + 日期 + path 去重）。</li>
-            <li>UV：按日加盐的访客哈希去重（SHA-256(ip + UA + 日期)，跨日不可追踪）。</li>
-            <li>会话数：去重 session_id；session 存于浏览器 sessionStorage，关标签页即丢。</li>
-            <li>互动事件：搜索、筛选、优惠展开、外链点击按 session + 日期 + 事件明细去重（一天只计一次），不计入 PV。</li>
-            <li>外链点击只记目标域名，不记路径与查询参数；搜索词截断 100 字符；不存密码、Token、完整 Affiliate 链接参数。</li>
-            <li>DNT=1 的请求与机器人 UA 不入库；后台 /admin/* 路由不计入统计。</li>
-            <li>不存原始 IP / UA，不写 Cookie，不做指纹。</li>
+            {t.methodItems.map((m) => (
+              <li key={m}>{m}</li>
+            ))}
           </ul>
         </Card>
       </div>
       <p className="mt-3 text-xs text-zinc-500">
-        导出 CSV：按日汇总（date,pv,uv,sessions）+ Top 页面（path,pv,uv），UTF-8 编码，范围与当前筛选一致。
+        {t.exportNote}
       </p>
     </div>
   );

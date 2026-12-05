@@ -11,7 +11,8 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import { describe, expect, it, vi, beforeAll } from "vitest";
+import { describe, expect, it, vi, beforeAll, beforeEach, afterEach } from "vitest";
+import { setAdsEnabled } from "@/lib/ads";
 
 vi.mock("@opennextjs/cloudflare", async () => {
   const m = await import("./fake-d1");
@@ -254,6 +255,9 @@ describe("G13：素材接口 advertiser_id（双写/自动关联）", () => {
 });
 
 describe("G13：停用联动投放（serveAd）", () => {
+  // 广告总开关默认关闭（2026-12-03）：投放逻辑测试须显式开启，用完关回。
+  beforeEach(() => setAdsEnabled(true));
+  afterEach(() => setAdsEnabled(false));
   it("停用前 A 位投 Acme（优先级 10）；停用后投 Beta；素材 approved 状态不动；恢复后回到 Acme", async () => {
     const { serveAd } = await import("@/lib/ads");
     const before = await serveAd(d1, "A", { locale: "zh-CN", device: "desktop" });

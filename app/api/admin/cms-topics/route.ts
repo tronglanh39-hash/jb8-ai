@@ -35,7 +35,7 @@ export async function GET(req: Request) {
 
 /** POST — 新建选题（默认 idea）。 */
 export async function POST(req: Request) {
-  const g = await guard("articles");
+  const g = await guard("articles", "write");
   if ("res" in g) return g.res;
   const body = await parseBody(req);
   if (!body) return fail("VALIDATION", "请求体须为 JSON 对象", 400);

@@ -7,7 +7,8 @@ import {
   guard, ok, fail, pageParams, pageResult, parseBody, asStr,
   isSlug, isUniqueViolation, newId, nowIso, audit,
 } from "../_lib";
-import { CMS_CATEGORIES, validateBrandLinks, validateRelatedArticles, validateUpdateLog } from "@/lib/cms-articles";
+import { validateBrandLinks, validateRelatedArticles, validateUpdateLog } from "@/lib/cms-articles";
+import { getArticleCategorySlugsForValidation } from "@/lib/cms-categories";
 import {
   ARTICLE_SELECT_FULL, ARTICLE_SELECT_LEGACY, isMissingColumnError,
 } from "./_fields";
@@ -66,17 +67,20 @@ export async function GET(req: Request) {
 
 /** POST /api/admin/cms-articles — 新建草稿（状态恒为 draft；可随带首个语言翻译行）。 */
 export async function POST(req: Request) {
-  const g = await guard("articles");
+  const g = await guard("articles", "write");
   if ("res" in g) return g.res;
   const body = await parseBody(req);
   if (!body) return fail("VALIDATION", "请求体须为 JSON 对象", 400);
   const slug = asStr(body.slug);
   if (!isSlug(slug)) return fail("VALIDATION", "slug 须为小写字母、数字或连字符", 400);
   const category = asStr(body.category) || "news";
-  if (!(CMS_CATEGORIES as readonly string[]).includes(category)) {
-    return fail("VALIDATION", `category 须为 ${CMS_CATEGORIES.join("、")}`, 400);
-  }
+  // 分类允许值读 DB 频道（含未公开的 legal/announcements，后台可写），
+  // 旧库/无库时回退旧 CMS_CATEGORIES。
   const { db, user } = g;
+  const allowedCategories = await getArticleCategorySlugsForValidation(db);
+  if (!allowedCategories.includes(category)) {
+    return fail("VALIDATION", `category 须为 ${allowedCategories.join("、")}`, 400);
+  }
   const dup = await db.prepare("SELECT id FROM cms_articles WHERE slug = ?").bind(slug).first();
   if (dup) return fail("CONFLICT", `slug 已存在：${slug}`, 409);
   // 专题扩展字段（migration-038）：校验后入库；缺列的旧库仅当新字段全部为空时回退旧写法。

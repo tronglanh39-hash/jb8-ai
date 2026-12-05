@@ -23,6 +23,7 @@ import {
   brandCustomLogoUrl,
   getBrandTheme,
   DEFAULT_BRAND_THEME,
+  DEFAULT_LOGO_URL,
 } from "@/lib/site-config";
 import {
   parseMarketCoinDef,
@@ -133,14 +134,16 @@ describe("G1 Logo 地址安全规则", () => {
     expect(isSafeLogoUrl("http://example.com/logo.png")).toBe(false);
   });
 
-  it("只有非默认有效地址才换图：空与默认地址都用内置动态 Logo", () => {
-    expect(brandCustomLogoUrl({ ...DEFAULT_BRAND_THEME, logo_url: "" })).toBeNull();
-    expect(brandCustomLogoUrl({ ...DEFAULT_BRAND_THEME, logo_url: "/brand/logo.svg" })).toBeNull();
+  it("空/默认/旧默认/非法地址一律回发光款默认地址，只有非默认有效地址才换图", () => {
+    // 2026-12-04 全站换发光款：brandCustomLogoUrl 永不返回 null；空、默认、
+    // 旧默认 /brand/logo.svg（生产库历史值）、非法地址全部回发光款默认地址。
+    expect(brandCustomLogoUrl({ ...DEFAULT_BRAND_THEME, logo_url: "" })).toBe(DEFAULT_LOGO_URL);
+    expect(brandCustomLogoUrl({ ...DEFAULT_BRAND_THEME, logo_url: "/brand/logo.svg" })).toBe(DEFAULT_LOGO_URL);
     expect(brandCustomLogoUrl({ ...DEFAULT_BRAND_THEME, logo_url: "/brand/custom.png" })).toBe("/brand/custom.png");
     expect(brandCustomLogoUrl({ ...DEFAULT_BRAND_THEME, logo_url: "https://cdn.example.com/l.svg" })).toBe(
       "https://cdn.example.com/l.svg",
     );
-    expect(brandCustomLogoUrl({ ...DEFAULT_BRAND_THEME, logo_url: "javascript:alert(1)" })).toBeNull();
+    expect(brandCustomLogoUrl({ ...DEFAULT_BRAND_THEME, logo_url: "javascript:alert(1)" })).toBe(DEFAULT_LOGO_URL);
   });
 });
 
@@ -349,7 +352,26 @@ describe("G3 getMarketSnapshot(config)", () => {
     expect(snap.source).toBe("none");
   });
 
-  it("缓存键含币种指纹：换清单即换缓存，同一清单命中缓存", async () => {
+  it("同一清单命中缓存；统一清单内不同清单共享同一快照（2026-12-05 行情统一）", async () => {
+    // 本用例覆盖全局 beforeEach 的全断桩：成功取数才能验证缓存命中。
+    // 旧写法断言两次空快照 updatedAt 相同——空快照按设计不缓存，只在两次
+    // 组装落入同一毫秒时偶然通过（既存时序 flaky）；统一快照每调用做更多
+    // 取数工作后不再同毫秒，改以成功取数验证缓存语义。
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (url.includes("coins/markets")) {
+          return new Response(
+            JSON.stringify([
+              { id: "dogecoin", current_price: 0.3, price_change_percentage_24h: 1, total_volume: 1 },
+              { id: "cardano", current_price: 0.9, price_change_percentage_24h: 1, total_volume: 1 },
+            ]),
+            { status: 200, headers: { "content-type": "application/json" } },
+          );
+        }
+        throw new Error("network down");
+      }),
+    );
     const m = await import("@/lib/market");
     const cfgA = {
       defaultCoins: [{ id: "dogecoin", symbol: "DOGE", name: "Dogecoin" }],
@@ -357,14 +379,18 @@ describe("G3 getMarketSnapshot(config)", () => {
       refreshSeconds: 60,
     };
     const first = await m.getMarketSnapshot(false, cfgA);
+    expect(first.items[0]?.price).toBe(0.3);
     const second = await m.getMarketSnapshot(false, cfgA);
     expect(second.updatedAt).toBe(first.updatedAt);
+    // 换清单（仍在统一清单内）：投影不同币种，但底层统一快照只取一次。
     const cfgB = {
       ...cfgA,
       defaultCoins: [{ id: "cardano", symbol: "ADA", name: "Cardano" }],
     };
     const third = await m.getMarketSnapshot(false, cfgB);
     expect(third.items.map((c) => c.id)).toEqual(["cardano"]);
+    expect(third.items[0]?.price).toBe(0.9);
+    expect(third.updatedAt).toBe(first.updatedAt);
   });
 
   it("未传 config 时用内置默认清单", async () => {
@@ -380,7 +406,9 @@ describe("G3 getMarketSnapshot(config)", () => {
 describe("G1/G3 前台接线（静态）", () => {
   it("根布局注入品牌主题变量并传 logoUrl 给 Header/Footer", () => {
     const src = fs.readFileSync(path.join(process.cwd(), "app/[locale]/layout.tsx"), "utf8");
-    expect(src).toContain("getBrandThemeCached");
+    // 页面缓存（2026-12-01）：布局改走跨请求缓存包装 getCachedBrandTheme
+    //（内调 getBrandTheme；旧名 getBrandThemeCached 只在请求内去重）。
+    expect(src).toContain("getCachedBrandTheme");
     expect(src).toContain("--jb8-primary");
     expect(src).toContain("--jb8-radius");
     expect(src).toContain("--jb8-logo-speed");

@@ -3,6 +3,14 @@
 依据：需求书第 11 节（登录方式：Google OAuth、Telegram 登录；真实验证授权；账号绑定/解绑需用户主动确认，禁止仅凭昵称或邮箱自动合并账号）。
 
 > 未配置时 `/api/auth/google` 与 `/api/auth/telegram` 返回 400 JSON `{ ok: false, error: "OAuth 未配置，见 docs/OAUTH.md" }`，绝不假装登录成功。
+>
+> **当前状态（2026-12-02 前端 P1）：回调未实现，登录/绑定入口已下线。**
+> `/api/auth/google/callback` 与 `/api/auth/telegram/callback` 目前返回 501，
+> 因此即使环境变量已配齐，登录页与用户中心的 Google/Telegram 入口也不渲染
+> （只显示“暂不可用”说明），用户点不到 501 死路。恢复开关只有一个：
+> 回调真正落地（code 换 token / hash 校验并建立会话）后，把
+> `lib/oauth-providers.ts` 里的 `OAUTH_CALLBACK_READY` 翻为 `true`，
+> 入口自动恢复——不要只改环境变量或只改文档。
 
 ## Google OAuth
 
@@ -33,7 +41,7 @@ Client Secret 只放服务端环境变量，绝不暴露给前端。
 
 1. 用户访问独立登录页，点击 Google 登录 → `GET /api/auth/google`。
 2. 已配置时重定向到真实授权地址 `https://accounts.google.com/o/oauth2/v2/auth`（带 `client_id`、`redirect_uri`、 `response_type=code`、`scope=openid email profile`）。
-3. 用户授权后 Google 回调到 `/api/auth/google/callback`；回调处理（code 换 token、校验用户信息、建立会话）接 Supabase Auth 后实现，当前回调返回 501，不假装登录成功。
+3. 用户授权后 Google 回调到 `/api/auth/google/callback`；回调处理（code 换 token、校验用户信息、建立会话）接 Supabase Auth 后实现，当前回调返回 501，不假装登录成功。回调接通前登录/绑定入口已下线（见本文顶“当前状态”），不要把未完成的回调当成可用登录入口放出来。
 
 ## Telegram Login
 
@@ -57,7 +65,7 @@ Bot Token 只放服务端环境变量，绝不暴露给前端。
 
 1. 用户访问独立登录页，点击 Telegram 登录 → `GET /api/auth/telegram`。
 2. 已配置时重定向到真实授权地址 `https://oauth.telegram.org/auth`（带 `bot_id`、`origin`、`return_to`）。
-3. 用户授权后 Telegram 回调到 `/api/auth/telegram/callback`；回调处理（用 Bot Token 校验回传数据的 hash、确认用户身份、建立会话）接 Supabase Auth 后实现，当前回调返回 501，不假装登录成功。
+3. 用户授权后 Telegram 回调到 `/api/auth/telegram/callback`；回调处理（用 Bot Token 校验回传数据的 hash、确认用户身份、建立会话）接 Supabase Auth 后实现，当前回调返回 501，不假装登录成功。回调接通前登录/绑定入口已下线（见本文顶“当前状态”），不要把未完成的回调当成可用登录入口放出来。
 
 ## 不自动合并账号
 

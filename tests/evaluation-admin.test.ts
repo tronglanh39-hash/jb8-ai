@@ -88,7 +88,7 @@ describe("六维评测后台 API（内存 D1 实测）", () => {
     expect(count("SELECT COUNT(*) AS c FROM evaluation_meta")).toBe(0);
   });
 
-  it("导入提交：17 meta 草稿 / 102 分数行 / 522 国家行；Stake 85.6 A", async () => {
+  it("导入提交：17 meta 草稿 / 102 分数行 / 522 国家行；Stake 84.6 A-", async () => {
     const imp = await import("@/app/api/admin/evaluation/import/route");
     const r = await call(imp.POST(json(importDoc())));
     expect(r.status).toBe(200);
@@ -97,8 +97,9 @@ describe("六维评测后台 API（内存 D1 实测）", () => {
     expect(count("SELECT COUNT(*) AS c FROM evaluation_countries")).toBe(522);
     expect(count("SELECT COUNT(*) AS c FROM evaluation_meta WHERE status = 'draft'")).toBe(17);
     const stake = db.prepare("SELECT composite, grade FROM evaluation_meta WHERE platform_slug = 'stake'").get() as { composite: number; grade: string };
-    expect(stake.composite).toBe(85.6);
-    expect(stake.grade).toBe("A");
+    // 导入文件已重评（license 82→77，巴西禁令）：Stake 综合分 84.6 A-，非旧 PDF 的 85.6 A。
+    expect(stake.composite).toBe(84.6);
+    expect(stake.grade).toBe("A-");
     const bitstarz = db.prepare("SELECT composite, grade FROM evaluation_meta WHERE platform_slug = 'bitstarz'").get() as { composite: number; grade: string };
     expect(bitstarz.composite).toBe(83.4);
     expect(bitstarz.grade).toBe("A-");
@@ -120,7 +121,7 @@ describe("六维评测后台 API（内存 D1 实测）", () => {
     const r = await call(publish.POST(req("/x"), ctx({ slug: "stake" })));
     expect(r.status).toBe(200);
     expect((r.body.data as { version: number }).version).toBe(1);
-    expect((r.body.data as { composite: number }).composite).toBe(85.6);
+    expect((r.body.data as { composite: number }).composite).toBe(84.6);
     const ranking = await import("@/app/api/evaluation/route");
     const list = await call(ranking.GET(req("/api/evaluation?module=betting")));
     const d = list.body.data as { status: string; items: Array<{ slug: string }> };
@@ -129,7 +130,7 @@ describe("六维评测后台 API（内存 D1 实测）", () => {
     const detail = await import("@/app/api/evaluation/[slug]/route");
     const okDetail = await call(detail.GET(req("/x"), ctx({ slug: "stake" })));
     expect(okDetail.status).toBe(200);
-    expect((okDetail.body.data as { composite: number }).composite).toBe(85.6);
+    expect((okDetail.body.data as { composite: number }).composite).toBe(84.6);
     const draftDetail = await call(detail.GET(req("/x"), ctx({ slug: "bitstarz" })));
     expect(draftDetail.status).toBe(404);
   });
@@ -150,13 +151,13 @@ describe("六维评测后台 API（内存 D1 实测）", () => {
     const changedDims: Record<string, { score: number; evidence: string; source: string }> = {};
     for (const d of dims) changedDims[d.key] = { score: d.score, evidence: d.evidence, source: d.source };
     changedDims.rewards = { ...changedDims.rewards, score: changedDims.rewards.score + 2 };
-    // 已发布：PUT 返回锁定值 85.6，库中综合分不变，但分数行已更新。
+    // 已发布：PUT 返回锁定值 84.6，库中综合分不变，但分数行已更新。
     const locked = await call(brandRoute.PUT(json({ dims: changedDims }), ctx({ slug: "stake" })));
     expect(locked.status).toBe(200);
     expect((locked.body.data as { locked: boolean }).locked).toBe(true);
-    expect((locked.body.data as { composite: number }).composite).toBe(85.6);
+    expect((locked.body.data as { composite: number }).composite).toBe(84.6);
     const metaLocked = db.prepare("SELECT composite FROM evaluation_meta WHERE platform_slug = 'stake'").get() as { composite: number };
-    expect(metaLocked.composite).toBe(85.6);
+    expect(metaLocked.composite).toBe(84.6);
     const scoreRow = db.prepare("SELECT score FROM evaluation_scores WHERE platform_slug = 'stake' AND dimension_key = 'rewards'").get() as { score: number };
     expect(scoreRow.score).toBe(changedDims.rewards.score);
     // 下架后再改同一分：综合分重算生效。

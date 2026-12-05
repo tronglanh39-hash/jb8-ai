@@ -132,6 +132,8 @@ export interface TranslateResult {
   /** done | failed（failed 时 translatedText 为空，error 记原因，job 可重试）。 */
   status: "done" | "failed";
   error?: string;
+  /** 本次执行（非缓存命中时）翻译成功后的前台同步结果；缓存/已审校路径不触发同步。 */
+  sync?: SyncResult;
 }
 
 /** 读术语表（D1 glossary，protected=1）；无 D1 或读失败时用内置表。 */
@@ -337,14 +339,186 @@ export async function createTranslationJob(
 }
 
 /**
+ * 同步落库结果（P7 §32）：翻译成功后，把译文写进前台内容表。
+ * - attempted：是否尝试同步（仅已知 entity + 支持字段才尝试）。
+ * - applied：是否已写进前台表。
+ * - target：写进的目标，如 platform_translations(<platform_id>, ar).description。
+ * - skipped：未尝试 / 未应用的原因（community_post 走缓存、未知 entity、
+ *   不支持字段、已人工审校保护、空译文、前台实体不存在）。
+ * - error：同步写库失败时的错误。同步失败不影响 job 本身（job 仍为 done），
+ *   由调用方写审计 + 响应里带回，不静默丢。
+ */
+export interface SyncResult {
+  attempted: boolean;
+  applied: boolean;
+  target?: string;
+  skipped?: string;
+  error?: string;
+}
+
+/** 前台内容表同步目标。表名/列名全部来自本配置（白名单），不拼用户输入。 */
+interface SyncTarget {
+  table: string;
+  idColumn: string;
+  /** 可同步的字段（job.field 必须在其中）。 */
+  fields: readonly string[];
+  /** 新建行时 name/title 的来源表与列（品牌名不翻译，沿用原文）。 */
+  baseTable: string;
+  baseIdColumn: string;
+  baseNameColumn: string;
+  /** 新建行时 name/title 的目标列名。 */
+  nameColumn: string;
+}
+
+const SYNC_TARGETS: Record<string, SyncTarget> = {
+  platform: {
+    table: "platform_translations",
+    idColumn: "platform_id",
+    fields: ["name", "tagline", "description"],
+    baseTable: "platforms",
+    baseIdColumn: "id",
+    baseNameColumn: "name",
+    nameColumn: "name",
+  },
+  fun_site: {
+    table: "fun_site_translations",
+    idColumn: "site_id",
+    fields: ["title", "summary"],
+    baseTable: "fun_sites",
+    baseIdColumn: "id",
+    baseNameColumn: "title",
+    nameColumn: "title",
+  },
+};
+
+/**
+ * 把一个已 done 的翻译任务同步到前台内容表（幂等）。
+ * - platform / fun_site：按字段 upsert 对应翻译行（status='published'，
+ *   reviewed=0，与 scripts/translate-ar.mjs 双写口径一致）；已存在行只改
+ *   本次字段，其余字段不动；新建行 name/title 沿用前台原文，其余可译字段
+ *   留空（前台读路径逐字段回退原文，空值不遮挡）。
+ * - community_post：无前台表，走 translateEntity 缓存直出，不写表。
+ * - 未知 entity / 不支持字段：跳过（不抛错、不写库）。
+ * - 目标行 reviewed=1（已人工审校）：不覆盖，跳过并留痕。
+ * - 前台实体不存在：不建孤儿翻译行，跳过并留痕。
+ * 同步写库失败时返回 error，不抛错（调用方负责写审计）。
+ */
+export async function syncTranslationToFrontend(
+  db: D1Like,
+  job: TranslationJobRow,
+): Promise<SyncResult> {
+  // community_post 无前台表：译文走 translateEntity 缓存直出，无需写表。
+  if (job.entity === "community_post") {
+    return {
+      attempted: false,
+      applied: false,
+      skipped: "community_post has no frontend table; translation is served directly from the translateEntity cache",
+    };
+  }
+  const target = SYNC_TARGETS[job.entity];
+  if (!target) {
+    return { attempted: false, applied: false, skipped: `Unknown entity: ${job.entity}` };
+  }
+  if (!target.fields.includes(job.field)) {
+    return {
+      attempted: false,
+      applied: false,
+      skipped: `Unsupported field: ${job.entity}.${job.field}`,
+    };
+  }
+  const text = (job.translated_text ?? "").trim();
+  if (!text) {
+    return { attempted: false, applied: false, skipped: "Translated text is empty" };
+  }
+  const targetLabel = `${target.table}(${job.entity_id}, ${job.target_locale}).${job.field}`;
+  try {
+    // 已人工审校的行不覆盖（reviewed=1 是人工审校标记）。
+    const existing = await db
+      .prepare(
+        `SELECT reviewed FROM ${target.table} WHERE ${target.idColumn} = ? AND locale = ?`,
+      )
+      .bind(job.entity_id, job.target_locale)
+      .first<{ reviewed: number }>();
+    if (existing && existing.reviewed === 1) {
+      return {
+        attempted: true,
+        applied: false,
+        target: targetLabel,
+        skipped: "Target row already human-reviewed (reviewed=1); not overwriting",
+      };
+    }
+    if (existing) {
+      await db
+        .prepare(
+          `UPDATE ${target.table} SET ${job.field} = ?, updated_at = ? WHERE ${target.idColumn} = ? AND locale = ?`,
+        )
+        .bind(text, nowIso(), job.entity_id, job.target_locale)
+        .run();
+      return { attempted: true, applied: true, target: targetLabel };
+    }
+    // 新建行：先确认前台实体存在，不给不存在的实体建孤儿翻译行。
+    const base = await db
+      .prepare(
+        `SELECT ${target.baseNameColumn} FROM ${target.baseTable} WHERE ${target.baseIdColumn} = ?`,
+      )
+      .bind(job.entity_id)
+      .first<Record<string, string>>();
+    if (!base) {
+      return {
+        attempted: true,
+        applied: false,
+        target: targetLabel,
+        skipped: `Frontend entity does not exist: ${target.baseTable}(${job.entity_id})`,
+      };
+    }
+    const allFields = [...new Set([target.nameColumn, ...target.fields])];
+    const values: Record<string, string> = {};
+    for (const f of allFields) {
+      values[f] = f === job.field ? text : f === target.nameColumn ? (base[target.baseNameColumn] ?? "") : "";
+    }
+    const cols = [target.idColumn, "locale", ...allFields, "status", "reviewed", "updated_at"];
+    await db
+      .prepare(
+        `INSERT INTO ${target.table} (${cols.join(", ")}) VALUES (${cols.map(() => "?").join(", ")})`,
+      )
+      .bind(
+        job.entity_id,
+        job.target_locale,
+        ...allFields.map((f) => values[f]),
+        "published",
+        0,
+        nowIso(),
+      )
+      .run();
+    return { attempted: true, applied: true, target: targetLabel };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.warn(`[jb8 translate] Failed to sync to frontend table ${targetLabel}: ${message}`);
+    return { attempted: true, applied: false, target: targetLabel, error: message.slice(0, 500) };
+  }
+}
+
+/**
  * 执行一个已创建的 job：先查缓存（命中则直接写 done，不调接口），否则调
  * MyMemory；成功写 done，失败写 failed（error 字段记原因，可重试）。
  * job 已是 reviewed 时直接返回，不做任何改动。
+ * 成功时把译文同步到前台内容表（P7 §32，见 syncTranslationToFrontend）；
+ * 同步失败不影响 job 状态（job 仍为 done，失败记在返回的 sync 里）。
  */
-export async function runTranslationJob(db: D1Like, jobId: string): Promise<TranslationJobRow> {
+export interface RunTranslationJobResult {
+  job: TranslationJobRow;
+  sync: SyncResult;
+}
+
+export async function runTranslationJob(db: D1Like, jobId: string): Promise<RunTranslationJobResult> {
   const job = await getTranslationJob(db, jobId);
   if (!job) throw new Error(`翻译任务不存在：${jobId}`);
-  if (job.status === "reviewed") return job;
+  if (job.status === "reviewed") {
+    return {
+      job,
+      sync: { attempted: false, applied: false, skipped: "job already reviewed; no changes made" },
+    };
+  }
   const input: TranslationJobInput = {
     entity: job.entity,
     entityId: job.entity_id,
@@ -359,8 +533,9 @@ export async function runTranslationJob(db: D1Like, jobId: string): Promise<Tran
       .prepare("UPDATE translation_jobs SET translated_text = ?, status = 'done', error = '', updated_at = ? WHERE id = ?")
       .bind(cached.translated_text, nowIso(), job.id)
       .run();
-    const done = await getTranslationJob(db, job.id);
-    return done ?? job;
+    const done = (await getTranslationJob(db, job.id)) ?? job;
+    const sync = await syncTranslationToFrontend(db, done);
+    return { job: done, sync };
   }
   try {
     const { translatedText } = await translateText(
@@ -380,8 +555,15 @@ export async function runTranslationJob(db: D1Like, jobId: string): Promise<Tran
       .bind(message.slice(0, 500), nowIso(), job.id)
       .run();
   }
-  const updated = await getTranslationJob(db, job.id);
-  return updated ?? job;
+  const updated = (await getTranslationJob(db, job.id)) ?? job;
+  if (updated.status !== "done") {
+    return {
+      job: updated,
+      sync: { attempted: false, applied: false, skipped: "Translation failed; nothing synced" },
+    };
+  }
+  const sync = await syncTranslationToFrontend(db, updated);
+  return { job: updated, sync };
 }
 
 /**
@@ -417,7 +599,7 @@ export async function translateEntity(
     };
   }
   const job = await createTranslationJob(db, input);
-  const finished = await runTranslationJob(db, job.id);
+  const { job: finished, sync } = await runTranslationJob(db, job.id);
   if (finished.status === "failed") {
     return {
       translatedText: "",
@@ -427,6 +609,7 @@ export async function translateEntity(
       jobId: finished.id,
       status: "failed",
       error: finished.error || "翻译失败",
+      sync,
     };
   }
   return {
@@ -436,6 +619,7 @@ export async function translateEntity(
     fromReviewed: false,
     jobId: finished.id,
     status: "done",
+    sync,
   };
 }
 

@@ -25,9 +25,9 @@ import { solanaAdapter20, tronAdapter20 } from "./wrapped";
 import { stellarAdapter } from "./stellar";
 import { suiAdapter } from "./sui";
 import { tonAdapter } from "./ton";
-import { createBlockcypherAdapter, createMempoolAdapter } from "./utxo";
+import { createDogecoinAdapter, createLitecoinAdapter, createMempoolAdapter } from "./utxo";
 import { xrpAdapter } from "./xrp";
-import { getChainConfig, logQuery20 } from "./config";
+import { getAllChainConfigs, getChainConfig, logQuery20 } from "./config";
 import { getExplorerTxConfig } from "./tx-config";
 import { getDb } from "../d1";
 import { applyTxFilters, directionOfForChain, directionOfMulti, hasFullAddressSets, normalizeAddressForChain, type TxFilters } from "./common";
@@ -79,8 +79,10 @@ const ADAPTERS: Record<ChainId20, ChainAdapter20> = {
   aptos: aptosAdapter,
   near: nearAdapter,
   polkadot: polkadotAdapter,
-  litecoin: createMempoolAdapter("litecoin", "Litecoinspace", "LTC"),
-  dogecoin: createBlockcypherAdapter("dogecoin", "BlockCypher", "DOGE"),
+  // LTC/DOGE 为主备复合：主源失败时自动试备用源（见 utxo.ts；
+  // LTC：Litecoinspace + BlockCypher；DOGE：BlockCypher + dogechain.info）。
+  litecoin: createLitecoinAdapter(),
+  dogecoin: createDogecoinAdapter(),
   xrp: xrpAdapter,
   cardano: cardanoAdapter,
   stellar: stellarAdapter,
@@ -241,7 +243,11 @@ export async function queryChain20(
   const key = cacheKey(chainId, type, query, page, tokenFilter, `${filterKey}|cum${cumulativePages === null ? "off" : cumulativePages}`);
   const hit = cache.get(key);
   if (hit && hit.expiresAt > Date.now()) {
-    await logQuery20(chainId, type, query, "ok", Date.now() - startedAt, "cache");
+    // P0（2026-12-02 后端审计）：日志写不 await——D1 写是单写者串行，
+    // 缓存命中也记一次写会把用户可见查询拖慢并贡献 1102 风险。
+    // logQuery20 内部吞掉全部错误、永不抛错，fire-and-forget 安全；
+    // 丢失少量日志行可接受（best-effort 统计），查询本身不受影响。
+    void logQuery20(chainId, type, query, "ok", Date.now() - startedAt, "cache");
     return hit.data;
   }
   if (hit) cache.delete(key);
@@ -413,10 +419,11 @@ export async function queryChain20(
       }
     }
     cache.set(key, { expiresAt: Date.now() + CACHE_TTL_MS, data });
-    await logQuery20(chainId, type, query, "ok", Date.now() - startedAt, data.source);
+    // 日志写不 await（见上方缓存命中处注释）：D1 写单写者串行，绝不挤占用户可见查询路径。
+    void logQuery20(chainId, type, query, "ok", Date.now() - startedAt, data.source);
     return data;
   } catch (error) {
-    await logQuery20(chainId, type, query, "error", Date.now() - startedAt, adapter.source);
+    void logQuery20(chainId, type, query, "error", Date.now() - startedAt, adapter.source);
     if (error instanceof ChainError) throw error;
     throw new ChainError(
       `查询失败：${error instanceof Error ? error.message : String(error)}`,
@@ -438,13 +445,14 @@ export async function getLatestHeight20(chainId: ChainId20, opts?: ChainFetchOpt
 export async function listChains20(): Promise<
   { meta: (typeof CHAIN_METAS)[ChainId20]; status: string; configSource: string }[]
 > {
-  return Promise.all(
-    CHAIN_IDS20.map(async (id) => {
-      const meta = CHAIN_METAS[id];
-      const cfg = await getChainConfig(id).catch(() => null);
-      return { meta, status: cfg?.status ?? "active", configSource: cfg?.configSource ?? "default" };
-    }),
-  );
+  // 一次全表查询拿全 21 链配置（2026-12-02 后端审计 P1）：原先每链各调
+  // 一次 getChainConfig，冷 isolate 下 21 次 D1 读；现一次查询 + 内存缓存回填。
+  const configs = await getAllChainConfigs();
+  return CHAIN_IDS20.map((id) => {
+    const meta = CHAIN_METAS[id];
+    const cfg = configs[id];
+    return { meta, status: cfg?.status ?? "active", configSource: cfg?.configSource ?? "default" };
+  });
 }
 
 /** 仅已启用的链（选择器用；未接通/已停用的链不显示）。 */

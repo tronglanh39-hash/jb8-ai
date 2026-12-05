@@ -74,7 +74,7 @@ function setupDb() {
   for (let i = 0; i < 12; i++) click.run(`c_b${i}`, "binance", `v_b${i}`, today);
   for (let i = 0; i < 11; i++) click.run(`c_u${i}`, "uniswap", `v_u${i}`, today);
   for (let i = 0; i < 10; i++) click.run(`c_s${i}`, "stake", `v_s${i}`, today);
-  return { raw, db: makeD1(raw) as unknown as D1Like };
+  return { raw, db: makeD1(raw) };
 }
 
 describe("迁移 053：本地 sqlite 幂等执行", () => {

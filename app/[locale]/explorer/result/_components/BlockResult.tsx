@@ -7,15 +7,30 @@
  * version；Stellar 有 operationCount；XRP 有 totalCoins），未提供的
  * 字段（状态、Gas 用量/上限、奖励、父哈希、交易列表）如实标“不提供”，
  * 不拿别链数据冒充，待适配器层补字段后再接线（见报告）。 */
+import Link from 'next/link';
 import CopyButton from '../CopyButton';
 import ExplorerTime from '../ExplorerTime';
-import type { BlockInfo20 } from '@/lib/chains/types';
+import { CHAIN_METAS, type BlockInfo20, type ChainId20 } from '@/lib/chains/types';
 import { translateChainNote } from '@/lib/chains/notes-i18n';
 import type { ResultLabels } from './types';
-import { formatRelativeTime } from './utils';
+import type { ExplorerQuery } from './types';
+import { formatRelativeTime, resultHref } from './utils';
 import { SourceLine } from './SourceLine';
 
-export function BlockResult({ data, labels, locale }: { data: BlockInfo20; labels: ResultLabels; locale: string }) {
+export function BlockResult({
+  data,
+  labels,
+  locale,
+  query,
+  enabledChains,
+}: {
+  data: BlockInfo20;
+  labels: ResultLabels;
+  locale: string;
+  /** 当前查询（切链时保留 q，重置分页与筛选）。 */
+  query: ExplorerQuery;
+  enabledChains: (typeof CHAIN_METAS)[ChainId20][];
+}) {
   const extra = data.extra ?? {};
   // 已提为命名行的 extra 键（miner→出块方，size→大小），其余键在下方原样列出。
   const knownKeys = new Set(['miner', 'size']);
@@ -25,6 +40,52 @@ export function BlockResult({ data, labels, locale }: { data: BlockInfo20; label
   const nowMs = Date.parse(data.fetchedAt);
   return (
     <section className="card">
+      {/* 链切换（自动识别需求 5：区块高度默认用上次所选链，结果页可切换；
+          区块高度各链通用，全部启用链均可点，与地址页同款移动端下拉 +
+          桌面端 chips 行）。 */}
+      <details className="mb-5 md:hidden">
+        <summary
+          aria-label={labels.switchChain}
+          className="flex min-h-11 w-full cursor-pointer list-none items-center justify-between gap-2 rounded-xl border border-white/15 bg-white/[0.04] px-4 text-base text-slate-100 [&::-webkit-details-marker]:hidden"
+        >
+          <span className="min-w-0 truncate">
+            {CHAIN_METAS[data.chain].name} ({CHAIN_METAS[data.chain].symbol})
+          </span>
+          <span className="shrink-0 text-slate-400" aria-hidden="true">▾</span>
+        </summary>
+        <ul className="mt-2 space-y-1 rounded-xl border border-white/10 bg-white/[0.03] p-2">
+          {enabledChains.map((m) => (
+            <li key={m.id}>
+              <Link
+                href={resultHref(locale, { ...query, chain: m.id, type: 'block', page: 1, token: 'all', tab: 'txs', from: '', to: '', status: '', minAmount: '', maxAmount: '', dateFrom: '', dateTo: '' })}
+                className={`flex min-h-11 items-center rounded-lg px-3 text-base transition ${
+                  m.id === data.chain
+                    ? 'bg-violet-500/90 font-semibold text-white'
+                    : 'text-slate-200 hover:bg-white/5'
+                }`}
+              >
+                {m.name}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </details>
+      <div className="mb-5 hidden flex-wrap items-center gap-2 md:flex" role="group" aria-label={labels.switchChain}>
+        <span className="text-sm text-slate-400">{labels.switchChain}: </span>
+        {enabledChains.map((m) => (
+          <Link
+            key={m.id}
+            href={resultHref(locale, { ...query, chain: m.id, type: 'block', page: 1, token: 'all', tab: 'txs', from: '', to: '', status: '', minAmount: '', maxAmount: '', dateFrom: '', dateTo: '' })}
+            className={`rounded-full border px-3 py-1 text-xs transition ${
+              m.id === data.chain
+                ? 'border-violet-400 bg-violet-500/90 text-white'
+                : 'border-white/15 bg-white/[0.04] text-slate-300 hover:border-white/30 hover:bg-white/5'
+            }`}
+          >
+            {m.name}
+          </Link>
+        ))}
+      </div>
       <h2 className="text-base font-semibold text-slate-100">{labels.blockDetail}</h2>
       <dl className="mt-4 space-y-3 text-sm">
         <div>

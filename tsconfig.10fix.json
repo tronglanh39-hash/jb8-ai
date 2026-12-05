@@ -1,0 +1,15 @@
+{
+  "extends": "./tsconfig.json",
+  "include": [
+    "next-env.d.ts",
+    ".next/types/**/*.ts",
+    "app/admin/seo/engines/page.tsx",
+    "app/admin/seo/opportunities/page.tsx",
+    "app/admin/seo/originality/page.tsx",
+    "app/admin/seo/rankings/page.tsx",
+    "app/admin/seo/competitors/page.tsx",
+    "app/admin/seo/competitor-articles/page.tsx",
+    "app/admin/seo/keywords/page.tsx",
+    "lib/admin-i18n.ts"
+  ]
+}

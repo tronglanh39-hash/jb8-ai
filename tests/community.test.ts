@@ -343,3 +343,20 @@ describe("趣社区 P0-3（积分/签到/等级）", () => {
     expect(delNotif.n).toBe(1);
   });
 });
+
+describe("clientIpFromHeaders（2026-12-02）：cf-connecting-ip 优先，与管理端同口径", () => {
+  it("只有 cf-connecting-ip 时取它；两者都有时 cf 优先", async () => {
+    const { clientIpFromHeaders } = await import("@/lib/community");
+    const reqWith = (headers: Record<string, string>) => new Request("http://localhost/", { headers });
+    expect(clientIpFromHeaders(reqWith({ "cf-connecting-ip": "1.2.3.4" }))).toBe("1.2.3.4");
+    expect(clientIpFromHeaders(reqWith({ "cf-connecting-ip": "1.2.3.4", "x-forwarded-for": "5.6.7.8" }))).toBe("1.2.3.4");
+  });
+
+  it("无 cf 时回退 x-forwarded-for 首项，再回退 x-real-ip；都没有为空串", async () => {
+    const { clientIpFromHeaders } = await import("@/lib/community");
+    const reqWith = (headers: Record<string, string>) => new Request("http://localhost/", { headers });
+    expect(clientIpFromHeaders(reqWith({ "x-forwarded-for": "5.6.7.8, 9.9.9.9" }))).toBe("5.6.7.8");
+    expect(clientIpFromHeaders(reqWith({ "x-real-ip": "2.3.4.5" }))).toBe("2.3.4.5");
+    expect(clientIpFromHeaders(reqWith({}))).toBe("");
+  });
+});

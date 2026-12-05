@@ -10,19 +10,32 @@
  *   getLatestHeight20），本文件不调任何适配器、不 fetch。
  * - 只接真实数据：`number | null`——null 表示无报价 / 取数失败，渲染
  *   labels.noData（“暂无”），绝不显示 $0；真实零值（0）正常渲染为 $0.00 / 0。
- * - 无数据的链卡不渲染：三项（币价 / 最新块 / 平均费）全为 null 的链不出现；
- *   未接通 / 已停用的链由挂载页用 listEnabledChains20 过滤后才传入，本组件
+ * - 已启用链恒成卡（2026-12-04 方案 A）：挂载页只传已启用的链，本组件
+ *   不再按数据有无过滤；全空的链卡仍渲染，各行按既有规则显示“暂无”/
+ *   “不支持”，绝不整卡消失（此前 chainHasRealData 会滤掉全空卡，致
+ *   Explorer 偶发 21 链只渲 20 卡，如 Polygon 高度 + 报价双空时消失）。
+ *   已停用的链由挂载页用 listEnabledChains20 过滤后才传入，本组件
  *   不接收也不渲染它们。
  * - URL 含链参数、可分享 / 回退：选链是普通 `<a href="?chain=…">` 链接
  *  （`/${locale}/explorer?chain=${id}`），浏览器前进 / 后退 / 复制链接均有效；
  *   搜索框只是本地过滤，不改 URL、不触发导航。
  * - 文案全部走 labels prop（挂载页从词典取，含 ru）；组件内无硬编码用户文案。
  * - 移动端 390px：单列、无横向溢出；搜索框与触摸目标 ≥44px、正文 ≥16px。
+ * - 2026-12-02 链墙 → 区块链看板：每卡一张看板（OKLink 指标口径，不抄样式；
+ *   紫色品牌、现有组件风格）；新增市值 / 流通量行（只显示真实值，无数据
+ *   不渲染该行、不估算、不编数）；总交易数 / TPS / 24h 链上笔数无数据源，
+ *   不设字段、不渲染；24h 成交额保持交易所成交额口径，不改标成链上交易量；
+ *   与 ETH 共用 coingeckoId 的链（Arbitrum / Optimism / Base）流通量行
+ *   不渲染（值与 ETH 完全相同，会误导），市值行照常渲染、显示“不支持”
+ *   （2026-12-03 视觉修复打包 lane ⑧：此前市值行整行不渲染，L2 卡 5 行、
+ *   其余卡 6 行；现统一行数，不编数）。卡片仍是 `?chain=` 链接，
+ *   本地筛选语义与网格列数（1 / sm:2 / lg:3）一律不变。
  */
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import CoinIcon from "./CoinIcon";
+import { formatStaleNote } from "@/lib/market-stale";
 
 /** 链墙一卡的真实数据。全部可空：null = 无数据 / 取数失败，不渲染数值。 */
 export interface ChainWallItem {
@@ -53,10 +66,30 @@ export interface ChainWallItem {
    */
   volume24h: number | null;
   /**
-   * 市值（美元，2026-12-01 浏览器改版 OKLink 密度取舍）：现有报价引擎
-   * 不提供市值，挂载页恒传 null，本组件渲染 notSupported“不支持”，绝不编数。
+   * 市值（美元，2026-12-01 浏览器改版 OKLink 密度取舍；2026-12-02 看板化）：
+   * 挂载页待接线 CoinGecko /coins/markets 的 market_cap（与流通量同接口，
+   * 零新增调用）；未接线前恒为 null，本组件渲染 notSupported“不支持”，
+   * 绝不编数。共用 id 的链见 marketCapShared（该行不渲染）。
    */
   marketCapUsd: number | null;
+  /**
+   * 流通量（原生币个数，2026-12-02 看板化新增）：挂载页待接线 CoinGecko
+   * /coins/markets 的 circulating_supply；null / 未传 = 未接线 / 无数据，
+   * 该行不渲染（不显示“不支持”，与 HomeModules 概览卡缺指标不渲染同口径）。
+   * 可选字段：挂载页接线前不传也不报错（向后兼容）。
+   */
+  circulatingSupply?: number | null;
+  /**
+   * 市值 / 流通量是否与另一条链共享同一报价 id（2026-12-02 看板化新增）：
+   * Arbitrum / Optimism / Base 与 ETH 共用 coingeckoId 'ethereum'，市值与
+   * 流通量会与 ETH 完全相同；为避免误导，流通量行不渲染、市值行显示
+   * notSupported“不支持”（2026-12-03 视觉修复打包 lane ⑧：市值行整行
+   * 不渲染会使 L2 卡少一行，统一 6 行；绝不取 ETH 的值顶替、不编数）。
+   * 币价 / 成交额 / 最新块行不受影响（币价相同是既有行为，照常显示）。
+   * 挂载页按 `meta.coingeckoId === 'ethereum' && meta.id !== 'eth'` 传入；
+   * 未传按 false 处理（向后兼容）。
+   */
+  marketCapShared?: boolean;
 }
 
 export interface ChainWallLabels {
@@ -86,6 +119,9 @@ export interface ChainWallLabels {
   volume24h: string;
   /** 市值，如 "Market cap"（2026-12-01 浏览器改版新增行）。 */
   marketCap: string;
+  /** 流通量，如 "Circulating supply"（2026-12-02 看板化新增行）。
+   *  可选：挂载页未传时组件用英文默认值兜底（向后兼容；挂载页应经词典传入）。 */
+  circulatingSupply?: string;
   /** 该字段无数据源，如 "Not supported"（市值 / Gas 行用，区别于取数缺口的 noData）。 */
   notSupported: string;
   /** 无数据 / 取数失败，如 "Not available"（对应词典 explorer.noData）。 */
@@ -96,33 +132,35 @@ export interface ChainWallLabels {
   priceSource: string;
   /** 链卡片链接的无障碍说明，如 "View chain"。 */
   viewChain: string;
+  /**
+   * 旧价提示模板（2026-12-05 stale 提示接线），含 {time} 占位，如
+   * "行情延迟 · 数据截至 {time}"；未传时用英文默认值兜底（向后兼容）。
+   */
+  stale?: string;
+  /**
+   * 高度旧值提示模板（2026-12-05 高度 stale 回退），含 {time} 占位，如
+   * "高度延迟 · 数据截至 {time}"；未传时用英文默认值兜底（向后兼容）。
+   */
+  heightStale?: string;
 }
 
 export interface ChainWallProps {
   locale: string;
-  /** 只传已启用的链（挂载页用 listEnabledChains20 过滤）；本组件再滤掉无数据卡。 */
+  /** 只传已启用的链（挂载页用 listEnabledChains20 过滤）；本组件不按数据过滤，全部渲染（无数据行显示暂无 / 不支持）。 */
   chains: ChainWallItem[];
   /** 当前 ?chain= 参数命中的链 id；无或不匹配时为 null。 */
   selectedChain: string | null;
   labels: ChainWallLabels;
   /** 浏览器页基础路径（不含 locale），默认 "/explorer"。 */
   basePath?: string;
-}
-
-/**
- * 该链是否有至少一项真实数据。任一字段为真实数字（含 0）或真实展示串
- * 即算有数据；全为 null 时卡片不渲染（不编数、不占位）。市值 / Gas 恒为
- * null 时不计入（它们无数据源，见新增字段注释）。
- */
-export function chainHasRealData(item: ChainWallItem): boolean {
-  return (
-    item.priceUsd !== null ||
-    item.latestBlock !== null ||
-    item.avgFeeUsd !== null ||
-    (item.avgFeeDisplay !== null && item.avgFeeDisplay !== "") ||
-    item.volume24h !== null ||
-    item.marketCapUsd !== null
-  );
+  /** 旧价复用标记（2026-12-05 stale 提示接线）：为真时各卡币价是 5 分钟内的上次好快照，标题下提示“行情延迟”。 */
+  stale?: boolean;
+  /** 快照时间（stale 时为原快照时间），进提示文案的 {time}。 */
+  updatedAt?: string;
+  /** 高度 stale 回退标记（2026-12-05）：为真时任一链的最新块是 5 分钟内的上次好高度，标题下提示“高度延迟”。 */
+  heightsStale?: boolean;
+  /** 最旧合并高度值的取数时间（heightsStale 时为原取数时间），进提示文案的 {time}。 */
+  heightsFetchedAt?: string;
 }
 
 /** 按链名 / 符号 / id 子串过滤（大小写不敏感，前后空白忽略）。 */
@@ -154,19 +192,54 @@ function formatCompactUsd(value: number): string {
   }).format(value);
 }
 
+/** 紧凑数量（流通量行，如 120.44M；币种符号由调用方另拼）。 */
+function formatCompactNumber(value: number): string {
+  return new Intl.NumberFormat("en-US", {
+    notation: "compact",
+    maximumFractionDigits: 2,
+  }).format(value);
+}
+
 function formatChange(change24h: number): string {
   const sign = change24h > 0 ? "+" : "";
   return `${sign}${change24h.toFixed(2)}%`;
 }
 
-export function ChainWall({ locale, chains, selectedChain, labels, basePath = "/explorer" }: ChainWallProps) {
+export function ChainWall({ locale, chains, selectedChain, labels, basePath = "/explorer", stale = false, updatedAt, heightsStale = false, heightsFetchedAt }: ChainWallProps) {
   const [query, setQuery] = useState("");
-  const visible = useMemo(
-    () => filterChains(chains.filter(chainHasRealData), query),
-    [chains, query],
-  );
+  // 水合门控（React #418 latent 修复，2026-12-05）：两条 stale 提示文案
+  // 经 formatStaleNote 渲染期调 toLocaleTimeString，服务端 UTC 与浏览器
+  // 本地时区不一致；mounted 前两端同为 null，rAF 后才渲染本地时间
+  // （HeroVisual 同款模式）。
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => {
+    const raf = requestAnimationFrame(() => setMounted(true));
+    return () => cancelAnimationFrame(raf);
+  }, []);
+  // 2026-12-04 方案 A：已启用链恒成卡，不再按数据有无过滤；只做本地搜索过滤。
+  const visible = useMemo(() => filterChains(chains, query), [chains, query]);
   const selected = chains.find((item) => item.id === selectedChain) ?? null;
   const homeHref = `/${locale}${basePath}`;
+  // 旧价提示文案（2026-12-05 stale 提示接线）：stale 时为“行情延迟 ·
+  // 数据截至 HH:MM”，其余情况为 null 不渲染；模板走 labels.stale（词典 market.stale）。
+  const staleNote = mounted
+    ? formatStaleNote(
+        stale,
+        labels.stale ?? "Delayed quotes · data as of {time}",
+        updatedAt,
+        locale,
+      )
+    : null;
+  // 高度提示文案（2026-12-05 高度 stale 回退）：heightsStale 时为“高度延迟 ·
+  // 数据截至 HH:MM”，与价格提示同位置、下一行；模板走 labels.heightStale（词典 explorer.heightStale）。
+  const heightStaleNote = mounted
+    ? formatStaleNote(
+        heightsStale,
+        labels.heightStale ?? "Delayed block heights · data as of {time}",
+        heightsFetchedAt,
+        locale,
+      )
+    : null;
 
   return (
     <section aria-label={labels.title} className="mt-6 min-w-0">
@@ -181,6 +254,16 @@ export function ChainWall({ locale, chains, selectedChain, labels, basePath = "/
           </a>
         )}
       </div>
+      {staleNote ? (
+        <p role="status" className="mt-1 text-xs text-amber-300/90">
+          {staleNote}
+        </p>
+      ) : null}
+      {heightStaleNote ? (
+        <p role="status" className="mt-1 text-xs text-amber-300/90">
+          {heightStaleNote}
+        </p>
+      ) : null}
 
       <div className="relative mt-4 min-w-0">
         <label htmlFor="jb8-chainwall-search" className="sr-only">
@@ -216,6 +299,10 @@ export function ChainWall({ locale, chains, selectedChain, labels, basePath = "/
           {visible.map((item) => {
             const isSelected = item.id === selectedChain;
             const href = `/${locale}${basePath}?chain=${encodeURIComponent(item.id)}`;
+            // 未传按默认值处理（向后兼容挂载页接线前的旧 props）。
+            const sharedMarket = item.marketCapShared ?? false;
+            const circulating = item.circulatingSupply ?? null;
+            const circulatingLabel = labels.circulatingSupply ?? "Circulating supply";
             return (
               <li key={item.id} className="min-w-0">
                 <a
@@ -241,23 +328,27 @@ export function ChainWall({ locale, chains, selectedChain, labels, basePath = "/
                   <span className="mt-1 text-xs text-slate-400">
                     {labels.dataSource}: {item.source}
                   </span>
-                  <dl className="mt-4 flex-1 space-y-2 border-t border-white/10 pt-4 text-base">
+                  {/* 看板指标（OKLink 口径的行顺序；只显示真实值）：
+                      币价（主指标）→ 报价来源 → 市值 → 流通量 → 24h 成交额
+                      （交易所成交额口径，不改标成链上交易量）→ 最新块 → 平均费。
+                      总交易数 / TPS / 24h 链上笔数无数据源，不设行、不估算。 */}
+                  <dl className="mt-4 flex-1 space-y-2 border-t border-violet-400/25 pt-4 text-base">
                     <div className="flex min-w-0 items-baseline justify-between gap-2">
                       <dt className="shrink-0 text-slate-400">{labels.price}</dt>
-                      <dd className="min-w-0 text-right font-medium break-words text-slate-100">
+                      <dd className="min-w-0 text-right text-lg font-semibold break-words text-slate-100">
                         {item.priceUsd !== null ? (
                           <>
                             {formatUsd(item.priceUsd)}
                             {item.priceChange24h !== null && (
                               <span
-                                className={`ml-2 text-sm ${item.priceChange24h >= 0 ? "text-emerald-400" : "text-rose-400"}`}
+                                className={`ml-2 text-sm font-medium ${item.priceChange24h >= 0 ? "text-emerald-400" : "text-rose-400"}`}
                               >
                                 {formatChange(item.priceChange24h)}
                               </span>
                             )}
                           </>
                         ) : (
-                          <span className="text-slate-400">{labels.noData}</span>
+                          <span className="text-base font-medium text-slate-400">{labels.noData}</span>
                         )}
                       </dd>
                     </div>
@@ -268,22 +359,32 @@ export function ChainWall({ locale, chains, selectedChain, labels, basePath = "/
                       </div>
                     )}
                     <div className="flex min-w-0 items-baseline justify-between gap-2">
+                      <dt className="shrink-0 text-slate-400">{labels.marketCap}</dt>
+                      <dd className="min-w-0 text-right font-medium break-words text-slate-100">
+                        {sharedMarket ? (
+                          <span className="text-slate-400">{labels.notSupported}</span>
+                        ) : item.marketCapUsd !== null ? (
+                          formatCompactUsd(item.marketCapUsd)
+                        ) : (
+                          <span className="text-slate-400">{labels.notSupported}</span>
+                        )}
+                      </dd>
+                    </div>
+                    {!sharedMarket && circulating !== null && (
+                      <div className="flex min-w-0 items-baseline justify-between gap-2">
+                        <dt className="shrink-0 text-slate-400">{circulatingLabel}</dt>
+                        <dd className="min-w-0 text-right font-medium break-words text-slate-100">
+                          {formatCompactNumber(circulating)} {item.symbol}
+                        </dd>
+                      </div>
+                    )}
+                    <div className="flex min-w-0 items-baseline justify-between gap-2">
                       <dt className="shrink-0 text-slate-400">{labels.volume24h}</dt>
                       <dd className="min-w-0 text-right font-medium break-words text-slate-100">
                         {item.volume24h !== null ? (
                           formatCompactUsd(item.volume24h)
                         ) : (
                           <span className="text-slate-400">{labels.noData}</span>
-                        )}
-                      </dd>
-                    </div>
-                    <div className="flex min-w-0 items-baseline justify-between gap-2">
-                      <dt className="shrink-0 text-slate-400">{labels.marketCap}</dt>
-                      <dd className="min-w-0 text-right font-medium break-words text-slate-100">
-                        {item.marketCapUsd !== null ? (
-                          formatCompactUsd(item.marketCapUsd)
-                        ) : (
-                          <span className="text-slate-400">{labels.notSupported}</span>
                         )}
                       </dd>
                     </div>

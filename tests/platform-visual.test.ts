@@ -47,6 +47,14 @@ const ARCHIVED_SLUGS = ["brazzers", "javdb", "onlyfans"];
 const VPN_OFFICIAL_SLUGS = ["nordvpn", "surfshark"];
 
 /**
+ * 平台官方 Logo（地球仪素材 lane-1，2026-12-04）：PancakeSwap 官方品牌包
+ * bunny mark SVG 原样使用，不套 480×160 二次设计模板。二次设计已于
+ * 2026-11-30 退役，旧 SVG 已归档 docs/archive/pancakeswap-jb8-secondary-20261129.svg。
+ * 此文件为地球仪模块所用官方资产，不得删除、不得改回二次设计版。
+ */
+const PLATFORM_OFFICIAL_SLUGS = ["pancakeswap"];
+
+/**
  * 扩容候选官方 Logo（A 组，2026-11-27，用户口径“官方为准，同时二次设计”）：
  * 能取到官方发布资源时原样使用或仅取官方图形（Phemex / dYdX / Lighter 为
  * mark + 白字重排），不套二次设计渐变模板。清单与来源见
@@ -82,6 +90,7 @@ function secondarySvgs(): { slug: string; content: string }[] {
       !OFFICIAL_SLUGS.includes(s.slug) &&
       !EXPANSION_OFFICIAL_SLUGS.includes(s.slug) &&
       !VPN_OFFICIAL_SLUGS.includes(s.slug) &&
+      !PLATFORM_OFFICIAL_SLUGS.includes(s.slug) &&
       !ARCHIVED_SLUGS.includes(s.slug),
   );
 }
@@ -258,21 +267,21 @@ describe("首屏品牌牌立即加载，不留 pending 占位（D 组）", () =>
     expect(read("app/[locale]/apps/page.tsx")).toContain("eager");
   });
 
-  it("LogoTrack 首屏可见卡片 eager 加载，复制列表仍 lazy", () => {
+  it("LogoTrack 首屏可见卡片 eager 加载，其余仍 lazy", () => {
     const track = read("components/LogoTrack.tsx");
     expect(track).toContain("eager={i < 8}");
     expect(track).toContain('loading={eager ? "eager" : "lazy"}');
   });
 });
 
-describe("Partners 轮播：桌面端真正裁剪 + 边缘淡出（D 组）", () => {
-  it("rtl.css 在桌面 LTR 下把轨道 overflow 钉回 hidden（高于 .h-scroll 的 auto）", () => {
+describe("Partners 轨道：桌面端可横向滚动 + 边缘淡出（home-lag 静态化）", () => {
+  it("rtl.css 在桌面 LTR 下轨道 overflow 为 auto（静态滚动条 + 箭头，不再 hidden）", () => {
     const css = read("app/[locale]/rtl.css");
     expect(css).toContain('[dir="ltr"] .logo-track.h-scroll');
-    expect(css).toContain("overflow-x: hidden");
+    expect(css).toContain("overflow-x: auto");
   });
 
-  it("跑马灯两侧有淡出遮罩，滚动中卡片在边缘淡出而非硬切", () => {
+  it("轨道两侧有淡出遮罩，边缘卡片淡出而非硬切", () => {
     const css = read("app/[locale]/rtl.css");
     expect(css).toContain("mask-image: linear-gradient(");
   });

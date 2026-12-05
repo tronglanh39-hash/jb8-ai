@@ -102,7 +102,9 @@ export function donutSegments(
   return out;
 }
 
-/** 折线点位：基线 0，y 按最大值缩放；空数组返回 []。 */
+/** 折线点位：基线 0，y 按最大值缩放；空数组返回 []。
+ * maxOverride 传入时按该最大值缩放（与网格线共用 niceCeil 后的
+ * 最大值，否则点位按原始最大值缩放、会与 0/中值/最大值三档网格线错位）。 */
 export function linePoints(
   values: number[],
   width: number,
@@ -111,9 +113,10 @@ export function linePoints(
   padRight = 8,
   padBottom = 20,
   padLeft = 36,
+  maxOverride?: number,
 ): Array<{ x: number; y: number }> {
   if (values.length === 0) return [];
-  const max = Math.max(...values, 1);
+  const max = maxOverride ?? Math.max(...values, 1);
   const innerW = width - padLeft - padRight;
   const innerH = height - padTop - padBottom;
   return values.map((v, i) => ({
@@ -130,6 +133,15 @@ export function niceCeil(n: number): number {
   const f = n / base;
   const nf = f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10;
   return nf * base;
+}
+
+/** 折线图 Y 轴三档刻度（0 / 中值 / 最大值）：计数轴只出整数。
+ * niceCeil 后的最大值是奇数时 max/2 会出 0.5 小数（如 max=5 → 中值 2.5，
+ * users 注册趋势图线上实测），故中值四舍五入取整；max<=1 时 0 与 1 之间
+ * 没有整数，只出 [0, 1] 两档。 */
+export function lineTicks(max: number): number[] {
+  if (max <= 1) return [0, 1];
+  return [0, Math.round(max / 2), max];
 }
 
 /** 横条宽度：相对最大值 0..100（百分比）；最大值 0 时全 0。 */
