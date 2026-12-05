@@ -281,11 +281,17 @@ describe("N04/N05 轮播计数与首页文案", () => {
     expect(src).not.toContain('"44 家"');
   });
 
-  it("首页接线：入口卡片与奖励标题走 site_texts（后台全站文案可改）", () => {
+  it("首页接线：入口卡片与奖励标题走 site_texts（后台全站文案可改）；游戏卡走词典 game.*", () => {
     const src = readSource("app/[locale]/(home)/page.tsx");
-    for (const key of ["entry_fun", "entry_fun_desc", "entry_apps", "entry_apps_desc", "rewards_title"]) {
+    for (const key of ["entry_apps", "entry_apps_desc", "rewards_title"]) {
       expect(src).toMatch(new RegExp(`ov\\(\\s*"home",\\s*"${key}"`));
     }
+    // 趣社区下架阶段 3（2026-12-05）：首张入口卡改为游戏卡，文案走 10 语种词典
+    // game.title / game.subtitle（entry_fun / entry_fun_desc 已下线，覆写键闲置见
+    // IMPLEMENTATION.md 遗留），不再走 site_texts。
+    expect(src).toContain('t(dict, "game.title", "JB8 Games")');
+    expect(src).toContain('t(dict, "game.subtitle", "Play games on JB8.ai.")');
+    expect(src).not.toMatch(/ov\(\s*"home",\s*"entry_fun"/);
   });
 
   it("文案目录注册：新 home/auth/account 键可在后台内容编辑页改", () => {

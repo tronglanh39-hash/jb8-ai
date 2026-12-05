@@ -2,7 +2,9 @@ import { guard, ok, fail, parseBody, asStr, audit, nowIso, revalidateHome} from 
 
 export const dynamic = "force-dynamic";
 
-/** 各页面允许的模块（V3.8 第 5.3 节）。 */
+/** 各页面允许的模块（V3.8 第 5.3 节）。
+ * 趣社区下架阶段 2（2026-12-05）：home 末位 community 模块位改为 games
+ * （与 DEFAULT_HOME_LAYOUT 同终态）；/community 页已删除，其排布页项同步移除。 */
 export const LAYOUT_MODULES: Record<string, Array<{ id: string; label: string }>> = {
   home: [
     { id: "hero", label: "首页主视觉" },
@@ -13,19 +15,13 @@ export const LAYOUT_MODULES: Record<string, Array<{ id: string; label: string }>
     { id: "chains", label: "太阳系星轨（支持的链）" },
     { id: "official", label: "资讯精选（官方置顶帖）" },
     { id: "articles", label: "最新文章" },
-    { id: "community", label: "社区生态" },
+    { id: "games", label: "JB8 游戏" },
   ],
   apps: [
     { id: "search", label: "搜索框" },
     { id: "categories", label: "类目卡片" },
     { id: "leaderboard", label: "点击榜单" },
     { id: "recommended", label: "推荐平台" },
-  ],
-  community: [
-    { id: "banner", label: "置顶横幅广告" },
-    { id: "official", label: "官方置顶帖" },
-    { id: "categories", label: "分类导航" },
-    { id: "posts", label: "帖子列表" },
   ],
   explorer: [
     { id: "search", label: "地址搜索" },

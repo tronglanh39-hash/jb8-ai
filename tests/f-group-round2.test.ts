@@ -221,7 +221,9 @@ describe("F 组：第二轮调整 A–J 集成（内存 D1 实测）", () => {
     expect(DEFAULT_HOME_LAYOUT.indexOf("prices")).toBeLessThan(DEFAULT_HOME_LAYOUT.indexOf("rewards"));
     const layout = await getHomeLayout(makeD1(db));
     expect(layout.indexOf("prices")).toBeLessThan(layout.indexOf("rewards"));
-    expect(layout).toEqual(["search", "partners", "prices", "rewards", "official", "community"]);
+    // 趣社区下架阶段 2（2026-12-05）：014 种子排布末位 community 在读出时被丢弃
+    //（未知模块）；本用例只断言 prices 在 rewards 之前。
+    expect(layout).toEqual(["search", "partners", "prices", "rewards", "official"]);
   });
 
   it("A3 奖励精选：默认分类下不含 Fun Web 奖励", async () => {

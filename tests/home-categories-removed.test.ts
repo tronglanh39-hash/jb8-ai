@@ -7,8 +7,11 @@
  *  2) getHomeLayout 只保留已知模块名——D1 已发布排布或旧草稿里残留
  *     的 categories 在读出时即被丢弃，前台不渲染、不占位（不是 CSS 隐藏）；
  *  3) migration-025 把已知默认顺序的已发布 home 排布去掉 categories；
- *  4) 后台排布编辑的 home 可用模块去掉 categories（apps / community
- *     页各自的 categories 模块不受影响）。
+ *  4) 后台排布编辑的 home 可用模块去掉 categories（apps 页的 categories
+ *     模块不受影响；/community 页已随趣社区下架删除，其排布页项同步移除）。
+ * 趣社区下架阶段 2（2026-12-05）：已发布排布里的 community 模块位在读出时
+ * 同样被丢弃（getHomeLayout 只保留 DEFAULT_HOME_LAYOUT 内的已知模块名），
+ * 故本文件“只丢 categories、其余顺序保留”的期望数组不再含 community。
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -55,15 +58,15 @@ describe("首页默认排布不再含分类模块", () => {
     const { getHomeLayout } = await import("@/lib/site-config");
     const d1 = makeD1(db);
     setHome(ORDER_020);
-    expect(await getHomeLayout(d1)).toEqual(["search", "partners", "prices", "rewards", "official", "community"]);
+    expect(await getHomeLayout(d1)).toEqual(["search", "partners", "prices", "rewards", "official"]);
     setHome(ORDER_014);
     // 014 顺序本身是 rewards 在 prices 之前：只丢弃 categories，不重排。
-    expect(await getHomeLayout(d1)).toEqual(["search", "partners", "rewards", "prices", "official", "community"]);
+    expect(await getHomeLayout(d1)).toEqual(["search", "partners", "rewards", "prices", "official"]);
     // 管理员自定义顺序里夹带的 categories 同样被丢弃，其余顺序保留。
     setHome('["search","partners","prices","categories","rewards","official","community"]');
-    expect(await getHomeLayout(d1)).toEqual(["search", "partners", "prices", "rewards", "official", "community"]);
+    expect(await getHomeLayout(d1)).toEqual(["search", "partners", "prices", "rewards", "official"]);
     setHome(NEW_ORDER);
-    expect(await getHomeLayout(d1)).toEqual(["search", "partners", "prices", "rewards", "official", "community"]);
+    expect(await getHomeLayout(d1)).toEqual(["search", "partners", "prices", "rewards", "official"]);
     db.prepare("DELETE FROM page_layouts WHERE page = 'home'").run();
   });
 });
@@ -104,7 +107,6 @@ describe("migration-025：已知默认顺序去掉 categories", () => {
       "prices",
       "rewards",
       "official",
-      "community",
     ]);
     db.prepare("DELETE FROM page_layouts WHERE page = 'home'").run();
   });
@@ -120,25 +122,26 @@ describe("首页接线（静态）：分类区块彻底移除，其他模块不�
     expect(home).not.toContain("categories,");
     expect(home).not.toContain("`/apps/${slug}`");
     expect(home).not.toContain("/apps/${slug}");
-    // 其余首页模块仍在：搜索 hero、轮播、价格、奖励精选、官方帖、社区。
+    // 其余首页模块仍在：搜索 hero、轮播、价格、奖励精选、官方帖、游戏。
     expect(home).toContain("search: hero,");
     expect(home).toContain("partners,");
     expect(home).toContain("prices,");
     expect(home).toContain("rewards,");
     expect(home).toContain("official,");
-    expect(home).toContain("community,");
+    expect(home).toContain("games,");
     expect(home).toContain("getHomeCarouselCategories(getDb())");
     expect(home).toContain("getFeaturedRewards(getDb(), locale, 6, { categories: rewardCategories })");
   });
 
-  it("后台排布编辑：home 可用模块去掉 categories；apps / community 各自的 categories 不动", () => {
+  it("后台排布编辑：home 可用模块去掉 categories；apps 的 categories 不动（/community 页已随趣社区下架删除）", () => {
     const layouts = read("app/api/admin/layouts/[page]/route.ts");
     const homeBlock = layouts.slice(layouts.indexOf("home: ["), layouts.indexOf("apps: ["));
     expect(homeBlock).not.toContain('"categories"');
     expect(homeBlock).toContain('{ id: "partners", label: "Partners 轮播" }');
     expect(homeBlock).toContain('{ id: "rewards", label: "奖励精选" }');
     expect(layouts).toContain('{ id: "categories", label: "类目卡片" }');
-    expect(layouts).toContain('{ id: "categories", label: "分类导航" }');
+    // /community 排布页项已随页删除（不再有 community: [ … ] 块）。
+    expect(layouts).not.toContain("community: [");
   });
 
   it("分类页与 Web3 App 总览不动：/apps 仍列分类、/[category] 仍按分类取平台", () => {

@@ -58,7 +58,7 @@ describe("后台双语词典 wave ⑤ 第 2 批 G 组（notifications：app/admi
     const zh = ADMIN_I18N.zh.notifications;
     expect(zh.title).toBe("站内通知");
     expect(zh.intro).toBe(
-      "用户收到的站内通知记录。封禁、积分/等级调整、帖子审核、举报处理等管理动作都会写一条通知，用户在前台铃铛里查看；这里可按用户、类型核查送达情况，也可手动发送通知。",
+      "用户收到的站内通知记录。封禁、积分/等级调整等管理动作都会写一条通知，用户在前台铃铛里查看；这里可按用户、类型核查送达情况，也可手动发送通知。",
     );
     expect(zh.broadcastTitle).toBe("发送全站广播");
     expect(zh.broadcastDesc).toBe("这条通知将发给全部活跃用户，发送后不可撤回。确定发送吗？");

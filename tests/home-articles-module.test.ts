@@ -1,6 +1,6 @@
 /**
  * 首页「最新文章」模块（文章系统决策包第 3 项，推荐 B，用户定 2026-12-05）：
- *  1) DEFAULT_HOME_LAYOUT 含 articles，位置在 official 之后、community 之前；
+ *  1) DEFAULT_HOME_LAYOUT 含 articles，位置在 official 之后、games 之前；
  *  2) D1 已发布排布含 articles 时 getHomeLayout 返回它（前台渲染该模块），
  *     不含时不返回（不渲染）；
  *  3) 组件：0 篇已发布文章时返回 null（不占位、不放假数据）；
@@ -92,14 +92,14 @@ async function renderSection(dict: Record<string, unknown> = {}) {
   return el ? renderToStaticMarkup(el) : "";
 }
 
-describe("首页默认排布含 articles（official 之后、community 之前）", () => {
-  it("DEFAULT_HOME_LAYOUT：八模块，articles 在 official 之后、community 之前", async () => {
+describe("首页默认排布含 articles（official 之后、games 之前）", () => {
+  it("DEFAULT_HOME_LAYOUT：八模块，articles 在 official 之后、games 之前", async () => {
     const { DEFAULT_HOME_LAYOUT } = await import("@/lib/site-config");
     expect([...DEFAULT_HOME_LAYOUT]).toEqual([
-      "search", "partners", "prices", "chains", "rewards", "official", "articles", "community",
+      "search", "partners", "prices", "chains", "rewards", "official", "articles", "games",
     ]);
     expect(DEFAULT_HOME_LAYOUT.indexOf("official")).toBeLessThan(DEFAULT_HOME_LAYOUT.indexOf("articles"));
-    expect(DEFAULT_HOME_LAYOUT.indexOf("articles")).toBeLessThan(DEFAULT_HOME_LAYOUT.indexOf("community"));
+    expect(DEFAULT_HOME_LAYOUT.indexOf("articles")).toBeLessThan(DEFAULT_HOME_LAYOUT.indexOf("games"));
   });
 
   it("getHomeLayout：无配置行时回默认（含 articles）", async () => {
@@ -116,12 +116,12 @@ describe("首页默认排布含 articles（official 之后、community 之前）
     expect(await getHomeLayout(d1)).toContain("articles");
     setHome('["search","partners","prices","chains","rewards","official","community"]');
     expect(await getHomeLayout(d1)).not.toContain("articles");
-    // games 互换后串：articles 仍在位；games 尚未由下架 lane 加入
-    // DEFAULT_HOME_LAYOUT，读出时暂被丢弃（下架 lane 加 games 后即保留），
-    // 故相对位置在原始排布串上断言（D-A5）。
+    // games 已由下架 lane 加入 DEFAULT_HOME_LAYOUT（末位，位置不变），
+    // 读出时保留；相对位置在原始排布串上断言（D-A5）。
     setHome('["search","partners","prices","chains","rewards","official","articles","games"]');
     const layout = await getHomeLayout(d1);
     expect(layout).toContain("articles");
+    expect(layout).toContain("games");
     const raw = (db.prepare("SELECT modules FROM page_layouts WHERE page = 'home'").get() as { modules: string }).modules;
     const rawArr = JSON.parse(raw) as string[];
     expect(rawArr.indexOf("articles")).toBeLessThan(rawArr.indexOf("games"));
@@ -166,13 +166,14 @@ describe("LatestArticlesSection 渲染", () => {
 });
 
 describe("后台排布编辑含 articles", () => {
-  it("LAYOUT_MODULES.home 含 articles（official 之后、community 之前），可关可排序", async () => {
+  it("LAYOUT_MODULES.home 含 articles（official 之后、games 之前），可关可排序", async () => {
     const { LAYOUT_MODULES } = await import("@/app/api/admin/layouts/[page]/route");
     const ids = LAYOUT_MODULES.home.map((m) => m.id);
     expect(ids).toContain("articles");
     expect(ids.indexOf("official")).toBeLessThan(ids.indexOf("articles"));
-    expect(ids.indexOf("articles")).toBeLessThan(ids.indexOf("community"));
+    expect(ids.indexOf("articles")).toBeLessThan(ids.indexOf("games"));
     expect(LAYOUT_MODULES.home.find((m) => m.id === "articles")?.label).toBe("最新文章");
+    expect(LAYOUT_MODULES.home.find((m) => m.id === "games")?.label).toBe("JB8 游戏");
   });
 });
 

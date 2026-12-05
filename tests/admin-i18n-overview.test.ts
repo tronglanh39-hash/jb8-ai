@@ -12,7 +12,7 @@ describe("后台双语词典 wave ⑤ A 批（overview：app/admin/page.tsx）",
       "title", "intro", "introLoading", "loadFailed", "rangeAria", "chartTypeAria",
       "pendingPill", "enterLink", "trendSource", "chartBars", "chartLine",
       "chainTitle", "chainCenter", "chainEmptyTitle", "chainEmptyDesc",
-      "todoTitle", "todoFunTitle", "todoFunSource", "todoCommunityTitle", "todoCommunitySource",
+      "todoTitle", "todoFunTitle", "todoFunSource",
       "reviewBtn", "handleBtn", "alertNote", "alertChainsLink", "alertMid",
       "alertAuditLink", "alertSuffix", "auditTitle", "auditSource", "auditViewAll",
       "auditEmptyTitle", "auditEmptyDesc", "noData",
@@ -72,8 +72,9 @@ describe("后台双语词典 wave ⑤ A 批（overview：app/admin/page.tsx）",
       expect(ADMIN_I18N.en.overview[k].length, `${SEC.key}.${k}`).toBe(ADMIN_I18N.zh.overview[k].length);
     }
     expect(ADMIN_I18N.zh.overview.auditHeaders).toHaveLength(4);
-    expect(ADMIN_I18N.zh.overview.quickActionLabels).toHaveLength(10);
-    expect(ADMIN_I18N.zh.overview.quickActionDescs).toHaveLength(10);
+    // 趣社区下架阶段 2（2026-12-05）：/admin/community 快捷操作已删，9 项。
+    expect(ADMIN_I18N.zh.overview.quickActionLabels).toHaveLength(9);
+    expect(ADMIN_I18N.zh.overview.quickActionDescs).toHaveLength(9);
   });
 
   it("中文文案与页面原值一致（抽查关键条目）", () => {
@@ -83,13 +84,13 @@ describe("后台双语词典 wave ⑤ A 批（overview：app/admin/page.tsx）",
     expect(zh.introLoading).toBe("运营控制台：以下全部为 D1 真实计数；没有数据时显示 0，不编造收入与转化。");
     expect(zh.loadFailed).toBe("总览加载失败");
     expect(zh.rangeLabels).toEqual({ today: "今日", "7d": "近 7 天", "30d": "近 30 天" });
-    expect(zh.metricLabels).toEqual({ clicks: "平台点击", posts: "社区发帖", users: "新增用户", adImpressions: "广告曝光", affiliateClicks: "Affiliate 点击" });
+    expect(zh.metricLabels).toEqual({ clicks: "平台点击", users: "新增用户", adImpressions: "广告曝光", affiliateClicks: "Affiliate 点击" });
     expect(zh.cardLabels.pv).toBe("今日 PV");
     expect(zh.cardLabels.alerts).toBe("异常告警（降级链 / 有效封禁）");
     expect(zh.cardSources.ctr).toBe("有效点击 ÷ 有效曝光 · 曝光为 0 时暂无数据");
     expect(zh.auditHeaders).toEqual(["时间", "操作人", "动作", "对象"]);
     expect(zh.quickActionLabels[0]).toBe("新增平台");
-    expect(zh.quickActionLabels[9]).toBe("查看审计日志");
+    expect(zh.quickActionLabels[8]).toBe("查看审计日志");
     expect(zh.quickActionDescs[0]).toBe("CEX / DEX / Casino");
     expect(zh.trendTitle("近 30 天")).toBe("趋势图（近 30 天，按天）");
     expect(zh.trendNote("2026-11-25", "2026-12-01")).toBe(

@@ -92,11 +92,11 @@ describe("dedupeFeaturedItems（按 key 去重，留首个）", () => {
   it("同 key 只留首个", () => {
     const a = item({ key: "article:a", title: "A" });
     const b = item({ key: "article:a", title: "A2" });
-    const c = item({ key: "post:p1", kind: "post", title: "P" });
+    const c = item({ key: "update:u1", kind: "update", title: "U" });
     const out = dedupeFeaturedItems([a, b, c]);
     expect(out).toHaveLength(2);
     expect(out[0].title).toBe("A");
-    expect(out[1].key).toBe("post:p1");
+    expect(out[1].key).toBe("update:u1");
   });
 
   it("不同 key 全保留", () => {
@@ -111,10 +111,10 @@ describe("游标（date|key，两段式）", () => {
     const items = [
       item({ key: "article:a", date: "2026-12-01T10:00:00.000Z" }),
       item({ key: "article:b", date: "2026-12-01T12:00:00.000Z" }),
-      item({ key: "post:p1", kind: "post", date: "2026-12-01T12:00:00.000Z" }),
+      item({ key: "update:u1", kind: "update", date: "2026-12-01T12:00:00.000Z" }),
     ];
-    // 同 date 时 post:p1 的 key 大于 article:b
-    expect(featuredCursorFor(items)).toBe("2026-12-01T12:00:00.000Z|post:p1");
+    // 同 date 时 update:u1 的 key 大于 article:b
+    expect(featuredCursorFor(items)).toBe("2026-12-01T12:00:00.000Z|update:u1");
   });
 
   it("featuredCursorFor 空列表 → 空串", () => {

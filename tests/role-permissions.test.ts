@@ -1,5 +1,5 @@
 /**
- * 角色权限矩阵（迁移 068）实测（vitest + node:sqlite 内存 D1 替身）。
+ * 角色权限矩阵（迁移 068 + 094）实测（vitest + node:sqlite 内存 D1 替身）。
  * 覆盖：GET 返回迁移种子矩阵（source=db）→ 代码回退（无表/空表时 source=code）→
  * PUT 校验（未知角色/模块/坏 cell 400）→ 写蕴含读归一化 → super_admin 强制全通 →
  * PUT 立即生效（GET 即见 + 审计 +1）→ 非 super_admin PUT 403 →
@@ -59,10 +59,15 @@ const loginAs = async (email: string, password: string) => {
   expect(r.status).toBe(200);
 };
 
-describe("角色权限矩阵（迁移 068）", () => {
+describe("角色权限矩阵（迁移 068 + 094）", () => {
   beforeAll(async () => {
     db.exec(fs.readFileSync(path.join(process.cwd(), "database/migration-068-role-permissions-20261201.sql"), "utf8"));
-    expect(count("SELECT COUNT(*) AS c FROM role_permissions")).toBe(32);
+    // 趣社区下架阶段 2+3（2026-12-05）：迁移 089 补 games 两行（super_admin +
+    // operator），否则库模式下无人有 games 权限、/admin/games 全员 403。
+    // 生产库 089 已随 #16 应用、读回在位；本测试此前只种 068，故 super_admin
+    // 的 games 断言失败，属测试层缺口（非生产缺口）。
+    db.exec(fs.readFileSync(path.join(process.cwd(), "database/migration-089-jb8-games-20261205.sql"), "utf8"));
+    expect(count("SELECT COUNT(*) AS c FROM role_permissions")).toBe(34);
     const setup = await import("@/app/api/admin/setup/route");
     const r = await call(setup.POST(json({ email: SUPER.email, display_name: "Test Admin", password: SUPER.password })));
     expect(r.status).toBe(201);

@@ -316,7 +316,7 @@ describe("getLiveFeaturedItems 的 channel 过滤", () => {
   it("channel=casino：只取赌场文章 + betting 动态，不取帖子", async () => {
     const items = await getLiveFeaturedItems(d1, "zh-CN", 6, { channel: "casino" });
     expect(items.map((i) => i.title)).toEqual(["博彩动态", "赌场文章"]);
-    expect(items.every((i) => i.kind !== "post")).toBe(true);
+    expect(items.every((i) => i.kind === "update" || i.kind === "article")).toBe(true);
   });
 
   it("channel=exchange：只取交易所文章 + cex 动态", async () => {

@@ -45,24 +45,24 @@ describe("后台双语词典 wave ⑤ F 批（displayOverrides：app/admin/displ
   it("字段与对象类型枚举映射键齐全（UI 层映射，D1 口径不动）", () => {
     for (const locale of ["zh", "en"] as const) {
       const s = ADMIN_I18N[locale].displayOverrides;
+      // 趣社区下架阶段 2（2026-12-05）：帖子字段（comments / favorites / likes /
+      // shares）与 community_post 对象类型已删，只剩平台三字段。
       expect(Object.keys(s.fieldLabels).sort()).toEqual(
-        ["clicks", "comments", "favorites", "hotness", "likes", "shares", "views"],
+        ["clicks", "hotness", "views"],
       );
-      expect(Object.keys(s.entityTypeLabels).sort()).toEqual(["community_post", "platform"]);
+      expect(Object.keys(s.entityTypeLabels).sort()).toEqual(["platform"]);
       for (const v of Object.values(s.fieldLabels)) expect(v.length).toBeGreaterThan(0);
       for (const v of Object.values(s.entityTypeLabels)) expect(v.length).toBeGreaterThan(0);
     }
     expect(ADMIN_I18N.zh.displayOverrides.fieldLabels.views).toBe("浏览量");
     expect(ADMIN_I18N.en.displayOverrides.fieldLabels.views).toBe("Views");
-    expect(ADMIN_I18N.zh.displayOverrides.entityTypeLabels.community_post).toBe("趣社区帖子");
-    expect(ADMIN_I18N.en.displayOverrides.entityTypeLabels.community_post).toBe("Community post");
   });
 
   it("中文文案与页面原值一致（抽查关键条目）", () => {
     const zh = ADMIN_I18N.zh.displayOverrides;
     expect(zh.title).toBe("数据调整");
     expect(zh.intro).toBe(
-      "展示数据手动编辑：帖子浏览/点赞/收藏/分享/评论、平台展示浏览/热度/点击数。手动值锁定后不再被自动统计覆盖，改回自动即恢复。每次修改须填原因并记审计；平台点击数是卡片展示用数字（手动值或种子默认值），真实点击与点击榜单、广告与 Affiliate 的点击/转化/结算数据不在此列，不可手动改。",
+      "展示数据手动编辑：平台展示浏览/热度/点击数。手动值锁定后不再被自动统计覆盖，改回自动即恢复。每次修改须填原因并记审计；平台点击数是卡片展示用数字（手动值或种子默认值），真实点击与点击榜单、广告与 Affiliate 的点击/转化/结算数据不在此列，不可手动改。",
     );
     expect(zh.source).toBe("D1 · display_overrides（migration-005，clicks 字段见 migration-041）");
     expect(zh.loadFailed).toBe("加载失败");
@@ -71,7 +71,7 @@ describe("后台双语词典 wave ⑤ F 批（displayOverrides：app/admin/displ
     );
     expect(zh.emptyTitle).toBe("暂无手动锁定");
     expect(zh.emptyDesc).toBe(
-      "当前没有任何字段被手动锁定，全部展示数据均为自动统计。在趣社区帖子列表或平台管理列表点“数据”即可新增手动值。",
+      "当前没有任何字段被手动锁定，全部展示数据均为自动统计。在平台管理列表点“数据”即可新增手动值。",
     );
     expect(zh.lockedTitle(3)).toBe("手动锁定中（共 3 条）");
     expect(zh.revertTitle("My Post", "浏览量")).toBe("改回自动：My Post · 浏览量");
