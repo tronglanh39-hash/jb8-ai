@@ -15,7 +15,7 @@ import {
 } from "@/lib/categories";
 import { getPlatform, getPlatforms } from "@/lib/content";
 import { SITE_URL, brandTitle, pageSeo } from "@/lib/seo";
-import { productJsonLd } from "@/lib/page-jsonld";
+import { platformFaqJsonLd, productJsonLd } from "@/lib/page-jsonld";
 import { getDictionary, LOCALES, type Dictionary } from "@/lib/i18n";
 import { PLATFORMS } from "@/lib/data/platforms";
 import { getEffectiveRating, getRatingDistribution } from "@/lib/ratings";
@@ -426,6 +426,10 @@ export default async function PlatformPage({
       { name: categoryName, path: `/apps/${platform.category}` },
     ],
   });
+
+  // FAQPage（2026-12-06，visual-admin-seo 集成）：FAQ 非空时追加，数据源与页上渲染一致。
+  const faqJsonLd = platformFaqJsonLd(visibleFaqsList);
+  if (faqJsonLd) detailJsonLd.push(faqJsonLd);
 
   // GSP 根治（2026-12-03）：分享链接用静态站址 SITE_URL，不再读 headers()；
   // 渲染路径至此无任何动态 API 调用，详情页可静态预生成。

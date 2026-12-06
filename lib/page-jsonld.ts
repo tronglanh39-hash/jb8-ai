@@ -158,3 +158,27 @@ export function productJsonLd({
   };
   return [product, breadcrumb];
 }
+
+/**
+ * 平台详情页 FAQ（2026-12-06，visual-admin-seo 集成）：
+ * FAQPage 只在 FAQ 非空时输出；数据源为 platform_faqs 真实数据（与页上渲染的
+ * FAQ 一致），最多 10 条。不要与 lib/top5-casinos.ts 的 FAQPage 口径混淆——
+ * 此处只用于平台详情页。
+ */
+export function platformFaqJsonLd(
+  faqs: Array<{ question: string; answer: string }>,
+): Record<string, unknown> | null {
+  const items = faqs
+    .filter((f) => f.question.trim() && f.answer.trim())
+    .slice(0, 10);
+  if (items.length === 0) return null;
+  return {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: items.map((f) => ({
+      "@type": "Question",
+      name: f.question,
+      acceptedAnswer: { "@type": "Answer", text: f.answer },
+    })),
+  };
+}
