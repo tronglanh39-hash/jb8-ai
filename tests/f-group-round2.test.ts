@@ -3,7 +3,7 @@
  * 内存 D1（node:sqlite）+ 各迁移文件实测；只用本地库，不动线上 D1。
  *
  * 覆盖：
- *  A 组 020：轮播 43 张且无 Fun Web、行情在奖励区之上、奖励区无 Fun Web。
+ *  A 组 020：轮播 41 张（在营；coinex/sportsbet 已下线）且无 Fun Web、行情在奖励区之上、奖励区无 Fun Web。
  *  B 组 Fun Web：5 家成人视频 + ESLive，Brazzers/JavDB/OnlyFans 下线。
  *  C 组 016：标签系统（迁移 + 表 + 打标 + 筛选 + 卡片/详情展示）。
  *  D 组 017：默认 10 人 5★，真实评价接管。
@@ -204,16 +204,18 @@ describe("F 组：第二轮调整 A–J 集成（内存 D1 实测）", () => {
     expect(cookieJar.get("jb8_admin_session")).toBeTruthy();
   });
 
-  it("A1 轮播：默认只含 CEX/DEX/Casino 三类，过滤后 43 家且无 Fun Web", async () => {
+  it("A1 轮播：默认只含 CEX/DEX/Casino 三类，过滤后 41 家且无 Fun Web", async () => {
     const { getHomeCarouselCategories } = await import("@/lib/site-config");
     const { getHomeData } = await import("@/lib/content");
     const cats = await getHomeCarouselCategories(makeD1(db));
     expect(cats).toEqual(["cex", "dex", "casino"]);
     const { platforms } = await getHomeData("zh-CN");
     const shown = platforms.filter((p) => (cats as string[]).includes(p.category));
-    expect(shown.length).toBe(43);
+    // 下线口径（2026-12-06 lane platform-active-fallback-fix）：种子不再把
+    // coinex/sportsbet 写成 active=1，在营 41 家（43 注册 − 2 下线）；总数 49 = 41 + 8 Fun Web。
+    expect(shown.length).toBe(41);
     expect(shown.some((p) => p.category === "fun-web")).toBe(false);
-    expect(platforms.length).toBe(51); // 43 + 8 Fun Web（6 种子 + 2 VPN）
+    expect(platforms.length).toBe(49); // 41 + 8 Fun Web（6 种子 + 2 VPN）
   });
 
   it("A2 首页顺序：实时价格（prices）在奖励精选（rewards）之上", async () => {

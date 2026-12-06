@@ -117,6 +117,10 @@ describe("I1：7 家赌场优先展示 migration-036（内存 D1 实测）", () 
     db.exec(read("database/migration-017-default-ratings.sql")); // default_review_count 列
     const { seedIfEmpty } = await import("@/lib/d1");
     await seedIfEmpty(makeD1(db)); // 43 家平台（静态种子已无 BK8，先复原旧值）
+    // 本文件建模 2026-11-28 状态：当时 sportsbet 尚在营；2026-12-03 下线后
+    // 种子不再把它写成 active=1（lane platform-active-fallback-fix），此处
+    // 显式恢复当时的在营状态，只为复原迁移前夹具。
+    db.prepare("UPDATE platforms SET active = 1 WHERE slug = 'sportsbet'").run();
     // 逐条改回旧值会撞 (category, sort_order) 唯一索引（新值是旧值的重排），
     // 故与 migration-036 同款两步法：先整体偏移，再逐家定值。
     db.prepare("UPDATE platforms SET sort_order = sort_order + 1000000 WHERE category = 'casino'").run();

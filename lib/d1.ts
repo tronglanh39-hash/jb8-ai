@@ -96,14 +96,14 @@ export async function seedIfEmpty(db: D1Like): Promise<void> {
     await db
       .prepare(
         `INSERT OR IGNORE INTO platforms (id, slug, name, brand_name, category, tagline, description, official_url, affiliate_url, brand_color, logo_path, logo_kind, logo_source, featured, sort_order, active)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .bind(
         `seed_${p.slug}`, p.slug, p.name, p.name, p.category, p.tagline, p.description,
         p.officialUrl, p.affiliateUrl ?? "", p.brandColor, p.logoPath ?? `/platforms/${p.slug}.svg`,
         p.logoKind ?? "jb8",
         p.logoSource ?? "JB8.ai 二次设计展示素材（首字母标 + 文字字标，不复制官方图形商标）",
-        p.featured ? 1 : 0, sortOrder,
+        p.featured ? 1 : 0, sortOrder, p.active ? 1 : 0,
       )
       .run();
     await db

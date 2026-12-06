@@ -235,7 +235,10 @@ function staticPlatforms(
   category?: PlatformCategory,
   locale: Locale = "zh-CN",
 ): ContentPlatform[] {
-  return PLATFORMS.filter((p) => !category || p.category === category).map(
+  // 下线平台（p.active === false）不进列表：与 d1Platforms 的
+  // WHERE p.active = 1 AND p.deleted_at IS NULL 口径一致；D1 不可用
+  // 回退静态时也不得复活（2026-12-06 lane platform-active-fallback-fix）。
+  return PLATFORMS.filter((p) => p.active && (!category || p.category === category)).map(
     (p: Platform): ContentPlatform => ({
       slug: p.slug,
       name: p.name,

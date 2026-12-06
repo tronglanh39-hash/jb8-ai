@@ -90,7 +90,9 @@ describe("后台管理 API（内存 D1 实测）", () => {
     expect(r.status).toBe(200);
     const d = r.body.data as { platforms: { total: number; active: number }; funSitesPending: number; adsToday: { impressions: number }; affiliate: { clicksTotal: number }; chainQueries7d: number; auditRecent: unknown[] };
     expect(d.platforms.total).toBe(43);
-    expect(d.platforms.active).toBe(43);
+    // 下线口径（2026-12-06 lane platform-active-fallback-fix）：种子不再把
+    // coinex/sportsbet 写成 active=1，在营 41 家，与生产 D1 一致。
+    expect(d.platforms.active).toBe(41);
     expect(d.funSitesPending).toBe(0);
     expect(d.adsToday.impressions).toBe(0);
     expect(d.affiliate.clicksTotal).toBe(0);
@@ -119,13 +121,13 @@ describe("后台管理 API（内存 D1 实测）", () => {
     expect(d.chainQueries7d).toBe(byChainSum);
   });
 
-  it("公开内容 API：D1 来源，平台 43 家", async () => {
+  it("公开内容 API：D1 来源，平台 41 家（在营；coinex/sportsbet 已下线）", async () => {
     const content = await import("@/app/api/content/route");
     const r = await call(content.GET(req("/api/content?type=platforms")));
     expect(r.status).toBe(200);
     const d = r.body.data as { items: unknown[]; categories: unknown[] };
     expect((r.body as unknown as { source: string }).source).toBe("d1");
-    expect(d.items).toHaveLength(43);
+    expect(d.items).toHaveLength(41);
     expect(d.categories).toHaveLength(3);
   });
 
