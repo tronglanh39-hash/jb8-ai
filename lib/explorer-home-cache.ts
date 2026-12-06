@@ -87,8 +87,9 @@ async function latestHeight(
 }
 
 /**
- * 三路取数（顺序即子请求预算顺序，见原页注释：高度 → 区块 → 报价；
- * Workers 单次调用子请求上限 50，报价排最后、失败只降级为个别价格“暂无”）。
+ * 三路取数（2026-12-07 流式修复：高度与报价并行启动，区块只依赖首页链
+ * 高度、与报价并行等；冷渲染首字节前耗时由三段串行之和降为
+ * max(高度+区块, 报价)；子请求总量与预算不变，见原页注释）。
  * 取数预算与原页完全一致：高度 TON maxAttempts=6 + allowStaleHeight、
  * 首页链 2、其余 1；区块 maxAttempts=2、TON 时 bulkBlocks + maxAttempts=6；
  * 报价一次批量取（与主页同一快照函数，lazyEngine 兜底，见下）。
@@ -99,7 +100,8 @@ async function latestHeight(
  * 降到约 9 次（CoinGecko markets 1 + simple/price 1 + Binance 1 +
  * Kraken 批量 Ticker 1 + OHLC 仅 Live Prices 6 币），冷渲染总量回到
  * 50 上限内；高度与区块仍按原上限计。
- * 保护策略是顺序本身：高度与区块有硬上限（≤45 次），报价排最后。
+ * 保护策略是总量本身：高度与区块有硬上限（≤45 次），报价一次批量取；
+ * 并行只改耗时，不改总量。
  */
 /**
  * 全上游失败判定（2026-12-05 行情统一修复 C）：启用链非空、高度全空且
@@ -157,70 +159,16 @@ export function applyStaleHeights(
   return { heights: out, heightsStale, heightsFetchedAt: oldestMs === null ? null : new Date(oldestMs).toISOString() };
 }
 
-async function fetchExplorerHomeData(
-  homeChainId: string | null,
+/**
+ * 报价段单取（2026-12-07 流式修复）：原 fetchExplorerHomeData 内第三段
+ * 原样抽出——统一快照 + 投影到本页链原生币，组装 prices + market。
+ * 不取高度、不取区块；供 ① fetchExplorerHomeData 内与高度段并行、
+ * ② 空价时只重取报价段（refetchPricesOnly），冷 + 空价不再翻倍。
+ * 失败只降级（prices null、market {}），不抛错。
+ */
+export async function fetchExplorerPrices(
   enabledIds: string[],
-): Promise<ExplorerHomeData> {
-  const heights: Record<string, number | null> = {};
-  await Promise.all(
-    enabledIds.map(async (id) => {
-      heights[id] = await latestHeight(
-        id as ChainId20,
-        id === "ton" ? 6 : id === homeChainId ? 2 : 1,
-        id === "ton",
-      );
-    }),
-  );
-
-  // 高度 stale 回退（2026-12-05）：成功取到的高度记入模块级 lastKnown，
-  // 供下次单链失败时顶替；取数时间取本次组装完成时刻（各链取数在数秒内
-  // 完成，5 分钟窗口下误差可忽略）。
-  const heightsAssembledAt = new Date().toISOString();
-  for (const [id, h] of Object.entries(heights)) {
-    if (h !== null) lastKnownHeights.set(id, { height: h, fetchedAt: heightsAssembledAt });
-  }
-
-  let blocks: ExplorerHomeBlockRaw[] = [];
-  let blocksFailed = false;
-  const homeHeight = homeChainId ? (heights[homeChainId] ?? null) : null;
-  const homeMeta = homeChainId ? CHAIN_METAS[homeChainId as ChainId20] : undefined;
-  if (homeMeta && homeChainId && homeHeight !== null) {
-    const blockResults = await Promise.all(
-      Array.from({ length: 6 }, (_, i) => homeHeight - i).map(async (h) => {
-        try {
-          const r = await Promise.race([
-            queryChain20(homeChainId, "block", String(h), {
-              maxAttempts: homeChainId === "ton" ? 6 : 2,
-              bulkBlocks: homeChainId === "ton",
-            }),
-            new Promise<never>((_resolve, reject) =>
-              setTimeout(() => reject(new Error("timeout")), FETCH_TIMEOUT_MS),
-            ),
-          ]);
-          if (r && typeof r === "object" && "height" in r) {
-            const b = r as BlockInfo20;
-            return {
-              height: b.height,
-              hash: b.hash ?? null,
-              timestamp: b.timestamp,
-              txCount: b.txCount ?? null,
-              producer: typeof b.extra?.miner === "string" ? (b.extra.miner as string) : null,
-              source: homeMeta.source,
-              fetchedAt: b.fetchedAt,
-            } satisfies ExplorerHomeBlockRaw;
-          }
-          return null;
-        } catch {
-          return null;
-        }
-      }),
-    );
-    blocks = blockResults.filter((b): b is ExplorerHomeBlockRaw => b !== null);
-    blocksFailed = blocks.length === 0;
-  } else if (homeMeta && homeChainId) {
-    blocksFailed = true;
-  }
-
+): Promise<Pick<ExplorerHomeData, "prices" | "market">> {
   let prices: PriceResult | null = null;
   let market: ExplorerHomeData["market"] = {};
   try {
@@ -282,6 +230,87 @@ async function fetchExplorerHomeData(
     prices = null;
     market = {};
   }
+  return { prices, market };
+}
+
+/**
+ * 区块段单取（2026-12-07 流式修复）：原 fetchExplorerHomeData 内第二段
+ * 原样抽出——首页链最新 6 块。只依赖首页链高度（homeHeight），不依赖报价。
+ */
+async function fetchHomeBlocks(
+  homeChainId: string | null,
+  homeHeight: number | null,
+): Promise<Pick<ExplorerHomeData, "blocks" | "blocksFailed">> {
+  const homeMeta = homeChainId ? CHAIN_METAS[homeChainId as ChainId20] : undefined;
+  if (!homeMeta || !homeChainId) return { blocks: [], blocksFailed: false };
+  if (homeHeight === null) return { blocks: [], blocksFailed: true };
+  const blockResults = await Promise.all(
+    Array.from({ length: 6 }, (_, i) => homeHeight - i).map(async (h) => {
+      try {
+        const r = await Promise.race([
+          queryChain20(homeChainId, "block", String(h), {
+            maxAttempts: homeChainId === "ton" ? 6 : 2,
+            bulkBlocks: homeChainId === "ton",
+          }),
+          new Promise<never>((_resolve, reject) =>
+            setTimeout(() => reject(new Error("timeout")), FETCH_TIMEOUT_MS),
+          ),
+        ]);
+        if (r && typeof r === "object" && "height" in r) {
+          const b = r as BlockInfo20;
+          return {
+            height: b.height,
+            hash: b.hash ?? null,
+            timestamp: b.timestamp,
+            txCount: b.txCount ?? null,
+            producer: typeof b.extra?.miner === "string" ? (b.extra.miner as string) : null,
+            source: homeMeta.source,
+            fetchedAt: b.fetchedAt,
+          } satisfies ExplorerHomeBlockRaw;
+        }
+        return null;
+      } catch {
+        return null;
+      }
+    }),
+  );
+  const blocks = blockResults.filter((b): b is ExplorerHomeBlockRaw => b !== null);
+  return { blocks, blocksFailed: blocks.length === 0 };
+}
+
+export async function fetchExplorerHomeData(
+  homeChainId: string | null,
+  enabledIds: string[],
+): Promise<ExplorerHomeData> {
+  // 2026-12-07 流式修复：三段取数由串行改并行——报价不依赖高度，先启动
+  // 报价 promise；高度到后，区块（只依赖首页链高度）与报价并行等。
+  // 冷渲染首字节前耗时由三段串行之和降为 max(高度+区块, 报价)；子请求
+  // 总量与预算不变（仍按原上限计，见文件头注释）。
+  const pricesPromise = fetchExplorerPrices(enabledIds);
+  const heights: Record<string, number | null> = {};
+  await Promise.all(
+    enabledIds.map(async (id) => {
+      heights[id] = await latestHeight(
+        id as ChainId20,
+        id === "ton" ? 6 : id === homeChainId ? 2 : 1,
+        id === "ton",
+      );
+    }),
+  );
+
+  // 高度 stale 回退（2026-12-05）：成功取到的高度记入模块级 lastKnown，
+  // 供下次单链失败时顶替；取数时间取本次组装完成时刻（各链取数在数秒内
+  // 完成，5 分钟窗口下误差可忽略）。
+  const heightsAssembledAt = new Date().toISOString();
+  for (const [id, h] of Object.entries(heights)) {
+    if (h !== null) lastKnownHeights.set(id, { height: h, fetchedAt: heightsAssembledAt });
+  }
+
+  const homeHeight = homeChainId ? (heights[homeChainId] ?? null) : null;
+  const [{ blocks, blocksFailed }, { prices, market }] = await Promise.all([
+    fetchHomeBlocks(homeChainId, homeHeight),
+    pricesPromise,
+  ]);
 
   // C：全上游失败时抛错而不是返回空数据——unstable_cache 再验证抛错时
   // 保留旧条目，好价不被空结果顶掉。冷缓存首请求遇此条件会走 Next 默认
@@ -360,6 +389,9 @@ const getExplorerHomeDataCached = unstable_cache(fetchExplorerHomeData, ["explor
  * 一次不走缓存的直取；有价即用（不回写条目，下次命中仍走缓存），仍无价
  * 或直取抛错（全上游失败）则原样返回缓存条目。决策抽成纯函数供单元测试；
  * 直取本身由调用方以闭包传入（fetchExplorerHomeData）。
+ * 2026-12-07 流式修复：getExplorerHomeData 已改走只重取报价段的
+ * refetchPricesOnly（完整直取会重做 21 链高度 + 6 区块 + 报价，冷 + 空价
+ * 时工作量翻倍）；本函数保留导出供既有测试兼容，不再被生产路径调用。
  */
 export async function refetchWhenPricesNull(
   cached: ExplorerHomeData,
@@ -376,6 +408,29 @@ export async function refetchWhenPricesNull(
 }
 
 /**
+ * 空价条目只重取报价段（2026-12-07 流式修复）：缓存条目 prices 为 null
+ * 时只重取报价（fetchExplorerPrices），不重做 21 链高度与 6 区块——冷 +
+ * 空价时不再让工作量翻倍；有价即把 prices + market 合并回缓存条目
+ * （高度/区块沿用缓存值，不回写条目），仍无价或重取抛错则原样返回缓存
+ * 条目。空价本就可显示“暂无”，不阻塞页壳与高度区流式输出。
+ */
+export async function refetchPricesOnly(
+  cached: ExplorerHomeData,
+  refetchPrices: () => Promise<Pick<ExplorerHomeData, "prices" | "market">>,
+): Promise<ExplorerHomeData> {
+  if (cached.prices !== null) return cached;
+  try {
+    const fresh = await refetchPrices();
+    if (fresh.prices !== null) {
+      return { ...cached, prices: fresh.prices, market: fresh.market };
+    }
+  } catch {
+    // 只重取报价失败：原样返回缓存条目，不降级、不抛错。
+  }
+  return cached;
+}
+
+/**
  * 浏览器首页上游数据（60 秒缓存 + 价格段 5 分钟年龄上限）。参数只接可序列化值（首页链 id、
  * 启用链 id 列表）；D1 启用清单由调用方（页内）每请求现查后传入。
  */
@@ -384,8 +439,10 @@ export async function getExplorerHomeData(
   enabledIds: string[],
 ): Promise<ExplorerHomeData> {
   const data = await getExplorerHomeDataCached(homeChainId, enabledIds);
-  // 空价条目直取（2026-12-05 修复 ①）：缓存条目 prices 为 null 时不直接
-  // 服务空价——先直取一次，有价即用；直取结果同样过年龄护栏。
-  const served = await refetchWhenPricesNull(data, () => fetchExplorerHomeData(homeChainId, enabledIds));
+  // 空价条目只重取报价段（2026-12-07 流式修复）：缓存条目 prices 为
+  // null 时不直接服务空价——先只重取报价段，有价即用；重取结果同样过
+  // 年龄护栏。原完整直取（refetchWhenPricesNull）会重做高度 + 区块 +
+  // 报价，冷 + 空价时工作量翻倍，已停用。
+  const served = await refetchPricesOnly(data, () => fetchExplorerPrices(enabledIds));
   return capStaleExplorerPrices(served);
 }

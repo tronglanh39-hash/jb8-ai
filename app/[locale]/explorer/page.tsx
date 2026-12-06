@@ -8,8 +8,16 @@
  * 两侧留白过大）；卡片/芯片/按钮改为深色主题通用样式；硬编码中文全部
  * 改为 t('explorer.xxx', 'English fallback')；页脚报价来源文案改为实际
  * 的多源引擎说明（旧文案写死“CoinGecko（主）与 Binance（备）”）。
+ * 2026-12-07 流式修复：页壳（标题/说明/搜索框）不再等上游数据——只等
+ * 词典 + site_texts + 启用链清单（D1 快读）即流式先吐；MarketGrid /
+ * LogoTrack / ChainWall / HomeModules 由同文件 async 组件
+ * ExplorerDataSections 取数后渲染，包在 <Suspense> 里，冷渲染（上游
+ * 三段可达 ~30 秒）期间页壳与搜索框已可交互，不再全程骨架屏。
+ * 三路取数本身亦在 lib/explorer-home-cache.ts 内并行化（报价与高度并行、
+ * 区块与报价并行等），见该文件。
  */
 import type { Metadata } from 'next';
+import { Suspense } from 'react';
 import { listEnabledChains20, type ChainId20 } from '@/lib/chains';
 import { getExplorerHomeData } from '@/lib/explorer-home-cache';
 import { getLatestCexReserves } from '@/lib/cex-reserves';
@@ -21,7 +29,7 @@ import LogoTrack from '@/components/LogoTrack';
 import { getHomeData } from '@/lib/content';
 import { getHomeCarouselCategories } from '@/lib/site-config';
 import { fmt } from '@/lib/apps-strings';
-import { getDictionary } from '@/lib/i18n';
+import { getDictionary, type Locale } from '@/lib/i18n';
 import { SITE_URL, brandTitle, pageSeo, pickSeoCopy, seoDict } from '@/lib/seo';
 import { webPageJsonLd } from '@/lib/page-jsonld';
 import { getDb } from '@/lib/d1';
@@ -70,49 +78,84 @@ function t(dict: Dict, path: string, fallback: string): string {
   return typeof cur === 'string' && cur ? cur : fallback;
 }
 
-export default async function ExplorerPage({
-  params,
-  searchParams,
-}: {
-  params: Promise<{ locale: string }>;
-  searchParams: Promise<{ chain?: string }>;
-}) {
-  const { locale: rawLocale } = await params;
-  const locale = asLocale(rawLocale);
-  const { chain: chainParam } = await searchParams;
-  const dict = (await getDictionary(locale)) as unknown as Dict;
-  // 文案接线（2026-11-26）：本次渲染只查一次 site_texts（与 layout 共用
-  // 请求缓存）。explorer.search_placeholder → 搜索框 placeholder（词典
-  // 键 explorer.searchPlaceholder）；explorer.empty → 链卡片最新区块取
-  // 不到时的“暂无”（explorer.noData）。结果页（result/page.tsx）不在
-  // 本次范围内。
-  const texts = await getSiteTexts(getDb(), locale);
-  const ov = (page: string, key: string, fallback: string): string =>
-    texts.get(`${page}:${key}`) ?? fallback;
-  const searchPlaceholder = ov(
-    "explorer",
-    "search_placeholder",
-    t(dict, 'explorer.searchPlaceholder', 'Address / tx hash / block height / token contract address'),
-  );
+/** site_texts 覆盖值（页壳与数据区共用，模块级函数以便两处调用）。 */
+function ov(texts: Map<string, string>, page: string, key: string, fallback: string): string {
+  return texts.get(`${page}:${key}`) ?? fallback;
+}
 
-  const enabled = await listEnabledChains20();
-  const preselected = enabled.some((m) => m.id === chainParam) ? (chainParam as string) : '';
-  // 首页链（默认 ETH）须在高度取数前定下来：它的高度决定区块栏成败，
-  // 取数时给 maxAttempts=2（见 lib/explorer-home-cache.ts）。
-  const homeChainIdEarly =
-    (preselected !== '' ? preselected : (enabled.find((m) => m.id === 'eth') ?? enabled[0])?.id) ?? null;
+type EnabledChain = Awaited<ReturnType<typeof listEnabledChains20>>[number];
+
+/**
+ * 数据区骨架（2026-12-07 流式修复）：Suspense fallback，只占位不读库。
+ * 与 MarketGrid（6 币卡片）+ ChainWall（链卡片网格）的版式对应，冷渲染
+ * 期间页壳（标题/搜索框）已先吐出，此处只遮数据区。
+ */
+function ExplorerSectionsSkeleton() {
+  return (
+    <div aria-busy="true" className="animate-pulse">
+      <div className="mt-8 grid w-full grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {Array.from({ length: 6 }).map((_, i) => (
+          <div key={i} className="rounded-2xl bg-white/[0.04] p-4">
+            <div className="flex items-center gap-3">
+              <div className="h-10 w-10 rounded-full bg-white/10" />
+              <div className="h-5 w-24 rounded bg-white/10" />
+            </div>
+            <div className="mt-3 h-4 w-full rounded bg-white/[0.07]" />
+            <div className="mt-2 h-4 w-1/2 rounded bg-white/[0.07]" />
+          </div>
+        ))}
+      </div>
+      <div className="mt-8 grid w-full grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {Array.from({ length: 6 }).map((_, i) => (
+          <div key={`w${i}`} className="rounded-2xl bg-white/[0.04] p-4">
+            <div className="h-5 w-32 rounded bg-white/10" />
+            <div className="mt-3 h-4 w-full rounded bg-white/[0.07]" />
+            <div className="mt-2 h-4 w-2/3 rounded bg-white/[0.07]" />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * 数据区（2026-12-07 流式修复）：取数后才渲染的全部区块——MarketGrid /
+ * LogoTrack / ChainWall / HomeModules，顺序与流式修复前一致。
+ * 四路取数并行：explorer 上游数据（60 秒缓存，冷时三段已在
+ * lib/explorer-home-cache.ts 内并行）+ CEX 储备快照（D1）+ 首页数据
+ * （D1）+ 轮播分类（D1）；页壳不等它们，先流式输出。
+ */
+async function ExplorerDataSections({
+  locale,
+  dict,
+  texts,
+  enabled,
+  preselected,
+  homeChainIdEarly,
+}: {
+  locale: Locale;
+  dict: Dict;
+  texts: Map<string, string>;
+  enabled: EnabledChain[];
+  preselected: string;
+  homeChainIdEarly: string | null;
+}) {
   // 页面缓存（2026-12-01）：三路取数（21 链高度 + 首页链 6 区块 + 批量报价）
   // 改走 lib/explorer-home-cache.ts 的 getExplorerHomeData（60 秒缓存），
   // 冷渲染约 29–47 次上游子请求只在缓存过期时发一次，命中时不再发上游请求。
-  // 取数顺序与预算（高度 → 区块 → 报价、Workers 单次调用子请求上限 50、
-  // TON 节流/批量）见该文件；页壳仍 force-dynamic 每请求渲染。
+  // 取数顺序与预算（高度/报价并行 → 区块与报价并行等、Workers 单次调用
+  // 子请求上限 50、TON 节流/批量）见该文件；页壳仍 force-dynamic 每请求渲染。
   // 启用清单每请求现查（listEnabledChains20，D1），缓存键只含首页链 id 与
   // 启用链 id 列表；后台停用某链时当次即不显示，新启用链最迟 60 秒补齐高度。
-  const cachedHome = await getExplorerHomeData(homeChainIdEarly, enabled.map((m) => m.id));
-  // 交易所资产看板（2026-12-02）：读 D1 最新快照（DefiLlama 日快照，每小时
-  // 采集一次）；有快照时 HomeModules 用它替换概览卡位置，无快照时回退
-  // 旧概览卡（homeOverview）。D1 读一次，不占上游子请求预算。
-  const cexReserves = await getLatestCexReserves(getDb());
+  const [cachedHome, cexReserves, homeData, carouselCategories] = await Promise.all([
+    getExplorerHomeData(homeChainIdEarly, enabled.map((m) => m.id)),
+    // 交易所资产看板（2026-12-02）：读 D1 最新快照（DefiLlama 日快照，每小时
+    // 采集一次）；有快照时 HomeModules 用它替换概览卡位置，无快照时回退
+    // 旧概览卡（homeOverview）。D1 读一次，不占上游子请求预算。
+    getLatestCexReserves(getDb()),
+    getHomeData(locale),
+    getHomeCarouselCategories(getDb()),
+  ]);
   const heights = new Map(Object.entries(cachedHome.heights)) as Map<ChainId20, number | null>;
   const batchPrices = cachedHome.prices;
   const homeChainMeta = enabled.find((m) => m.id === homeChainIdEarly) ?? null;
@@ -175,8 +218,6 @@ export default async function ExplorerPage({
   // "JB8 Web3 Partners"；展示逻辑 CEX 在前，然后 DEX，然后博彩类（类内
   // 保持 getHomeData 原顺序）；Fun Web 不进轮播（getHomeCarouselCategories
   // 决定三类）。D1 读取，不占 fetch 子请求预算。
-  const homeData = await getHomeData(locale);
-  const carouselCategories = await getHomeCarouselCategories(getDb());
   const PARTNER_CATEGORY_ORDER: Record<string, number> = { cex: 0, dex: 1, casino: 2 };
   const partnerPlatforms = homeData.platforms
     .filter((p) => carouselCategories.includes(p.category))
@@ -199,69 +240,8 @@ export default async function ExplorerPage({
     };
   }
 
-  // P2（2026-12-01，SEO 走查）：浏览器页 WebPage + 面包屑 JSON-LD（标题/描述与 metadata 同源）。
-  const explorerJsonLd = webPageJsonLd({
-    siteUrl: SITE_URL,
-    locale,
-    path: '/explorer',
-    name: pickSeoCopy(
-      texts,
-      'explorer',
-      'title',
-      brandTitle(seoDict(dict, 'explorer', 'title', 'Multi-Chain Blockchain Explorer')),
-    ),
-    description: pickSeoCopy(texts, 'explorer', 'description', seoDict(dict, 'explorer', 'hint', '')),
-  });
-
   return (
-    <main className="mx-auto w-full max-w-7xl min-w-0 px-4 py-8 sm:px-6">
-      {explorerJsonLd.map((node, i) => (
-        <script
-          key={i}
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(node) }}
-        />
-      ))}
-      <h1 className="text-3xl font-bold tracking-tight text-slate-50">{t(dict, 'explorer.title', 'Blockchain Explorer')}</h1>
-      <p className="mt-2 max-w-3xl text-sm text-slate-400">
-        {t(dict, 'explorer.hint', 'Supports 21 chains.')}{' '}
-        {t(dict, 'explorer.hint2', 'Enter a wallet address, transaction hash/signature, block height or token contract address. The chain is auto-detected; if it is ambiguous, you choose the chain.')}
-      </p>
-
-      {/* P2-A E-2/E-3：统一搜索（自动识别建议下拉 + 本地历史），其余部分不动。
-          2026-12-02 搜索条上移：移到页顶（H1 下方、MarketGrid 上方），首屏可见；
-          同一个 SearchSuggestions 组件，识别/跳转逻辑一字不改。 */}
-      <SearchSuggestions
-        locale={locale}
-        chains={enabled.map((meta) => ({ id: meta.id, name: meta.name, symbol: meta.symbol }))}
-        preselectedChain={preselected}
-        labels={{
-          searchLabel: t(dict, 'explorer.searchLabel', 'Search address, transaction hash, block height or token contract'),
-          placeholder: searchPlaceholder,
-          chainLabel: t(dict, 'search.chain', 'Chain'),
-          autoLabel: t(dict, 'search.auto', 'Auto-detect'),
-          buttonLabel: t(dict, 'search.button', 'Search'),
-          clearInput: t(dict, 'explorer.searchClearInput', 'Clear'),
-          viewAll: t(dict, 'common.viewAll', 'View all'),
-          history: t(dict, 'explorer.searchHistory', 'Recent searches'),
-          clearAll: t(dict, 'explorer.searchClearAll', 'Clear all'),
-          cancel: t(dict, 'explorer.searchCancel', 'Cancel'),
-          noSuggestions: t(dict, 'explorer.searchNoSuggestions', 'No matching suggestions'),
-          invalidInput: t(dict, 'explorer.searchInvalidInput', 'We couldn\u2019t recognise this input. Check the format, or pick a chain and try again.'),
-          timeout: t(dict, 'explorer.searchTimeout', 'Still loading — the connection may be slow. You can retry.'),
-          retry: t(dict, 'explorer.searchRetry', 'Retry'),
-          searching: t(dict, 'explorer.searchSearching', 'Searching…'),
-          typeAddress: t(dict, 'explorer.searchTypeAddress', 'Addresses'),
-          typeTx: t(dict, 'explorer.searchTypeTx', 'Transactions'),
-          typeBlock: t(dict, 'explorer.searchTypeBlock', 'Blocks'),
-          typeToken: t(dict, 'explorer.searchTypeToken', 'Tokens'),
-          chooseChainForToken: t(dict, 'explorer.searchChooseChainForToken', 'Choose a chain to view this token:'),
-          removeItem: t(dict, 'explorer.searchRemoveItem', 'Remove'),
-          supportedChains: t(dict, 'explorer.supportedChains', 'Supported chains'),
-          clearFilters: t(dict, 'explorer.filterReset', 'Clear filters'),
-        }}
-      />
-
+    <>
       {/* 2026-12-01 浏览器改版：行情区（主页同款 2 列卡片，币图标在前）
           + 合作品牌行（JB8 Web3 Partners，CEX → DEX → 博彩类），均在链墙之前。 */}
       <MarketGrid
@@ -280,9 +260,10 @@ export default async function ExplorerPage({
       />
       <div className="mt-8">
         <LogoTrack
-          title={ov('home', 'partners_title', t(dict, 'home.partners', 'JB8 Web3 Partners'))}
+          title={ov(texts, 'home', 'partners_title', t(dict, 'home.partners', 'JB8 Web3 Partners'))}
           subtitle={fmt(
             ov(
+              texts,
               'home',
               'partners_subtitle',
               t(dict, 'home.partnersSub', '{count} partner platforms — click a logo to view details'),
@@ -389,6 +370,116 @@ export default async function ExplorerPage({
           }}
         />
       )}
+    </>
+  );
+}
+
+export default async function ExplorerPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ locale: string }>;
+  searchParams: Promise<{ chain?: string }>;
+}) {
+  const { locale: rawLocale } = await params;
+  const locale = asLocale(rawLocale);
+  const { chain: chainParam } = await searchParams;
+  const dict = (await getDictionary(locale)) as unknown as Dict;
+  // 文案接线（2026-11-26）：本次渲染只查一次 site_texts（与 layout 共用
+  // 请求缓存）。explorer.search_placeholder → 搜索框 placeholder（词典
+  // 键 explorer.searchPlaceholder）；explorer.empty → 链卡片最新区块取
+  // 不到时的“暂无”（explorer.noData）。结果页（result/page.tsx）不在
+  // 本次范围内。
+  const texts = await getSiteTexts(getDb(), locale);
+  const searchPlaceholder = ov(
+    texts,
+    "explorer",
+    "search_placeholder",
+    t(dict, 'explorer.searchPlaceholder', 'Address / tx hash / block height / token contract address'),
+  );
+
+  const enabled = await listEnabledChains20();
+  const preselected = enabled.some((m) => m.id === chainParam) ? (chainParam as string) : '';
+  // 首页链（默认 ETH）须在高度取数前定下来：它的高度决定区块栏成败，
+  // 取数时给 maxAttempts=2（见 lib/explorer-home-cache.ts）。
+  const homeChainIdEarly =
+    (preselected !== '' ? preselected : (enabled.find((m) => m.id === 'eth') ?? enabled[0])?.id) ?? null;
+
+  // P2（2026-12-01，SEO 走查）：浏览器页 WebPage + 面包屑 JSON-LD（标题/描述与 metadata 同源）。
+  const explorerJsonLd = webPageJsonLd({
+    siteUrl: SITE_URL,
+    locale,
+    path: '/explorer',
+    name: pickSeoCopy(
+      texts,
+      'explorer',
+      'title',
+      brandTitle(seoDict(dict, 'explorer', 'title', 'Multi-Chain Blockchain Explorer')),
+    ),
+    description: pickSeoCopy(texts, 'explorer', 'description', seoDict(dict, 'explorer', 'hint', '')),
+  });
+
+  return (
+    <main className="mx-auto w-full max-w-7xl min-w-0 px-4 py-8 sm:px-6">
+      {explorerJsonLd.map((node, i) => (
+        <script
+          key={i}
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(node) }}
+        />
+      ))}
+      <h1 className="text-3xl font-bold tracking-tight text-slate-50">{t(dict, 'explorer.title', 'Blockchain Explorer')}</h1>
+      <p className="mt-2 max-w-3xl text-sm text-slate-400">
+        {t(dict, 'explorer.hint', 'Supports 21 chains.')}{' '}
+        {t(dict, 'explorer.hint2', 'Enter a wallet address, transaction hash/signature, block height or token contract address. The chain is auto-detected; if it is ambiguous, you choose the chain.')}
+      </p>
+
+      {/* P2-A E-2/E-3：统一搜索（自动识别建议下拉 + 本地历史），其余部分不动。
+          2026-12-02 搜索条上移：移到页顶（H1 下方、MarketGrid 上方），首屏可见；
+          同一个 SearchSuggestions 组件，识别/跳转逻辑一字不改。 */}
+      <SearchSuggestions
+        locale={locale}
+        chains={enabled.map((meta) => ({ id: meta.id, name: meta.name, symbol: meta.symbol }))}
+        preselectedChain={preselected}
+        labels={{
+          searchLabel: t(dict, 'explorer.searchLabel', 'Search address, transaction hash, block height or token contract'),
+          placeholder: searchPlaceholder,
+          chainLabel: t(dict, 'search.chain', 'Chain'),
+          autoLabel: t(dict, 'search.auto', 'Auto-detect'),
+          buttonLabel: t(dict, 'search.button', 'Search'),
+          clearInput: t(dict, 'explorer.searchClearInput', 'Clear'),
+          viewAll: t(dict, 'common.viewAll', 'View all'),
+          history: t(dict, 'explorer.searchHistory', 'Recent searches'),
+          clearAll: t(dict, 'explorer.searchClearAll', 'Clear all'),
+          cancel: t(dict, 'explorer.searchCancel', 'Cancel'),
+          noSuggestions: t(dict, 'explorer.searchNoSuggestions', 'No matching suggestions'),
+          invalidInput: t(dict, 'explorer.searchInvalidInput', 'We couldn\u2019t recognise this input. Check the format, or pick a chain and try again.'),
+          timeout: t(dict, 'explorer.searchTimeout', 'Still loading — the connection may be slow. You can retry.'),
+          retry: t(dict, 'explorer.searchRetry', 'Retry'),
+          searching: t(dict, 'explorer.searchSearching', 'Searching…'),
+          typeAddress: t(dict, 'explorer.searchTypeAddress', 'Addresses'),
+          typeTx: t(dict, 'explorer.searchTypeTx', 'Transactions'),
+          typeBlock: t(dict, 'explorer.searchTypeBlock', 'Blocks'),
+          typeToken: t(dict, 'explorer.searchTypeToken', 'Tokens'),
+          chooseChainForToken: t(dict, 'explorer.searchChooseChainForToken', 'Choose a chain to view this token:'),
+          removeItem: t(dict, 'explorer.searchRemoveItem', 'Remove'),
+          supportedChains: t(dict, 'explorer.supportedChains', 'Supported chains'),
+          clearFilters: t(dict, 'explorer.filterReset', 'Clear filters'),
+        }}
+      />
+
+      {/* 2026-12-07 流式修复：数据区包 Suspense——页壳（标题/搜索框）不等
+          上游数据先流式输出；冷渲染期间此处只显示数据区骨架，搜索框已可用。 */}
+      <Suspense fallback={<ExplorerSectionsSkeleton />}>
+        <ExplorerDataSections
+          locale={locale}
+          dict={dict}
+          texts={texts}
+          enabled={enabled}
+          preselected={preselected}
+          homeChainIdEarly={homeChainIdEarly}
+        />
+      </Suspense>
 
       <p className="mt-8 max-w-4xl text-xs leading-relaxed text-slate-400">
         {t(dict, 'explorer.dataNote', 'Data note: all results are real-time on-chain data, each labelled with its source and update time; no mock data is used. This explorer only runs queries you initiate; it offers no transfers, trading, wallet connections, monitoring, balance alerts or listeners. Chains that are not connected do not appear in the selector. Prices come from a multi-source engine (CoinGecko / CoinPaprika / Kraken / Binance) and show the source actually hit; assets without a quote show \u201cNo quote\u201d.')}
