@@ -20,7 +20,7 @@ import {
   validatePublishGate,
 } from "@/lib/admin-config-schema";
 import { platformFaqJsonLd } from "@/lib/page-jsonld";
-import { rebuildEdgeSnapshot, type KvLike } from "@/lib/edge-snapshot";
+import { getEdgeEnv, rebuildEdgeSnapshot, type KvLike } from "@/lib/edge-snapshot";
 
 describe("validatePublishGate", () => {
   it("非中/日语种含中文字符时拦截", () => {
@@ -142,5 +142,50 @@ describe("rebuildEdgeSnapshot", () => {
     const row = db.prepare("SELECT bundle_version, kv_key FROM edge_snapshot_versions WHERE locale = ?").get("en") as { bundle_version: number; kv_key: string };
     expect(row.bundle_version).toBe(1);
     expect(row.kv_key).toBe("jb8:edge:snapshot:v1:en");
+  });
+});
+
+describe("rebuildEdgeSnapshot checksum 一致性（收尾 lane：KV 命名空间已建后本地验证）", () => {
+  const store = new Map<string, string>();
+  const kv: KvLike = {
+    get: async (key) => {
+      const raw = store.get(key);
+      return raw ? JSON.parse(raw) : null;
+    },
+    put: async (key, value) => {
+      store.set(key, value);
+    },
+  };
+
+  it("KV 写入的 payload 与 edge_snapshot_versions.checksum 一致，且 KV 可读回", async () => {
+    const d1 = makeD1(db);
+    const snap = await rebuildEdgeSnapshot({ DB: d1, EDGE_CONFIG_KV: kv }, "ja", "tester@jb8.ai");
+    expect(snap.locale).toBe("ja");
+    const payload = store.get("jb8:edge:snapshot:v1:ja");
+    expect(payload).toBeTruthy();
+    const digestBuf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(payload!));
+    const checksum = Array.from(new Uint8Array(digestBuf)).slice(0, 8).map((b) => b.toString(16).padStart(2, "0")).join("");
+    const row = db.prepare("SELECT bundle_version, kv_key, checksum FROM edge_snapshot_versions WHERE locale = ?").get("ja") as { bundle_version: number; kv_key: string; checksum: string };
+    expect(row.kv_key).toBe("jb8:edge:snapshot:v1:ja");
+    expect(row.checksum).toBe(checksum);
+    expect(row.bundle_version).toBe(snap.bundleVersion);
+    const roundTrip = (await kv.get("jb8:edge:snapshot:v1:ja", "json")) as { bundleVersion: number };
+    expect(roundTrip.bundleVersion).toBe(snap.bundleVersion);
+  });
+});
+
+describe("KV 缺失时 fail-closed（收尾 lane）", () => {
+  it("getEdgeEnv 未绑定 KV 时返回 kv null 且不抛错", () => {
+    let env: { db: unknown; kv: unknown } | null = null;
+    expect(() => {
+      env = getEdgeEnv();
+    }).not.toThrow();
+    expect(env!.kv).toBeNull();
+    expect(env!.db).not.toBeNull();
+  });
+
+  it("未调用 rebuild 时不写 edge_snapshot_versions（无脏数据）", () => {
+    const row = db.prepare("SELECT COUNT(*) AS n FROM edge_snapshot_versions WHERE locale = ?").get("fr") as { n: number };
+    expect(row.n).toBe(0);
   });
 });

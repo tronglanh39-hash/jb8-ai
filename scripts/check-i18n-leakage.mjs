@@ -26,6 +26,18 @@ if (content.includes("We3 Betting")) {
 }
 
 // 3. 检查非中/日语种的常见中文角标残留
+//
+// 白名单（引用性中文，非翻译残留）——2026-12-06 收尾 lane 核实：
+// evaluation_translations 共 8 行（entity_type=history_snapshot，entity_key=2026-11-30，
+// field=note，source=cto-batch-20261202，locale=ar/en/es/fr/ja/ko/ru/th）均为 PDF 报告
+// 标题原文引用，句式为 "…scores from the PDF (17 家加密赌场 六维深度评测 v3) as-is…"。
+// 只有同时含 "PDF" 与该标题原文的命中才放行；裸中文串（无 PDF 上下文）仍按残留拦截。
+const WHITELISTED_CITATIONS = [
+  { text: "17 家加密赌场 六维深度评测", requireNearby: "PDF" },
+];
+
+const escapeRegExp = (s) => s.replace(/[$()*+.?[\]^{|}]/g, "\\$&");
+
 const leakedSamples = [
   "最高 5,100 USDT",
   "最高 $2,000 BTC",
@@ -34,10 +46,17 @@ const leakedSamples = [
   "17 家加密赌场 六维深度评测",
 ];
 for (const sample of leakedSamples) {
-  const re = new RegExp(`'(en|ko|ar|th|es|fr|ru)'[^\n]*${sample.replace(/[$()*+.?[\\\]^{|}]/g, "\\$&")}`, "g");
+  const re = new RegExp(`'(en|ko|ar|th|es|fr|ru)'[^\n]*${escapeRegExp(sample)}`, "g");
   const hits = content.match(re) || [];
-  if (hits.length > 0) {
-    errors.push(`[中文残留门禁] 在非中/日语种行中检测到 "${sample}" (${hits.length} 处)`);
+  // 白名单过滤：命中同时含引用标题与 PDF 上下文时放行，其余仍拦截。
+  const realHits = hits.filter((hit) => {
+    for (const w of WHITELISTED_CITATIONS) {
+      if (hit.includes(w.text) && (!w.requireNearby || hit.includes(w.requireNearby))) return false;
+    }
+    return true;
+  });
+  if (realHits.length > 0) {
+    errors.push(`[中文残留门禁] 在非中/日语种行中检测到 "${sample}" (${realHits.length} 处)`);
   }
 }
 

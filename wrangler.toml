@@ -58,6 +58,15 @@ binding = "DB"
 database_name = "jb8-ai"
 database_id = "31ac45d1-16c7-4019-9e15-c8cfbe007b0f"
 
+# Cloudflare KV：边缘配置快照（visual-admin-seo 集成，迁移 095，2026-12-06）。
+# 命名空间 EDGE_CONFIG_KV（生产）+ EDGE_CONFIG_KV_preview（预览），绑定名 EDGE_CONFIG_KV，
+# 供 lib/edge-snapshot.ts 经 getCloudflareContext().env.EDGE_CONFIG_KV 读取。
+# 前台读 KV 零 D1 行读取；未绑定时发布接口只告警不阻塞（见 app/api/admin/publish/route.ts）。
+[[kv_namespaces]]
+binding = "EDGE_CONFIG_KV"
+id = "d3a5cbaecd954a1b909ca78e55ad8906"
+preview_id = "72d4a6de72234192a1642229fba20a34"
+
 # Cloudflare Workers AI（平台动态自动翻译，迁移 080，2026-12-03）：
 # 模型 @cf/meta/m2m100-1.2b，绑定名 AI，供 lib/workers-ai.ts 读取。
 # 免费计划含 10,000 Neurons/天；满量约 1,100 Neurons/天，约 $0.02/天，
