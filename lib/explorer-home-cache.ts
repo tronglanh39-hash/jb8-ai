@@ -3,8 +3,11 @@
  *
  * 背景：浏览器首页是 force-dynamic（最新区块为实时链上数据），冷渲染要发
  * 约 29–47 次上游子请求（21 链高度 + 首页链 6 区块 + 批量报价），线上实测
- * TTFB 约 9–10.6 秒。把这三路取数包进 unstable_cache（60 秒），命中时
- * 不再发上游请求，TTFB 回到正常水平；页壳仍每请求渲染（force-dynamic
+ * TTFB 约 9–10.6 秒。三路取数各走独立 unstable_cache 条目（60 秒，
+ * 2026-12-07 高度冻结修复：原单体 ["explorer-home"] 条目的再验证要重跑
+ * 全量取数、冷渲染可达 ~30 秒，反复撞 DO 30 秒上限、条目数小时冻住；
+ * 拆成高度 / 区块 / 报价三条目后每段再验证只做本段取数、数秒完成），
+ * 命中时不再发上游请求，TTFB 回到正常水平；页壳仍每请求渲染（force-dynamic
  * 不变），链选择器 / 搜索框等交互不受影响。
  *
  * 缓存键 = (homeChainId, enabledIds)：?chain= 各选链一份缓存条目；默认
@@ -12,6 +15,15 @@
  * 可编辑内容，60 秒陈旧是数据本身固有的（区块/价格每秒都在变，页内对
  * 取不到的值本就显示“暂无”）；后台停用某链时，页内按当次 listEnabledChains20()
  * 的启用清单过滤，缓存里多余的链不显示、新启用的链最迟 60 秒内补齐高度。
+ *
+ * 分段缓存（2026-12-07 高度冻结修复 ②）：高度 / 区块 / 报价各一个独立
+ * unstable_cache 条目（explorer-heights / explorer-blocks / explorer-prices，
+ * 各 revalidate 60 秒）。旧单一条目 ["explorer-home"] 的再验证要重跑全量
+ * 取数（冷渲染约 30 秒），撞上 DO 30 秒超时上限即被掐断、条目数小时不写回
+ * （2026-12-06 高度冻结约 4 小时）；分段后单次再验证只剩本段取数，数秒完成。
+ * 旧键废弃——新键冷启动一次即建新条目，无需迁移。
+ * 高度段另有 5 分钟年龄护栏（capStaleExplorerHeights）：条目组装时刻记
+ * heightsAssembledAt，超龄即标延迟、高度置“暂无”，不再静默展示旧高度。
  *
  * 只缓存原始数据：区块的 age 文案按语言格式化，须由页内在渲染时按当前
  * 语言现算（缓存里不存格式化后的文案，否则第一请求的语言会污染其他语言）。
@@ -57,6 +69,10 @@ export interface ExplorerHomeData {
   heightsStale?: boolean;
   /** 最旧合并高度值的取数时间（heightsStale 时为原取数时间，供前台显示“数据截至”）；无回退时为 undefined。 */
   heightsFetchedAt?: string;
+  /** 高度段组装完成时刻（2026-12-07 高度冻结修复 ①）：本条目 heights 的取数
+   * 时间，供服务时年龄护栏（capStaleExplorerHeights）用；旧条目无此字段时
+   * 护栏不生效（新缓存键冷启动后恒有）。 */
+  heightsAssembledAt?: string;
   /** 首页链最新 6 块（原始数据）；取不到为空数组。 */
   blocks: ExplorerHomeBlockRaw[];
   /** 6 块全取不到（原 homeBlocksFailed）。 */
@@ -107,6 +123,9 @@ async function latestHeight(
  * 全上游失败判定（2026-12-05 行情统一修复 C）：启用链非空、高度全空且
  * 报价全空时为真——此时返回空数据会被 unstable_cache 再验证写进条目、
  * 顶掉好价；抛错可让再验证保留旧条目。单独抽出供单元测试覆盖判定本身。
+ * 2026-12-07 高度冻结修复 ②：生产路径已分段缓存，本判定只在未缓存组装器
+ * fetchExplorerHomeData 内使用；生产路径 getExplorerHomeData 不抛错，
+ * 改由各段降级 + 服务时年龄护栏兜底（见检查点）。
  */
 export function isTotalUpstreamFailure(
   heights: Record<string, number | null>,
@@ -278,15 +297,28 @@ async function fetchHomeBlocks(
   return { blocks, blocksFailed: blocks.length === 0 };
 }
 
-export async function fetchExplorerHomeData(
+/**
+ * 高度段单取（2026-12-07 高度冻结修复 ②）：原 fetchExplorerHomeData 内第一段
+ * 原样抽出——21 链并行取高度 + 成功值记入模块级 lastKnown + stale 回退。
+ * 只取高度，不取区块、不取报价；供 ① fetchExplorerHomeData 内与报价/
+ * 区块并行、② 独立 unstable_cache 条目（explorer-heights）。单次再验证
+ * 只剩 21 次并行取数（冷渲染数秒），不再被 30 秒 DO 超时掐断。
+ * 单链失败只降级（null + ≤5 分钟 lastKnown 回退），不抛错；全灭时仍返回
+ * 全 null（页内“暂无”空态），不走错误页——旧 C-守卫只在整条目级才抛错，
+ * 分段后高度段不知报价状态，不再代行整条目守卫（见检查点）。
+ */
+export interface ExplorerHeightsData {
+  heights: Record<string, number | null>;
+  heightsStale?: boolean;
+  heightsFetchedAt?: string;
+  /** 本段组装完成时刻（高度值的取数时间），供服务时年龄护栏用。 */
+  assembledAt: string;
+}
+
+export async function fetchExplorerHeights(
   homeChainId: string | null,
   enabledIds: string[],
-): Promise<ExplorerHomeData> {
-  // 2026-12-07 流式修复：三段取数由串行改并行——报价不依赖高度，先启动
-  // 报价 promise；高度到后，区块（只依赖首页链高度）与报价并行等。
-  // 冷渲染首字节前耗时由三段串行之和降为 max(高度+区块, 报价)；子请求
-  // 总量与预算不变（仍按原上限计，见文件头注释）。
-  const pricesPromise = fetchExplorerPrices(enabledIds);
+): Promise<ExplorerHeightsData> {
   const heights: Record<string, number | null> = {};
   await Promise.all(
     enabledIds.map(async (id) => {
@@ -301,37 +333,93 @@ export async function fetchExplorerHomeData(
   // 高度 stale 回退（2026-12-05）：成功取到的高度记入模块级 lastKnown，
   // 供下次单链失败时顶替；取数时间取本次组装完成时刻（各链取数在数秒内
   // 完成，5 分钟窗口下误差可忽略）。
-  const heightsAssembledAt = new Date().toISOString();
+  const assembledAt = new Date().toISOString();
   for (const [id, h] of Object.entries(heights)) {
-    if (h !== null) lastKnownHeights.set(id, { height: h, fetchedAt: heightsAssembledAt });
+    if (h !== null) lastKnownHeights.set(id, { height: h, fetchedAt: assembledAt });
   }
+  const staleHeights = applyStaleHeights(heights, lastKnownHeights);
+  // 轻量失败日志（2026-12-07 高度冻结修复，③顺手）：本函数只在缓存未命中 /
+  // 再验证时跑一次，不在每次请求上跑——DO 再验证的部分失败从此可见。
+  const failedCount = Object.values(staleHeights.heights).filter((h) => h === null).length;
+  if (failedCount > 0) {
+    console.warn(
+      `[explorer-heights] ${failedCount}/${enabledIds.length} heights null after stale fallback (home=${homeChainId ?? "none"})`,
+    );
+  }
+  return {
+    heights: staleHeights.heights,
+    heightsStale: staleHeights.heightsStale,
+    heightsFetchedAt: staleHeights.heightsFetchedAt ?? undefined,
+    assembledAt,
+  };
+}
 
-  const homeHeight = homeChainId ? (heights[homeChainId] ?? null) : null;
-  const [{ blocks, blocksFailed }, { prices, market }] = await Promise.all([
-    fetchHomeBlocks(homeChainId, homeHeight),
-    pricesPromise,
+/**
+ * 区块段单取（2026-12-07 高度冻结修复 ②）：原 fetchExplorerHomeData 内第二段
+ * 抽出——先单取首页链高度（1 次调用；与高度段的首页链高度可能差 1 块，属
+ * 实时数据固有误差），再取最新 6 块（原 fetchHomeBlocks 不动）。只依赖
+ * homeChainId，不依赖高度段结果，故可与高度/报价两段并行；独立
+ * unstable_cache 条目（explorer-blocks，键只含 homeChainId，不含高度——
+ * 按高度分键会使每出一块产生一个永不再命中的条目，R2 只增不减）。
+ */
+export interface ExplorerBlocksData {
+  blocks: ExplorerHomeBlockRaw[];
+  blocksFailed: boolean;
+}
+
+export async function fetchExplorerBlocks(
+  homeChainId: string | null,
+): Promise<ExplorerBlocksData> {
+  if (!homeChainId) return { blocks: [], blocksFailed: false };
+  const homeHeight = await latestHeight(
+    homeChainId as ChainId20,
+    homeChainId === "ton" ? 6 : 2,
+    homeChainId === "ton",
+  );
+  const { blocks, blocksFailed } = await fetchHomeBlocks(homeChainId, homeHeight);
+  // 轻量失败日志（与高度段同口径）：只在缓存未命中 / 再验证时跑一次。
+  if (blocksFailed) {
+    console.warn(
+      `[explorer-blocks] home chain ${homeChainId} blocks unavailable (height=${homeHeight ?? "null"})`,
+    );
+  }
+  return { blocks, blocksFailed };
+}
+
+export async function fetchExplorerHomeData(
+  homeChainId: string | null,
+  enabledIds: string[],
+): Promise<ExplorerHomeData> {
+  // 2026-12-07 高度冻结修复 ②：三段改走独立单取函数并行——高度 / 区块 /
+  // 报价各只做自己的取数，冷渲染首字节前耗时仍为 max(高度+区块, 报价)
+  // （区块段内含 1 次首页链高度取数）；子请求总量与预算不变（仍按原上限计，
+  // 见文件头注释）。2026-12-07 流式修复的并行性保持：报价 fetch 在高度
+  // 未完成前即已启动（见 tests/explorer-streaming-fix.test.ts ③）。
+  const [heightsPart, blocksPart, pricesPart] = await Promise.all([
+    fetchExplorerHeights(homeChainId, enabledIds),
+    fetchExplorerBlocks(homeChainId),
+    fetchExplorerPrices(enabledIds),
   ]);
 
-  // C：全上游失败时抛错而不是返回空数据——unstable_cache 再验证抛错时
-  // 保留旧条目，好价不被空结果顶掉。冷缓存首请求遇此条件会走 Next 默认
-  // 错误页而非“暂无”空态；条件极窄（21 链高度全灭 + 行情全灭同时发生），
-  // 接受该取舍（见检查点）。
-  if (isTotalUpstreamFailure(heights, prices, enabledIds.length)) {
+  // C：全上游失败时抛错而不是返回空数据——本函数是未缓存的组装器，守卫
+  // 保留供既有调用方（测试 / refetchWhenPricesNull 闭包）沿用旧口径。
+  // 与旧版一处差别：守卫看的是回退后的高度（旧版看原始高度）——原始高度
+  // 全灭但回退补上 ≥1 链时不再抛错，改为返回回退高度 + “暂无”报价，
+  // 好过错误页。生产路径 getExplorerHomeData 不走本函数：三段条目已各自
+  // 写缓存，组装后抛错保不住已写条目，改由各段降级 + 服务时年龄护栏兜底。
+  if (isTotalUpstreamFailure(heightsPart.heights, pricesPart.prices, enabledIds.length)) {
     throw new Error("explorer home: all upstreams failed (no heights and no prices)");
   }
 
-  // 高度 stale 回退（2026-12-05）：在 C-守卫之后应用——守卫看原始高度
-  // （全灭 + 无价时仍抛错保旧条目）；回退只影响返回的 heights 记录
-  // （ChainWall 最新块 + 概览卡 latestBlock）。区块栏仍用原始高度。
-  const staleHeights = applyStaleHeights(heights, lastKnownHeights);
   return {
-    heights: staleHeights.heights,
-    blocks,
-    blocksFailed,
-    prices,
-    market,
-    heightsStale: staleHeights.heightsStale,
-    heightsFetchedAt: staleHeights.heightsFetchedAt ?? undefined,
+    heights: heightsPart.heights,
+    heightsStale: heightsPart.heightsStale,
+    heightsFetchedAt: heightsPart.heightsFetchedAt,
+    heightsAssembledAt: heightsPart.assembledAt,
+    blocks: blocksPart.blocks,
+    blocksFailed: blocksPart.blocksFailed,
+    prices: pricesPart.prices,
+    market: pricesPart.market,
   };
 }
 
@@ -378,7 +466,49 @@ export function capStaleExplorerPrices(data: ExplorerHomeData, nowMs = Date.now(
   return data;
 }
 
-const getExplorerHomeDataCached = unstable_cache(fetchExplorerHomeData, ["explorer-home"], {
+/**
+ * 高度段年龄护栏（2026-12-07 高度冻结修复 ①）：与 capStaleExplorerPrices
+ * 同口径（5 分钟）。缓存条目本身按 revalidate: 60 刷新，但再验证可能因
+ * DO 超时冻结数小时（2026-12-06 根因：浏览器页高度冻结约 4 小时）；超龄的
+ * 高度不再静默展示——全部置 null 走页内既有“暂无”空态，同时标 heightsStale、
+ * heightsFetchedAt 取条目组装时刻（有更旧的回退时间时取回退时间），ChainWall
+ * 据此在标题下提示“高度延迟 · 数据截至 HH:MM”（既有渲染位，不动组件）。
+ * 只动高度段（heights + heightsStale + heightsFetchedAt）；区块/报价各有
+ * 自己的年龄语义，不动。不在超龄时内联重取（那会让每次超龄命中都付出约
+ * 10 秒冷渲染，且不回写 unstable_cache 条目）；靠修好的分段 DO 再验证回填。
+ * 边界含内：恰好 5 分钟保留，与价格护栏同口径。无 heightsAssembledAt 的
+ * 旧条目（新缓存键冷启动前不存在）护栏不生效，原样返回。
+ */
+export function capStaleExplorerHeights(data: ExplorerHomeData, nowMs = Date.now()): ExplorerHomeData {
+  const assembledAt = data.heightsAssembledAt;
+  if (!assembledAt) return data;
+  const ageMs = nowMs - Date.parse(assembledAt);
+  if (Number.isNaN(ageMs) || ageMs <= EXPLORER_HEIGHTS_MAX_AGE_MS) return data;
+  const nulled: Record<string, number | null> = {};
+  for (const id of Object.keys(data.heights)) nulled[id] = null;
+  return {
+    ...data,
+    heights: nulled,
+    heightsStale: true,
+    heightsFetchedAt: data.heightsFetchedAt ?? assembledAt,
+  };
+}
+
+/**
+ * 分段缓存（2026-12-07 高度冻结修复 ②）：高度 / 区块 / 报价各一个独立
+ * unstable_cache 条目（R2），各 revalidate 60 秒。旧单一条目
+ * ["explorer-home"] 的再验证要重跑全量取数（冷渲染约 30 秒），撞上 DO
+ * 30 秒超时上限即被掐断、条目数小时不写回；分段后单次再验证只剩本段取数
+ * （高度 21 次并行、区块 1 高度 + 6 块、报价 1 批量快照），数秒完成。
+ * 旧键废弃——新键冷启动一次即建新条目，无需迁移。
+ */
+const getExplorerHeightsCached = unstable_cache(fetchExplorerHeights, ["explorer-heights"], {
+  revalidate: 60,
+});
+const getExplorerBlocksCached = unstable_cache(fetchExplorerBlocks, ["explorer-blocks"], {
+  revalidate: 60,
+});
+const getExplorerPricesCached = unstable_cache(fetchExplorerPrices, ["explorer-prices"], {
   revalidate: 60,
 });
 
@@ -431,18 +561,31 @@ export async function refetchPricesOnly(
 }
 
 /**
- * 浏览器首页上游数据（60 秒缓存 + 价格段 5 分钟年龄上限）。参数只接可序列化值（首页链 id、
+ * 浏览器首页上游数据（60 秒分段缓存 + 高度/价格两段 5 分钟年龄上限）。参数只接可序列化值（首页链 id、
  * 启用链 id 列表）；D1 启用清单由调用方（页内）每请求现查后传入。
  */
 export async function getExplorerHomeData(
   homeChainId: string | null,
   enabledIds: string[],
 ): Promise<ExplorerHomeData> {
-  const data = await getExplorerHomeDataCached(homeChainId, enabledIds);
-  // 空价条目只重取报价段（2026-12-07 流式修复）：缓存条目 prices 为
-  // null 时不直接服务空价——先只重取报价段，有价即用；重取结果同样过
-  // 年龄护栏。原完整直取（refetchWhenPricesNull）会重做高度 + 区块 +
-  // 报价，冷 + 空价时工作量翻倍，已停用。
-  const served = await refetchPricesOnly(data, () => fetchExplorerPrices(enabledIds));
-  return capStaleExplorerPrices(served);
+  // 三段并行取缓存条目（各段独立再验证，互不拖垮）；空价条目只重取报价段
+  // （2026-12-07 流式修复）；最后过两段年龄护栏（高度在先——护栏只读
+  // heightsAssembledAt，与报价段无关，顺序不影响结果）。
+  const [heightsPart, blocksPart, pricesPart] = await Promise.all([
+    getExplorerHeightsCached(homeChainId, enabledIds),
+    getExplorerBlocksCached(homeChainId),
+    getExplorerPricesCached(enabledIds),
+  ]);
+  const assembled: ExplorerHomeData = {
+    heights: heightsPart.heights,
+    heightsStale: heightsPart.heightsStale,
+    heightsFetchedAt: heightsPart.heightsFetchedAt,
+    heightsAssembledAt: heightsPart.assembledAt,
+    blocks: blocksPart.blocks,
+    blocksFailed: blocksPart.blocksFailed,
+    prices: pricesPart.prices,
+    market: pricesPart.market,
+  };
+  const served = await refetchPricesOnly(assembled, () => fetchExplorerPrices(enabledIds));
+  return capStaleExplorerPrices(capStaleExplorerHeights(served));
 }
