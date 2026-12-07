@@ -493,8 +493,8 @@ export default async function HomePage({
   );
 
   // 轮播（A 组 2026-11-27，用户决定）：只渲染后台配置的分类，默认
-  // cex / dex / casino 三类 43 家；Fun Web（platforms 表 category='fun-web'
-  // 的 8 站）不进轮播。F1（N04）：副标题不再写死“43 家”，跟随实际在营
+  // cex / dex / casino 三类 41 家；Fun Web（platforms 表 category='fun-web'
+  // 的 8 站）不进轮播。F1（N04）：副标题不再写死“41 家”，跟随实际在营
   // 轮播平台数动态计算（site_texts home:partners_subtitle 的 {count}
   // 模板优先于词典 home.partnersSub；词典本身也改为 {count} 模板）。
   const carouselPlatforms = platforms.filter((p) => carouselCategories.includes(p.category));
@@ -506,7 +506,7 @@ export default async function HomePage({
           ov(
             "home",
             "partners_subtitle",
-            t(dict, "home.partnersSub", "{count} partner platforms — click a logo to view details"),
+            t(dict, "home.partnersSub", "{count} partner platforms in CEX, DEX & Casino"),
           ),
           { count: carouselPlatforms.length },
         )}

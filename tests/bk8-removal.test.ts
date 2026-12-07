@@ -262,7 +262,7 @@ describe("BK8 下线：轮播副标题动态计数为 43", () => {
     const dict = JSON.parse(read("locales/zh-CN.json")) as { home: { partnersSub: string } };
     expect(dict.home.partnersSub).toContain("{count}");
     expect(dict.home.partnersSub.replace("{count}", String(carousel.length))).toBe(
-      "43 家合作平台，点击查看详情",
+      "43 家 CEX、DEX 和 Casino 合作平台",
     );
   });
 });

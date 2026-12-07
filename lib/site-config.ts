@@ -88,7 +88,7 @@ export type HomeModule = (typeof DEFAULT_HOME_LAYOUT)[number];
 /* ------------------------------------------------------------------ */
 /* 首页轮播 / 奖励精选的分类范围（A 组，2026-11-27）                    */
 /* 用户决定：轮播与奖励精选默认只含 Crypto Casino + CEX + DEX 三类      */
-/* （43 家），Fun Web 不进轮播、不进奖励精选；Fun Web 列表页/总览页与   */
+/* （41 家），Fun Web 不进轮播、不进奖励精选；Fun Web 列表页/总览页与   */
 /* 各站详情页自己的奖励不受影响。                                        */
 /* 事实来源：system_settings.home_carousel_categories /                  */
 /* home_featured_reward_categories（JSON 数组，后台 /admin/content      */
@@ -108,7 +108,7 @@ export function isHomePlatformCategory(value: string): value is HomePlatformCate
 export const HOME_CAROUSEL_CATEGORIES_KEY = "home_carousel_categories";
 export const HOME_FEATURED_REWARD_CATEGORIES_KEY = "home_featured_reward_categories";
 
-/** 轮播默认只含三类（43 家）；奖励精选默认同三类。 */
+/** 轮播默认只含三类（41 家）；奖励精选默认同三类。 */
 export const DEFAULT_HOME_CAROUSEL_CATEGORIES: HomePlatformCategory[] = ["cex", "dex", "casino"];
 export const DEFAULT_HOME_FEATURED_REWARD_CATEGORIES: HomePlatformCategory[] = ["cex", "dex", "casino"];
 

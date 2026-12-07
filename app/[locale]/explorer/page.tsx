@@ -266,7 +266,7 @@ async function ExplorerDataSections({
               texts,
               'home',
               'partners_subtitle',
-              t(dict, 'home.partnersSub', '{count} partner platforms — click a logo to view details'),
+              t(dict, 'home.partnersSub', '{count} partner platforms in CEX, DEX & Casino'),
             ),
             { count: partnerPlatforms.length },
           )}
