@@ -1037,7 +1037,7 @@
    "snapshotId": "2026-12-01",
    "snapshotDate": "2026-12-01",
    "reviewDate": "2026-12-01",
-   "note": "2026-12-01 九家重评（CTO 2026-12-01 23:49 批复）：Coinbase、Bitget、Aster、Lighter、Stake、Sportsbet.io、BC.GAME、Duelbits、Gamdom 共 13 个维度分下调；另顺带纠正 Cwallet、imToken、MetaMask、BetFury 4 家舍入偏差（各 +0.1）。BC.GAME 游戏分 95→83（自研视频扑克与单人百家乐发牌偏差，ProvablyFair.org 2026-11-17 报告），综合分 78.5→76.1，评级 B+ 不变。MEXC 牌照分 62→45（FinCEN 重大洗钱关切），综合分 72.5→69.1，评级 B→C+；CoinEx 已关闭，不再排名。其余 30 家分数沿用基线值（排名随他家变动而浮动）。",
+   "note": "2026-12-01 九家重评（CTO 2026-12-01 23:49 批复）：Coinbase、Bitget、Aster、Lighter、Stake、Sportsbet.io、BC.GAME、Duelbits、Gamdom 共 13 个维度分下调；另顺带纠正 Cwallet、imToken、MetaMask、BetFury 4 家舍入偏差（各 +0.1）。BC.GAME 游戏分 95›83（自研视频扑克与单人百家乐发牌偏差，ProvablyFair.org 2026-11-17 报告），综合分 78.5›76.1，评级 B+ 不变。MEXC 牌照分 62›45（FinCEN 重大洗钱关切），综合分 72.5›69.1，评级 B›C+；CoinEx 已关闭，不再排名。其余 30 家分数沿用基线值（排名随他家变动而浮动）。",
    "modules": [
     {
      "module": "betting",
@@ -2068,7 +2068,7 @@
    "snapshotId": "2026-12-02",
    "snapshotDate": "2026-12-02",
    "reviewDate": "2026-12-02",
-   "note": "2026-12-02 重大事件重评（CTO 2026-12-02 12:36 决定）：BC.GAME、Bitget、Duelbits、GMX、KuCoin、OKX、Phemex、Shuffle、Sportsbet.io、Upbit、dYdX 共 11 家下调，Gamdom 分不动（仅删除证据中未证实的 WhiteArmor 泄露声称）。BC.GAME 游戏分 83→72（发牌公平性直接冲击游戏维度），综合分 76.1→73.9，评级 B+→B。同一发牌偏差事件 12-01 已扣过一次（游戏 95→83），本次为第二次扣分，累计 −23。其余 34 家分数沿用 12-01 值（排名随他家变动而浮动）。",
+   "note": "2026-12-02 重大事件重评（CTO 2026-12-02 12:36 决定）：BC.GAME、Bitget、Duelbits、GMX、KuCoin、OKX、Phemex、Shuffle、Sportsbet.io、Upbit、dYdX 共 11 家下调，Gamdom 分不动（仅删除证据中未证实的 WhiteArmor 泄露声称）。BC.GAME 游戏分 83›72（发牌公平性直接冲击游戏维度），综合分 76.1›73.9，评级 B+›B。同一发牌偏差事件 12-01 已扣过一次（游戏 95›83），本次为第二次扣分，累计 −23。其余 34 家分数沿用 12-01 值（排名随他家变动而浮动）。",
    "modules": [
     {
      "module": "betting",

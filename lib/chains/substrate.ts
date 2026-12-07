@@ -176,7 +176,7 @@ export function systemAccountStorageKey(pubkey: Buffer): string {
 export function decodeSystemAccount(hex: string): { nonce: number; free: bigint; reserved: bigint; frozen: bigint } {
   const buf = Buffer.from(hex.startsWith("0x") ? hex.slice(2) : hex, "hex");
   if (buf.length < 80) {
-    throw new Error(`System Account 数据长度无效：${buf.length} 字节（期望 ≥ 80）`);
+    throw new Error(`System Account 数据长度无效：${buf.length} 字节（期望 >= 80）`);
   }
   return {
     nonce: buf.readUInt32LE(0),
