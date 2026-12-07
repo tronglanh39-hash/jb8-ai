@@ -9,14 +9,13 @@
  * 不会误落到 fallback）。
  *
  * 写路径：
- * - 导入（批量）/ 发布（单条）时同步译完：每条动态译除源语种外的 9 个语种
+ * - 导入（批量）时只插 pending 行，由定时扫补译（1102 P0-3：请求内不再同步调 AI，
+ *   省最多约 34 次 AI 子请求）；发布（单条）时同步译完：每条动态译除源语种外的 9 个语种
  *   （标题 + 摘要各一次调用；摘要为空不调 AI；zh-CN 源文的 zh-TW 行直接抄
- *   原文、反之亦然，不调 AI——模型无繁简区分码）。每请求最多同步译 2 条
- *   （免费计划每请求 50 子请求上限；单条最多 18 次 AI 调用），超出部分插
- *   pending 行，由定时扫补译。AI 不可用 / 翻译失败时记 failed 行、发布本身
+ *   原文、反之亦然，不调 AI——模型无繁简区分码）。AI 不可用 / 翻译失败时记 failed 行、发布本身
  *   不阻塞（try/catch 全程兜底）。
  * - 定时扫（lib/worker-scheduled.ts，每 30 分钟）：补译最近 7 天内已发布、
- *   尚缺 published 译文的官方动态，每次最多 2 条（失败行亦重试）。
+ *   尚缺 published 译文的动态（official + hot），每次最多 2 条（失败行亦重试）。
  * - 已有 published 行的语种不再重译（幂等；重导入/重发布不浪费神经元）。
  *
  * 读路径：getUpdateTranslations 按语种批量取 published 行；
@@ -31,8 +30,6 @@ import { translateText, type AiBinding } from "./workers-ai";
 export const UPDATE_TRANSLATION_PROVIDER = "workers-ai";
 /** 每条动态的目标语种数（除源语种外的全部 9 个语种）。 */
 export const UPDATE_TRANSLATION_TARGET_COUNT = 9;
-/** 导入/发布请求内同步翻译的动态条数上限（子请求预算，见文件头）。 */
-export const UPDATE_TRANSLATION_MAX_SYNC_ITEMS_PER_REQUEST = 2;
 /** 定时扫每次最多补译的动态条数。 */
 export const UPDATE_TRANSLATION_SWEEP_MAX_ITEMS = 2;
 /** 定时扫只处理最近 N 天内发布的动态（旧动态不进流，不浪费神经元）。 */
@@ -209,7 +206,8 @@ export async function enqueueUpdateTranslations(
 }
 
 /**
- * 定时扫：补译最近 N 天内已发布、尚缺 published 译文的官方动态。
+ * 定时扫：补译最近 N 天内已发布、尚缺 published 译文的动态（official + hot
+ * 均覆盖：导入全改 pending 后 hot 条也依赖本扫，旧过滤只含 official 会漏译）。
  * 每次最多处理 maxItems 条（默认 2）。AI 不可用时返回 ok:false；
  * 表未建时 skipped，不抛错。
  */
@@ -239,7 +237,7 @@ export async function sweepUpdateTranslations(
   try {
     let cursor: { publishedAt: string; id: number } | null = null;
     while (rows.length < Math.max(maxItems, 1)) {
-      const conds = ["u.status = 'published'", "u.kind = 'official'", "u.published_at >= ?"];
+      const conds = ["u.status = 'published'", "u.kind IN ('official', 'hot')", "u.published_at >= ?"];
       const args: unknown[] = [cutoff];
       if (cursor) {
         conds.push("(u.published_at < ? OR (u.published_at = ? AND u.id < ?))");
