@@ -64,9 +64,10 @@ function Stars({ value }: { value: number | null }) {
   const full = Math.round(value);
   return (
     <span className="flex items-center gap-1 text-sm">
-      <span aria-label={`${value} / 5`} className="text-amber-400">
-        {"★".repeat(full)}
-        {"☆".repeat(Math.max(0, 5 - full))}
+      <span aria-label={`${value} / 5`} className="inline-flex items-center gap-0.5 text-amber-400">
+        {[0, 1, 2, 3, 4].map((i) => (
+          <svg key={i} width="14" height="14" viewBox="0 0 24 24" fill={i < full ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" aria-hidden="true"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" /></svg>
+        ))}
       </span>
       <span className="font-semibold tabular-nums text-slate-100">{value.toFixed(1)}</span>
     </span>

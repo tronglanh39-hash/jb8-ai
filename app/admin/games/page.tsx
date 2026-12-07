@@ -235,7 +235,7 @@ export default function AdminGamesPage() {
                     <span key="c">{categoryName(g.category_id)}</span>,
                     <span key="p">{providerName(g.provider_id)}</span>,
                     <StatusPill key="s" text={statusLabel(g.status)} tone={g.status === "published" ? "green" : g.status === "archived" ? "red" : "amber"} />,
-                    <span key="f">{g.featured === 1 ? "★" : "—"}</span>,
+                    <span key="f">{g.featured === 1 ? (<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true" className="inline-block align-[-1px] text-amber-300"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" /></svg>) : "—"}</span>,
                     <span key="o">{g.sort_order}</span>,
                     <span key="a" className="flex flex-wrap gap-2">
                       {g.deleted_at ? (

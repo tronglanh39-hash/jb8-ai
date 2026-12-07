@@ -114,13 +114,13 @@ function TxCard({
       <p className="mt-2 min-w-0 text-base text-slate-300">
         <span className="text-xs text-slate-400">{labels.sender} </span>
         <span className="break-all font-mono">{tx.from ? truncateMiddle(tx.from, 6, 4) : labels.noData}</span>
-        <span className="mx-1 text-slate-500" aria-hidden="true">→</span>
+        <span className="mx-1 text-slate-500" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="inline-block align-[-1px]"><path d="M5 12h14" /><path d="m12 5 7 7-7 7" /></svg></span>
         <span className="text-xs text-slate-400">{labels.receiver} </span>
         <span className="break-all font-mono">{tx.to ? truncateMiddle(tx.to, 6, 4) : labels.noData}</span>
       </p>
       <details className="mt-2 border-t border-white/5 pt-1">
         <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 py-2 text-base font-medium text-slate-200 hover:text-white [&::-webkit-details-marker]:hidden">
-          {labels.moreDetails} <span className="text-slate-400" aria-hidden="true">▾</span>
+          {labels.moreDetails} <span className="text-slate-400" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></span>
         </summary>
         <dl className="space-y-3 pb-2 text-base">
           <div>

@@ -410,7 +410,7 @@ export default function ChainDashboard({ chain, chains, dict, onBack, onSwitch }
             <span className="text-xs font-semibold text-white/85">
               {t("blocks", "Blocks")} · {data.blocks.length}
             </span>
-            <span className="text-xs text-white/50">{blocksOpen ? `${t("collapse", "Collapse")} ▲` : `${t("expand", "Expand")} ▼`}</span>
+            <span className="text-xs text-white/50">{blocksOpen ? `${t("collapse", "Collapse")} ↑` : `${t("expand", "Expand")} ↓`}</span>
           </button>
           <div className="relative overflow-hidden">
             <div

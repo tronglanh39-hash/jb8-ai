@@ -1256,7 +1256,7 @@ export default function AdminPlatformsPage() {
           </div>
           {tr.completeness && tr.completeness.warnings.length > 0 ? (
             <div role="alert" className="mb-4 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3.5 py-2.5">
-              <p className="text-sm font-semibold text-amber-200">{t.trIncompleteTitle}</p>
+              <p className="text-sm font-semibold text-amber-200"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="mr-1 inline-block shrink-0 align-[-1px]"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" /><path d="M12 9v4" /><path d="M12 17h.01" /></svg>{t.trIncompleteTitle}</p>
               <ul className="mt-1 list-disc space-y-0.5 pl-5 text-sm text-amber-100/90">
                 {tr.completeness.warnings.map((w) => <li key={w}>{w}</li>)}
               </ul>

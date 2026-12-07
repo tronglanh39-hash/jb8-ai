@@ -191,7 +191,7 @@ export function TxResult({ data, labels, locale }: { data: TxInfo20; labels: Res
       {/* 更多详情：高级字段折叠在内；TxInfo20 未携带这些字段，全部如实标“不提供”。 */}
       <details className="mt-5 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3">
         <summary className="cursor-pointer list-none text-sm font-semibold text-slate-100 [&::-webkit-details-marker]:hidden">
-          {labels.moreDetails} ▸
+          {labels.moreDetails} <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="inline-block shrink-0 align-[-1px]"><path d="m9 6 6 6-6 6" /></svg>
         </summary>
         <dl className="mt-3 space-y-3 text-sm">
           <div>

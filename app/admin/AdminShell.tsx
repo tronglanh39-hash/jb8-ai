@@ -440,7 +440,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
                   {(me?.display_name || me?.email || "管")?.slice(0, 1)}
                 </span>
                 <span className="hidden max-w-32 truncate sm:block">{me?.display_name || me?.email || "管理员"}</span>
-                <span aria-hidden className="text-zinc-500">▾</span>
+                <span aria-hidden className="text-zinc-500"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></span>
               </button>
               {showAdmin ? (
                 <div className="absolute right-0 z-50 mt-2 w-64 overflow-hidden rounded-2xl border border-white/10 bg-[#0d1428] shadow-2xl">

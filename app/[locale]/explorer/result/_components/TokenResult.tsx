@@ -75,7 +75,7 @@ export function TokenResult({ data, labels, locale }: { data: TokenInfo20; label
 
       {/* 同名代币风险：以合约/mint 地址为准，名称/符号不可单独作为凭证。 */}
       <div className="mt-5 rounded-xl border border-amber-400/30 bg-amber-400/[0.06] px-4 py-3">
-        <p className="text-sm font-semibold text-amber-200">⚠ {labels.sameNameWarningTitle}</p>
+        <p className="text-sm font-semibold text-amber-200"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="mr-1 inline-block shrink-0 align-[-1px]"><path d="M21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" /><path d="M12 9v4" /><path d="M12 17h.01" /></svg>{labels.sameNameWarningTitle}</p>
         <p className="mt-1 break-all text-xs leading-relaxed text-amber-100/90">
           {fmtTemplate(labels.sameNameWarningBody, { contract: data.contractAddress })}
         </p>

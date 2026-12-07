@@ -51,7 +51,7 @@ export function BlockResult({
           <span className="min-w-0 truncate">
             {CHAIN_METAS[data.chain].name} ({CHAIN_METAS[data.chain].symbol})
           </span>
-          <span className="shrink-0 text-slate-400" aria-hidden="true">▾</span>
+          <span className="shrink-0 text-slate-400" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></span>
         </summary>
         <ul className="mt-2 space-y-1 rounded-xl border border-white/10 bg-white/[0.03] p-2">
           {enabledChains.map((m) => (

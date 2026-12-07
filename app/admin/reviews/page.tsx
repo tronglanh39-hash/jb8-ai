@@ -163,7 +163,9 @@ function ReviewsTab({ t, run, setOk }: { t: ReviewsDict; run: RunFn; setOk: (s: 
             headers={[t.colPlatform, t.colRating, t.colBody, t.colAuthor, t.colStatus, t.colRepliesReports, t.colTime, t.colActions]}
             rows={data.items.map((r) => [
               <span key="p">{r.platform_name || r.platform_slug}<span className="block text-xs text-zinc-500">{r.platform_slug}</span></span>,
-              <span key="r" className="font-medium text-amber-300">{"★".repeat(r.rating)}{"☆".repeat(5 - r.rating)} {t.ratingText(r.rating)}</span>,
+              <span key="r" className="inline-flex items-center gap-0.5 font-medium text-amber-300">{[0, 1, 2, 3, 4].map((i) => (
+                <svg key={i} width="13" height="13" viewBox="0 0 24 24" fill={i < r.rating ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" aria-hidden="true"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" /></svg>
+              ))} {t.ratingText(r.rating)}</span>,
               <span key="b" className="block max-w-72 whitespace-normal break-words" title={r.body}>{r.body}</span>,
               r.user_label || "—",
               <StatusPill key="s" text={t.statusLabels[r.status] ?? r.status} />,

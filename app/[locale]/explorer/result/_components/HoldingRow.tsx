@@ -87,7 +87,7 @@ export function HoldingRow({
         <span className="hidden w-16 shrink-0 text-right text-xs text-slate-400 sm:block">
           {share !== null ? `${(share * 100).toFixed(2)}%` : '—'}
         </span>
-        <span className="shrink-0 text-slate-400 transition-transform group-open:rotate-180">▾</span>
+        <span className="shrink-0 text-slate-400 transition-transform group-open:rotate-180"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></span>
       </summary>
       <div className="grid gap-x-6 gap-y-1 pb-4 pl-12 text-xs text-slate-400 sm:grid-cols-2">
         {contractAddress && (

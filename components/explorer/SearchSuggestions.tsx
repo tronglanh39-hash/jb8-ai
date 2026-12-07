@@ -839,7 +839,7 @@ export function SearchSuggestions({ locale, chains, preselectedChain, labels }: 
                         {meta?.name ?? c} {meta ? `(${meta.symbol})` : ""}
                       </span>
                       <span className={r?.status === "found" ? "font-semibold text-emerald-300" : "text-slate-400"}>
-                        {r?.status === "found" ? "✓ " : ""}
+                        {r?.status === "found" ? (<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="mr-1 inline-block shrink-0 align-[-1px]"><path d="M20 6 9 17l-5-5" /></svg>) : null}
                         {statusText}
                       </span>
                     </li>

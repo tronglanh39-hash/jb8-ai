@@ -306,7 +306,7 @@ export function EmptyState({
         aria-hidden
         className="flex h-12 w-12 items-center justify-center rounded-2xl border border-white/10 bg-[#7C5CFF]/10 text-xl text-[#b7a6ff]"
       >
-        ◇
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 2 22 12 12 22 2 12Z" /></svg>
       </span>
       <p className="mt-3 text-sm font-medium text-zinc-200">{displayTitle}</p>
       {desc ? <p className="mt-1 max-w-sm text-xs text-zinc-500">{desc}</p> : null}

@@ -215,7 +215,7 @@ export default function Leaderboard({
                         }
                         className={delta > 0 ? "text-xs text-emerald-400" : "text-xs text-rose-400"}
                       >
-                        {delta > 0 ? `▲${delta}` : `▼${-delta}`}
+                        {delta > 0 ? `↑${delta}` : `↓${-delta}`}
                       </span>
                     ) : null}
                     {/* P1 A-3（阈值 3）：小样本不显示误导性小数字（点击 1–2 等），只显示排名；

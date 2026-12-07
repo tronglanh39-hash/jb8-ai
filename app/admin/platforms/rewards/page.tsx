@@ -290,14 +290,14 @@ export default function AdminRewardsPage() {
 
       {completeness && completeness.warnings.length > 0 ? (
         <div role="alert" className="mt-4 rounded-2xl border border-amber-500/40 bg-amber-500/10 px-4 py-3">
-          <p className="text-sm font-semibold text-amber-200">{t.warnTitle}</p>
+          <p className="text-sm font-semibold text-amber-200"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="mr-1 inline-block shrink-0 align-[-1px]"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" /><path d="M12 9v4" /><path d="M12 17h.01" /></svg>{t.warnTitle}</p>
           <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-amber-100/90">
             {completeness.warnings.map((w) => <li key={w}>{w}</li>)}
           </ul>
         </div>
       ) : completeness ? (
         <p role="status" className="mt-4 rounded-2xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-200">
-          {t.completeNote}
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="mr-1 inline-block shrink-0 align-[-1px]"><path d="M20 6 9 17l-5-5" /></svg>{t.completeNote}
         </p>
       ) : null}
 

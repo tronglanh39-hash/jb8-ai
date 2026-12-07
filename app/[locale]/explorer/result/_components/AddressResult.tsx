@@ -163,7 +163,7 @@ export async function AddressResult({
             <span className="min-w-0 truncate">
               {meta.name} ({data.symbol})
             </span>
-            <span className="shrink-0 text-slate-400" aria-hidden="true">▾</span>
+            <span className="shrink-0 text-slate-400" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></span>
           </summary>
           <ul className="mt-2 space-y-1 rounded-xl border border-white/10 bg-white/[0.03] p-2">
             {enabledChains.map((m) => {
@@ -228,7 +228,7 @@ export async function AddressResult({
         {incompatibleChains.length > 0 && (
           <details className="text-xs text-slate-400">
             <summary className="inline-flex min-h-11 cursor-pointer list-none items-center hover:text-slate-300 [&::-webkit-details-marker]:hidden">
-              {labels.incompatWhy} ▸
+              {labels.incompatWhy} <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="inline-block shrink-0 align-[-1px]"><path d="m9 6 6 6-6 6" /></svg>
             </summary>
             <ul className="mt-2 list-disc space-y-1 pl-5">
               {incompatibleChains.map((m) => (
@@ -366,7 +366,7 @@ export async function AddressResult({
         {risk && (
           <details className="rounded-xl border border-amber-400/30 bg-amber-400/[0.06] px-4 py-3">
             <summary className="flex min-h-11 cursor-pointer list-none items-center text-base font-semibold text-amber-200 md:text-sm [&::-webkit-details-marker]:hidden">
-              ⚠ {labels.spamWarningTitle} ▸
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="inline-block shrink-0 align-[-1px]"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" /><path d="M12 9v4" /><path d="M12 17h.01" /></svg> {labels.spamWarningTitle} <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="inline-block shrink-0 align-[-1px]"><path d="m9 6 6 6-6 6" /></svg>
             </summary>
             <ul className="mt-2 list-disc space-y-1 pl-5 text-xs leading-relaxed text-amber-100/90">
               {risk.signals.map((s) => (
