@@ -741,7 +741,22 @@ export function SearchSuggestions({ locale, chains, preselectedChain, labels }: 
                 · {chains.find((c) => c.id === chain)?.name ?? chain}
               </span>
             )}
-            <span aria-hidden="true">▸</span>
+            {/* 内联 SVG chevron：原 ▸（U+25B8）不在 Geist latin 子集内，全靠系统字体
+                回退；缺字体的环境（无 DejaVu/Noto Sans Mono 的容器/浏览器）会
+                渲染为空框缺字形。SVG 与字体无关，各环境一致。 */}
+            <svg
+              width="12"
+              height="12"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="m9 6 6 6-6 6" />
+            </svg>
           </summary>
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <label htmlFor="explorer-chain" className="text-sm text-slate-400">
