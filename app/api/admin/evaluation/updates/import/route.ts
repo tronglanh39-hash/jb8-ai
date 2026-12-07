@@ -1,23 +1,21 @@
 /**
  * POST /api/admin/evaluation/updates/import — 批量导入动态批次（§3.2 格式）。
  * 模式与六维导入 API 一致：先逐项校验、整批拒绝不写半批 → dryRun 只返回
- * 统计 → 提交时逐条定状态（2026-12-02 用户定：实时采集实时发布——
- * verified → published 直接发布；未核实 → draft，永不自动发布）→ 去重
- * （ON CONFLICT(platform_slug, url) DO NOTHING，重导入不重复）→ 写一条
- * update_import 审计 + 通用 audit()。审计 platform_slug 取首条品牌 slug，
- * new_value 写批次摘要（方案 §2.4 二选一之其一）。
+ * 统计（管理端预览用；自动化采集脚本不再发 dryRun，提交自带全量校验、
+ * 失败零写，见 1102 P0-2）→ 提交时逐条定状态（2026-12-02 用户定：
+ * 实时采集实时发布——verified → published 直接发布；未核实 → draft，
+ * 永不自动发布）→ 去重（只查本批 URL，1102 P0-1；ON CONFLICT
+ * (platform_slug, url) DO NOTHING，重导入不重复）→ 写一条 update_import
+ * 审计 + 通用 audit()。审计 platform_slug 取首条品牌 slug，new_value 写
+ * 批次摘要（方案 §2.4 二选一之其一）。新发布动态的翻译全改异步 pending
+ * 入队，由每 30 分钟定时扫补译（1102 P0-3），不再在请求内同步调 AI。
  */
 import { guard, ok, fail, parseBody, audit, revalidateEvaluationHub, revalidatePlatformDetail } from "../../../_lib";
 import type { D1Like } from "@/lib/d1";
 import { evalAuditStatement } from "@/lib/evaluation-admin";
 import { isUpdatesUnavailableError } from "@/lib/evaluation-updates";
 import { validateUpdatesBatch } from "@/lib/evaluation-updates-import";
-import { getAi } from "@/lib/workers-ai";
-import {
-  enqueueUpdateTranslations,
-  translateUpdateToAllLocales,
-  UPDATE_TRANSLATION_MAX_SYNC_ITEMS_PER_REQUEST,
-} from "@/lib/update-translations";
+import { enqueueUpdateTranslations } from "@/lib/update-translations";
 
 export const dynamic = "force-dynamic";
 
@@ -28,37 +26,50 @@ export const dynamic = "force-dynamic";
  * 失败写行本身失败也不阻塞主流程：表未建（迁移 071 未应用）时直接静默，
  * 调用方一律不处理返回值、不 try/catch。
  */
-async function recordCollectionRun(
-  db: D1Like,
-  run: {
-    platformSlug: string;
-    batch: string;
-    status: "success" | "failed";
-    published: number;
-    draft: number;
-    skipped: number;
-    error?: string | null;
-    runBy: string;
-  },
-): Promise<void> {
+interface CollectionRun {
+  platformSlug: string;
+  batch: string;
+  status: "success" | "failed";
+  published: number;
+  draft: number;
+  skipped: number;
+  error?: string | null;
+  runBy: string;
+}
+
+/** 采集运行记录行对应的 INSERT 语句（1102 P0-4：多行可一次 db.batch 提交）。 */
+function collectionRunStatement(db: D1Like, run: CollectionRun) {
+  return db
+    .prepare(
+      `INSERT INTO evaluation_collection_runs
+       (platform_slug, batch, status, items_published, items_draft, items_skipped, error, run_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+    .bind(
+      run.platformSlug,
+      run.batch,
+      run.status,
+      run.published,
+      run.draft,
+      run.skipped,
+      run.error ?? null,
+      run.runBy,
+    );
+}
+
+async function recordCollectionRun(db: D1Like, run: CollectionRun): Promise<void> {
   try {
-    await db
-      .prepare(
-        `INSERT INTO evaluation_collection_runs
-         (platform_slug, batch, status, items_published, items_draft, items_skipped, error, run_by)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      )
-      .bind(
-        run.platformSlug,
-        run.batch,
-        run.status,
-        run.published,
-        run.draft,
-        run.skipped,
-        run.error ?? null,
-        run.runBy,
-      )
-      .run();
+    await collectionRunStatement(db, run).run();
+  } catch {
+    // 写行失败不阻塞导入主流程（表未建时即走这里）。
+  }
+}
+
+/** 一次提交多行采集运行记录（1102 P0-4：成功路径每品牌 + 汇总共 s+1 行，逐条 await 改一次 batch）。 */
+async function recordCollectionRuns(db: D1Like, runs: CollectionRun[]): Promise<void> {
+  if (runs.length === 0) return;
+  try {
+    await db.batch(runs.map((run) => collectionRunStatement(db, run)));
   } catch {
     // 写行失败不阻塞导入主流程（表未建时即走这里）。
   }
@@ -124,13 +135,29 @@ export async function POST(req: Request) {
       .all<AccountRow>();
     const accounts = new Map<string, AccountRow>();
     for (const a of accountRows) accounts.set(accountKey(a.platformSlug, a.channel, a.handle), a);
-    const { results: existingRows } = await g.db
-      .prepare(
-        `SELECT platform_slug AS platformSlug, url FROM evaluation_updates WHERE platform_slug IN (${placeholders})`,
-      )
-      .bind(...slugs)
-      .all<{ platformSlug: string; url: string }>();
-    const existing = new Set(existingRows.map((r) => `${r.platformSlug}\n${r.url}`));
+    // 1102 P0-1：去重只取本批 URL。旧查询 `WHERE platform_slug IN (...)`
+    // 取回品牌全部历史 URL，结果集随表增长而无界（解析量随表长大）。
+    // 新查询按品牌分组 `platform_slug = ? AND url IN (本批 urls)`，
+    // 结果集 O(本批)；(platform_slug, url) 唯一约束（迁移 066）即索引，
+    // 前缀查找可用，无需新迁移。
+    const existing = new Set<string>();
+    const urlsBySlug = new Map<string, string[]>();
+    for (const item of v.items) {
+      const list = urlsBySlug.get(item.platformSlug) ?? [];
+      list.push(item.url);
+      urlsBySlug.set(item.platformSlug, list);
+    }
+    for (const [slug, urls] of urlsBySlug) {
+      const uniqueUrls = [...new Set(urls)];
+      const urlPlaceholders = uniqueUrls.map(() => "?").join(",");
+      const { results: existingRows } = await g.db
+        .prepare(
+          `SELECT url FROM evaluation_updates WHERE platform_slug = ? AND url IN (${urlPlaceholders})`,
+        )
+        .bind(slug, ...uniqueUrls)
+        .all<{ url: string }>();
+      for (const r of existingRows) existing.add(`${slug}\n${r.url}`);
+    }
 
     // 逐条定状态（2026-12-02 用户定：实时采集实时发布——已核实 verified
     // → 导入即 published 直接发布；未核实 → draft，永不自动发布。
@@ -181,10 +208,13 @@ export async function POST(req: Request) {
       );
     }
     const first = v.items[0];
-    // 发布即译（迁移 080，Workers AI）：新发布的动态同步译完（每请求最多
-    // UPDATE_TRANSLATION_MAX_SYNC_ITEMS_PER_REQUEST 条），超出部分插 pending 行
-    // 由定时扫补译；AI 不可用时全部插 pending 行。翻译失败不影响导入结果
-    // （函数内部兜底不抛错），导入统计口径不变。
+    // 1102 P0-3：新发布动态的翻译全改异步 pending 入队，不再在请求内同步调 AI
+    // （同步翻译每条最多约 17 次 Workers AI 子请求，单请求最多约 34 次，是
+    // 单请求 CPU 的大头之一）。pending 行由每 30 分钟的定时扫
+    // （lib/worker-scheduled.ts → sweepUpdateTranslations，每轮最多 2 条）
+    // 补齐；读路径缺行回退原文，非中文页短暂显示原文，不空白。
+    // 兜底口径：典型批次（≤2 条已发布）30 分钟内补齐；单批大发布（>2 条）
+    // 按 2 条/轮消化，最迟约 2 小时；单条发布路径仍同步译，不受影响。
     try {
       const publishedPlan = plan.filter((p) => !p.duplicate && p.status === "published");
       if (publishedPlan.length > 0) {
@@ -196,22 +226,12 @@ export async function POST(req: Request) {
           )
           .bind(...orArgs)
           .all<{ id: number; title: string; summary: string | null }>();
-        const ai = getAi();
-        if (ai) {
-          for (const row of insertedRows.slice(0, UPDATE_TRANSLATION_MAX_SYNC_ITEMS_PER_REQUEST)) {
-            await translateUpdateToAllLocales(ai, g.db, row);
-          }
-          for (const row of insertedRows.slice(UPDATE_TRANSLATION_MAX_SYNC_ITEMS_PER_REQUEST)) {
-            await enqueueUpdateTranslations(g.db, row);
-          }
-        } else {
-          for (const row of insertedRows) {
-            await enqueueUpdateTranslations(g.db, row);
-          }
+        for (const row of insertedRows) {
+          await enqueueUpdateTranslations(g.db, row);
         }
       }
     } catch {
-      // 翻译失败不阻塞导入。
+      // 翻译入队失败不阻塞导入。
     }
     const summary = JSON.stringify({ ...stats, published: publishable, drafts });
     await g.db.batch([
@@ -234,19 +254,20 @@ export async function POST(req: Request) {
     // 成功后写 success 行：每品牌一行（公开读按品牌查）+ 全站汇总行（slug = ''）。
     // v1 无需通知推送层：SSE 服务端每 5 秒轮询 D1 即能发现新已发布行
     // （设计文档 §3.4），不要在这里加 notify 调用，防后人重复做。
-    for (const slug of slugs) {
+    // 1102 P0-4：s+1 行一次 db.batch 提交，不再逐条 await。
+    const runRows: CollectionRun[] = slugs.map((slug) => {
       const rows = plan.filter((p) => p.item.platformSlug === slug);
-      await recordCollectionRun(g.db, {
+      return {
         platformSlug: slug,
         batch,
-        status: "success",
+        status: "success" as const,
         published: rows.filter((p) => !p.duplicate && p.status === "published").length,
         draft: rows.filter((p) => !p.duplicate && p.status === "draft").length,
         skipped: rows.filter((p) => p.duplicate).length,
         runBy: g.user.email,
-      });
-    }
-    await recordCollectionRun(g.db, {
+      };
+    });
+    runRows.push({
       platformSlug: "",
       batch,
       status: "success",
@@ -255,6 +276,7 @@ export async function POST(req: Request) {
       skipped: skippedDuplicate,
       runBy: g.user.email,
     });
+    await recordCollectionRuns(g.db, runRows);
     return ok({ ...stats, published: publishable });
   } catch (e) {
     // 写入异常也记一行 failed（不阻塞错误本身的返回；表未建时写行静默失败）。
