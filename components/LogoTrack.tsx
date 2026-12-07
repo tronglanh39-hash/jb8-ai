@@ -183,7 +183,7 @@ export default function LogoTrack({
               aria-label="Scroll partners backward"
               className="flex h-11 w-11 items-center justify-center rounded-full border border-white/15 text-slate-200 transition hover:border-[#7cc4ff]/50 hover:text-white disabled:cursor-default disabled:opacity-30 sm:h-9 sm:w-9"
             >
-              <span aria-hidden="true" className="dir-arrow text-lg leading-none">←</span>
+              <span aria-hidden="true" className="dir-arrow text-lg leading-none"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="inline-block align-[-1px]"><path d="M19 12H5" /><path d="m12 19-7-7 7-7" /></svg></span>
             </button>
             <button
               type="button"
@@ -192,7 +192,7 @@ export default function LogoTrack({
               aria-label="Scroll partners forward"
               className="flex h-11 w-11 items-center justify-center rounded-full border border-white/15 text-slate-200 transition hover:border-[#7cc4ff]/50 hover:text-white disabled:cursor-default disabled:opacity-30 sm:h-9 sm:w-9"
             >
-              <span aria-hidden="true" className="dir-arrow text-lg leading-none">→</span>
+              <span aria-hidden="true" className="dir-arrow text-lg leading-none"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="inline-block align-[-1px]"><path d="M5 12h14" /><path d="m12 5 7 7-7 7" /></svg></span>
             </button>
           </div>
         </div>

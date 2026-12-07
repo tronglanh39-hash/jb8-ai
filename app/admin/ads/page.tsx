@@ -400,14 +400,14 @@ export default function AdminAdsPage() {
             <span className="block text-sm font-medium text-white">{t.popupTitle}</span>
             <span className="block text-xs text-zinc-400">{t.popupDesc}</span>
           </span>
-          <span className="text-[#7cc4ff]">{t.enterLink}</span>
+          <span className="text-[#7cc4ff]">{t.enterLink}{" "}<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="inline-block align-[-1px]"><path d="M5 12h14" /><path d="m12 5 7 7-7 7" /></svg></span>
         </Link>
         <Link href="/admin/leaderboard" className="flex items-center justify-between rounded-2xl border border-white/10 bg-[#0d1428] px-4 py-3 transition-colors hover:border-[#7C5CFF]/50">
           <span>
             <span className="block text-sm font-medium text-white">{t.leaderboardTitle}</span>
             <span className="block text-xs text-zinc-400">{t.leaderboardDesc}</span>
           </span>
-          <span className="text-[#7cc4ff]">{t.enterLink}</span>
+          <span className="text-[#7cc4ff]">{t.enterLink}{" "}<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="inline-block align-[-1px]"><path d="M5 12h14" /><path d="m12 5 7 7-7 7" /></svg></span>
         </Link>
       </div>
 
@@ -488,7 +488,7 @@ export default function AdminAdsPage() {
                   <span key="op" className="flex flex-wrap gap-2">
                     <Btn kind="subtle" className="whitespace-nowrap" onClick={() => { setAdvForm({ name: a.name, contact_name: a.contact_name, contact_email: a.contact_email, contact_im: a.contact_im, status: a.status, notes: a.notes }); setAdvEdit(a.id); setShowAdvForm(true); }}>{t.edit}</Btn>
                     <Btn kind="subtle" onClick={() => loadAdvReport(a.id)}>{t.advReportBtn}</Btn>
-                    <Btn kind="subtle" onClick={() => guard(() => { setCrQ(a.name); setPage(1); setTab("creatives"); })}>{t.advViewCreatives}</Btn>
+                    <Btn kind="subtle" onClick={() => guard(() => { setCrQ(a.name); setPage(1); setTab("creatives"); })}>{t.advViewCreatives}{" "}<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="inline-block align-[-1px]"><path d="M5 12h14" /><path d="m12 5 7 7-7 7" /></svg></Btn>
                     {a.status === "suspended" ? (
                       <Btn kind="subtle" onClick={() => setAdvConfirm({ id: a.id, title: t.advResumeTitle(a.name), desc: t.advResumeDesc, label: t.advResumeLabel, action: "status", payload: { status: "active" } })}>{t.advResumeBtn}</Btn>
                     ) : (
@@ -686,7 +686,7 @@ export default function AdminAdsPage() {
                   <span key="n" className="font-medium">{c.name}</span>, c.slot_code || c.slot_id, c.creative_title || "—",
                   <StatusPill key="st" text={c.status} />,
                   <span key="d" className="text-xs text-zinc-400">
-                    {(c.starts_at ? c.starts_at.slice(0, 10) : t.campScheduleUnlimited) + " → " + (c.ends_at ? c.ends_at.slice(0, 10) : t.campScheduleUnlimited)}
+                    {(c.starts_at ? c.starts_at.slice(0, 10) : t.campScheduleUnlimited) + " – " + (c.ends_at ? c.ends_at.slice(0, 10) : t.campScheduleUnlimited)}
                   </span>,
                   <span key="cap" className="text-xs text-zinc-400">
                     {t.campCapLine(c.freq_cap_per_day === null || c.freq_cap_per_day === undefined ? t.campUnset : t.campFreqPerDay(c.freq_cap_per_day), c.max_impressions === null || c.max_impressions === undefined ? t.campUnlimited : String(c.max_impressions), c.max_clicks === null || c.max_clicks === undefined ? t.campUnlimited : String(c.max_clicks))}
@@ -780,7 +780,7 @@ export default function AdminAdsPage() {
                   String(a.impressions),
                   String(a.clicks),
                   a.impressions > 0 ? `${((a.clicks / a.impressions) * 100).toFixed(2)}%` : t.noData,
-                  <Btn key="op" kind="subtle" onClick={() => guard(() => { setTab("advertisers"); loadAdvReport(a.id); })}>{t.advReportBtn} →</Btn>,
+                  <Btn key="op" kind="subtle" onClick={() => guard(() => { setTab("advertisers"); loadAdvReport(a.id); })}>{t.advReportBtn}{" "}<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="inline-block align-[-1px]"><path d="M5 12h14" /><path d="m12 5 7 7-7 7" /></svg></Btn>,
                 ])}
               />
             ) : <EmptyState title={t.reportByAdvEmptyTitle} desc={t.reportByAdvEmptyDesc} />}
@@ -805,9 +805,9 @@ export default function AdminAdsPage() {
           desc={t.scheduleDesc}
           actions={
             <span className="flex flex-wrap gap-2">
-              <Btn kind="subtle" onClick={() => shiftMonth(-1)}>{t.schedulePrevMonth}</Btn>
+              <Btn kind="subtle" onClick={() => shiftMonth(-1)}>{<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="inline-block align-[-1px]"><path d="M19 12H5" /><path d="m12 19-7-7 7-7" /></svg>}{" "}{t.schedulePrevMonth}</Btn>
               <Btn kind="subtle" onClick={() => { const n = new Date(); setCalMonth({ y: n.getFullYear(), m: n.getMonth() }); }}>{t.scheduleThisMonth}</Btn>
-              <Btn kind="subtle" onClick={() => shiftMonth(1)}>{t.scheduleNextMonth}</Btn>
+              <Btn kind="subtle" onClick={() => shiftMonth(1)}>{t.scheduleNextMonth}{" "}<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="inline-block align-[-1px]"><path d="M5 12h14" /><path d="m12 5 7 7-7 7" /></svg></Btn>
             </span>
           }
         >
@@ -854,7 +854,7 @@ export default function AdminAdsPage() {
                     <span className="font-medium">{c.name}</span>
                     <StatusPill text={c.status} />
                     <span className="text-xs text-zinc-500">
-                      {(c.starts_at ? c.starts_at.slice(0, 16).replace("T", " ") : t.scheduleStartsUnlimited) + " → " + (c.ends_at ? c.ends_at.slice(0, 16).replace("T", " ") : t.scheduleEndsUnlimited)}
+                      {(c.starts_at ? c.starts_at.slice(0, 16).replace("T", " ") : t.scheduleStartsUnlimited) + " – " + (c.ends_at ? c.ends_at.slice(0, 16).replace("T", " ") : t.scheduleEndsUnlimited)}
                     </span>
                   </li>
                 ))}

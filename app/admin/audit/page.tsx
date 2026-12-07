@@ -93,7 +93,7 @@ export default function AdminAuditPage() {
         desc={t.matrixDesc(matrixSource === "db" ? t.matrixSourceDb : t.matrixSourceCode)}
         actions={
           <Link href="/admin/roles">
-            <Btn kind="subtle">{t.editRoles}</Btn>
+            <Btn kind="subtle">{t.editRoles}{" "}<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="inline-block align-[-1px]"><path d="M5 12h14" /><path d="m12 5 7 7-7 7" /></svg></Btn>
           </Link>
         }
       >

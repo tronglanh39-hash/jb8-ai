@@ -101,7 +101,7 @@ export default async function LoginPage({
   // 键 login_intro / login_or_divider / login_no_merge_note / login_back_home），
   // 无行时走字典 login 组。
   const intro = ov("auth", "login_intro", t(dict, "login.intro", "Sign in or sign up with email, or use one of the options below."));
-  const noMergeNote = ov("auth", "login_no_merge_note", t(dict, "login.noMergeNote", "Google and Telegram accounts are not merged automatically. To link them to the same user center account, sign in and confirm the link under “User Center → Account security”."));
+  const noMergeNote = ov("auth", "login_no_merge_note", t(dict, "login.noMergeNote", "Google and Telegram accounts are not merged automatically. To link them to the same user center account, sign in and confirm the link under “User Center › Account security”."));
   const backHome = ov("auth", "login_back_home", t(dict, "login.backHome", "Back to home"));
   // OAuth 按钮可用性只读服务端环境变量与回调就绪门（见 lib/oauth-providers.ts），
   // 不向浏览器暴露任何密钥；回调未接通时入口下线，只显示“暂不可用”。
@@ -122,7 +122,7 @@ export default async function LoginPage({
         <p className="mt-6 text-xs leading-relaxed text-slate-500">{noMergeNote}</p>
         <p className="mt-4 text-xs">
           <Link href={`/${locale}`} className="inline-block py-2 text-[#7cc4ff] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7cc4ff]">
-            <span className="dir-arrow" aria-hidden="true">←</span> {backHome}
+            <span className="dir-arrow" aria-hidden="true">{<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="inline-block align-[-1px]"><path d="M19 12H5" /><path d="m12 19-7-7 7-7" /></svg>}</span> {backHome}
           </Link>
         </p>
       </div>

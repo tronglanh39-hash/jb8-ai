@@ -92,7 +92,7 @@ describe("后台双语词典 wave ③ B 批（users：app/admin/users/page.tsx�
     expect(zh.pageTitle).toBe("用户与登录");
     expect(zh.tabAdmin).toBe("管理员账号");
     expect(zh.addAdminBtn).toBe("+ 新增管理员");
-    expect(zh.formInitPassword).toBe("初始密码（≥8 位，含字母数字）");
+    expect(zh.formInitPassword).toBe("初始密码（至少 8 位，含字母数字）");
     expect(zh.emptyAdminsDesc).toBe("当前账号无权查看（仅超级管理员），或尚未创建管理员账号。");
     expect(zh.loginConfigDesc).toBe("实时读服务端环境变量（只判断是否配置，不展示密钥值）；密钥由用户在服务端环境变量里配置。");
     expect(zh.footerNote).toBe("密钥只放服务端环境变量，绝不写入前端代码或提交到仓库。");

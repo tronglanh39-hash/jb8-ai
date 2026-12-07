@@ -490,7 +490,7 @@
     "title": "Log in to JB8.ai",
     "backHome": "Back to home",
     "intro": "Sign in or sign up with email, or use one of the options below.",
-    "noMergeNote": "Google and Telegram accounts are not merged automatically. To link them to the same user center account, sign in and confirm the link under “User Center → Account security”.",
+    "noMergeNote": "Google and Telegram accounts are not merged automatically. To link them to the same user center account, sign in and confirm the link under “User Center › Account security”.",
     "orDivider": "Or use one of the following",
     "registerTitle": "Register for JB8.ai",
     "oauthNotConfigured": "Not configured"
@@ -1139,7 +1139,7 @@
     "disclosureAdult": "18+. This feature is for adults only; minors must not visit the linked websites. Please follow the laws and regulations of your jurisdiction.",
     "disclosureInfo": "This article is a news roundup, not investment advice. Cryptocurrency prices are highly volatile — please verify the latest prices and sources yourself.",
     "affiliateDisclosure": "Brand links in this article are currently public official links; they may later be replaced with promotional links. Visiting a brand through these links may earn JB8.ai a commission, at no extra cost to you and without affecting this article's conclusions. Please check the official website for current offers.",
-    "viewPlatformDetails": "View {name} platform details →"
+    "viewPlatformDetails": "View {name} platform details"
   },
   "announcements": {
     "title": "Platform announcements",

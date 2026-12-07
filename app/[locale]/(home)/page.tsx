@@ -391,7 +391,7 @@ export default async function HomePage({
           ),
         )}{" "}
         <Link href={`/${locale}/explorer`} className="text-[#7cc4ff] underline underline-offset-2 hover:underline">
-          {ov("home", "explorer_entry", t(dict, "nav.explorer", "Explorer"))} →
+          {ov("home", "explorer_entry", t(dict, "nav.explorer", "Explorer"))}{" "}<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="inline-block align-[-1px]"><path d="M5 12h14" /><path d="m12 5 7 7-7 7" /></svg>
         </Link>
       </p>
       {/* H5 / 桌面通用入口（B 组 2026-11-25）：此前首页除顶部导航外，页面内
@@ -425,7 +425,7 @@ export default async function HomePage({
             aria-hidden="true"
             className="dir-arrow ms-auto hidden shrink-0 text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-white sm:block"
           >
-            →
+            {<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="inline-block align-[-1px]"><path d="M5 12h14" /><path d="m12 5 7 7-7 7" /></svg>}
           </span>
         </Link>
         <Link
@@ -455,7 +455,7 @@ export default async function HomePage({
             aria-hidden="true"
             className="dir-arrow ms-auto hidden shrink-0 text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-white sm:block"
           >
-            →
+            {<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="inline-block align-[-1px]"><path d="M5 12h14" /><path d="m12 5 7 7-7 7" /></svg>}
           </span>
         </Link>
         {/* P1 E-7：首页区块链浏览器入口卡片（与 JB8 游戏 / Web3 App 并列）。 */}
@@ -484,7 +484,7 @@ export default async function HomePage({
             aria-hidden="true"
             className="dir-arrow ms-auto hidden shrink-0 text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-white sm:block"
           >
-            →
+            {<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="inline-block align-[-1px]"><path d="M5 12h14" /><path d="m12 5 7 7-7 7" /></svg>}
           </span>
         </Link>
       </div>
@@ -767,7 +767,7 @@ function OfficialSection({
           className="shrink-0 text-sm text-[#7cc4ff] hover:underline"
         >
           {t(dict, "common.viewAll", "View all")}
-          <span className="dir-arrow" aria-hidden="true"> →</span>
+          <span className="dir-arrow" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="inline-block align-[-1px]"><path d="M5 12h14" /><path d="m12 5 7 7-7 7" /></svg></span>
         </Link>
       </div>
       {staticArticles.length > 0 || staticPosts.length > 0 ? (
@@ -847,7 +847,7 @@ function OfficialSection({
             className="text-[#7cc4ff] hover:underline"
           >
             {t(dict, "home.viewAllArticles", "View all articles")}
-            <span className="dir-arrow" aria-hidden="true"> →</span>
+            <span className="dir-arrow" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="inline-block align-[-1px]"><path d="M5 12h14" /><path d="m12 5 7 7-7 7" /></svg></span>
           </Link>
         </p>
       ) : null}

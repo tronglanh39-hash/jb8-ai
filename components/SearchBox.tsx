@@ -147,7 +147,7 @@ export default function SearchBox({
           href={`/${locale}/search?q=${encodeURIComponent(value.trim())}`}
           className="text-[#7cc4ff] hover:underline"
         >
-          {siteSearchLabel} <span aria-hidden="true">→</span>
+          {siteSearchLabel} <span aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="inline-block align-[-1px]"><path d="M5 12h14" /><path d="m12 5 7 7-7 7" /></svg></span>
         </Link>
       </p>
     </div>

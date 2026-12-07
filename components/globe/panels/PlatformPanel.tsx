@@ -48,7 +48,7 @@ export default function PlatformPanel({ locale, platform, onClose, t }: Platform
           aria-label={t("close", "关闭")}
           className="shrink-0 rounded-full border border-white/10 px-2 py-1 text-xs text-white/60 hover:border-white/30 hover:text-white"
         >
-          ✕
+          {<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="inline-block align-[-1px]"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg>}
         </button>
       </div>
 
@@ -100,7 +100,7 @@ export default function PlatformPanel({ locale, platform, onClose, t }: Platform
             rel="noopener noreferrer"
             className="text-center text-xs text-white/45 underline-offset-2 hover:text-white/70 hover:underline"
           >
-            {t("officialSite", "官网")} ↗
+            {t("officialSite", "官网")}{" "}<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="inline-block align-[-1px]"><path d="M15 3h6v6" /><path d="M10 14 21 3" /><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /></svg>
           </a>
         ) : null}
       </div>

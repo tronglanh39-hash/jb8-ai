@@ -116,7 +116,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   const expiresAt = body.expires_at === undefined ? undefined : (asStr(body.expires_at) || null);
   if (expiresAt !== undefined && !isValidExpiryDate(expiresAt)) return fail("VALIDATION", "expires_at 须为 YYYY-MM-DD 有效日期，留空表示不过期", 400);
   const sortOrder = body.sort_order === undefined ? 0 : asInt(body.sort_order, 0);
-  if (sortOrder < 0) return fail("VALIDATION", "sort_order 须为 ≥ 0 的整数", 400);
+  if (sortOrder < 0) return fail("VALIDATION", "sort_order 须为 >= 0 的整数", 400);
   const now = nowIso();
   let before: Record<string, unknown> | null;
   try {

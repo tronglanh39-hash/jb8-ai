@@ -490,7 +490,7 @@
     "title": "Iniciar sesión en JB8.ai",
     "backHome": "Volver al inicio",
     "intro": "Inicia sesión o regístrate con tu correo, o usa una de las opciones siguientes.",
-    "noMergeNote": "Las cuentas de Google y Telegram no se fusionan automáticamente. Para vincularlas a la misma cuenta del centro de usuario, inicia sesión y confirma la vinculación en «Centro de usuario → Seguridad de la cuenta».",
+    "noMergeNote": "Las cuentas de Google y Telegram no se fusionan automáticamente. Para vincularlas a la misma cuenta del centro de usuario, inicia sesión y confirma la vinculación en «Centro de usuario › Seguridad de la cuenta».",
     "orDivider": "O usa una de las siguientes opciones",
     "registerTitle": "Registrarse en JB8.ai",
     "oauthNotConfigured": "No configurado"
@@ -1139,7 +1139,7 @@
     "disclosureAdult": "Solo para mayores de 18 años. Este especial es solo para adultos; los menores no deben visitar los sitios web relacionados. Respeta las leyes y normativas de tu jurisdicción.",
     "disclosureInfo": "Este artículo es un resumen de noticias, no asesoramiento de inversión. Los precios de las criptomonedas son muy volátiles; verifica por tu cuenta los precios más recientes y las fuentes.",
     "affiliateDisclosure": "Los enlaces de marca de este artículo son actualmente enlaces oficiales públicos; más adelante podrían sustituirse por enlaces promocionales. Visitar una marca a través de estos enlaces puede generar una comisión para JB8.ai, sin coste adicional para ti ni efecto sobre las conclusiones de este artículo. Consulta las ofertas vigentes en el sitio web oficial.",
-    "viewPlatformDetails": "Ver los detalles de la plataforma {name} →"
+    "viewPlatformDetails": "Ver los detalles de la plataforma {name}"
   },
   "announcements": {
     "title": "Anuncios de la plataforma",

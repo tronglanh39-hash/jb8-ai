@@ -114,7 +114,7 @@ export default async function AccountPage({
           {labels.loginRequired}
           <Link href={`/${locale}/login`} className="ml-2 font-semibold text-[#7cc4ff] underline">
             {labels.goLogin}
-            <span className="dir-arrow" aria-hidden="true"> →</span>
+            <span className="dir-arrow" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="inline-block align-[-1px]"><path d="M5 12h14" /><path d="m12 5 7 7-7 7" /></svg></span>
           </Link>
         </div>
         <div className="mt-6">

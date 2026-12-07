@@ -276,7 +276,7 @@ export function SearchInput({
   const displayPlaceholder = placeholder ?? t.searchPlaceholder;
   return (
     <div className="relative">
-      <span aria-hidden className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-zinc-500">⌕</span>
+      <span aria-hidden className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-zinc-500">{<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="inline-block align-[-1px]"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /></svg>}</span>
       <input
         type="search"
         value={value}
@@ -311,13 +311,13 @@ export function Pager({
   return (
     <div className="mt-4 flex flex-wrap items-center gap-3 text-sm text-zinc-400">
       <Btn kind="ghost" disabled={page <= 1} onClick={() => onPage(page - 1)}>
-        ← {t.prevPage}
+        {<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="inline-block align-[-1px]"><path d="M19 12H5" /><path d="m12 19-7-7 7-7" /></svg>}{" "}{t.prevPage}
       </Btn>
       <span>
         {t.pageInfo(page, safePages, total)}
       </span>
       <Btn kind="ghost" disabled={page >= safePages} onClick={() => onPage(page + 1)}>
-        {t.nextPage} →
+        {t.nextPage}{" "}<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="inline-block align-[-1px]"><path d="M5 12h14" /><path d="m12 5 7 7-7 7" /></svg>
       </Btn>
     </div>
   );

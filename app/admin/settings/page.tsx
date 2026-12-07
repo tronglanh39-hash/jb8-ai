@@ -482,11 +482,11 @@ export default function AdminSettingsPage() {
       <PageHead title={t.title} intro={t.intro} />
       <div className="mt-5 grid items-start gap-3 sm:grid-cols-3">
         <Link href="/admin/content" className="rounded-2xl border border-white/10 bg-[#0d1428] px-4 py-3 transition-colors hover:border-[#7C5CFF]/50">
-          <span className="block text-sm font-medium text-white">{t.brandCardTitle}</span>
+          <span className="block text-sm font-medium text-white">{t.brandCardTitle}{" "}<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="inline-block align-[-1px]"><path d="M5 12h14" /><path d="m12 5 7 7-7 7" /></svg></span>
           <span className="block text-xs text-zinc-400">{t.brandCardDesc}</span>
         </Link>
         <Link href="/admin/audit" className="rounded-2xl border border-white/10 bg-[#0d1428] px-4 py-3 transition-colors hover:border-[#7C5CFF]/50">
-          <span className="block text-sm font-medium text-white">{t.auditCardTitle}</span>
+          <span className="block text-sm font-medium text-white">{t.auditCardTitle}{" "}<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="inline-block align-[-1px]"><path d="M5 12h14" /><path d="m12 5 7 7-7 7" /></svg></span>
           <span className="block text-xs text-zinc-400">{t.auditCardDesc}</span>
         </Link>
         <div className="rounded-2xl border border-white/10 bg-[#0d1428] px-4 py-3">

@@ -188,7 +188,7 @@ export default function Top5CasinosArticle({
               <figcaption className="px-4 pt-3 text-xs leading-5 text-slate-400">
                 {sponsor.caption}{" "}
                 <a href={sponsor.source_url} target="_blank" rel="noopener noreferrer" className="text-[#7cc4ff] hover:underline">
-                  {ui.readMore} ↗
+                  {ui.readMore}{" "}<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="inline-block align-[-1px]"><path d="M15 3h6v6" /><path d="M10 14 21 3" /><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /></svg>
                 </a>
               </figcaption>
               {/* 无官网链接时整个按钮不渲染：不留灰掉的死按钮，不留任何备注。 */}
@@ -200,7 +200,7 @@ export default function Top5CasinosArticle({
                     rel="noopener noreferrer"
                     className="btn-primary"
                   >
-                    {ui.officialSite}：{TOP5_BRAND_NAMES[brand.key]} ↗
+                    {ui.officialSite}：{TOP5_BRAND_NAMES[brand.key]}{" "}<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="inline-block align-[-1px]"><path d="M15 3h6v6" /><path d="M10 14 21 3" /><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /></svg>
                   </a>
                 </div>
               ) : null}
@@ -214,7 +214,7 @@ export default function Top5CasinosArticle({
                   rel="noopener noreferrer"
                   className="btn-primary"
                 >
-                  {ui.officialSite}：{TOP5_BRAND_NAMES[brand.key]} ↗
+                  {ui.officialSite}：{TOP5_BRAND_NAMES[brand.key]}{" "}<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="inline-block align-[-1px]"><path d="M15 3h6v6" /><path d="M10 14 21 3" /><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /></svg>
                 </a>
               </p>
             ) : null

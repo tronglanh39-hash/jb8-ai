@@ -66,7 +66,7 @@ export default function AdminSetupPage() {
         <h2 className="text-2xl font-bold">{t.closedTitle}</h2>
         <p className="mt-2 text-sm text-zinc-400">{t.closedDesc}</p>
         <p className="mt-4 text-sm">
-          <Link href="/admin/login" className="text-sky-400 underline">{t.goLogin}</Link>
+          <Link href="/admin/login" className="text-sky-400 underline">{t.goLogin}{" "}<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="inline-block align-[-1px]"><path d="M5 12h14" /><path d="m12 5 7 7-7 7" /></svg></Link>
         </p>
       </div>
     );

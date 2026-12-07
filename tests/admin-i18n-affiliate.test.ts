@@ -78,7 +78,7 @@ describe("后台双语词典 wave ⑤ J 批（affiliate：app/admin/affiliate/pa
     const zh = ADMIN_I18N.zh.affiliate;
     expect(zh.title).toBe("Affiliate");
     expect(zh.intro).toBe(
-      "推广事件只读列表：点击经 /api/affiliate/click 跳转并生成 click_id；转化仅合作方回传时记录，点击量 ≠ 转化，绝不伪造佣金收入。",
+      "推广事件只读列表：点击经 /api/affiliate/click 跳转并生成 click_id；转化仅合作方回传时记录，点击量不等于转化，绝不伪造佣金收入。",
     );
     expect(zh.loadFailed).toBe("加载失败");
     expect(zh.eventTypeLabels).toEqual({ click: "点击", register: "注册", conversion: "转化" });
@@ -94,7 +94,7 @@ describe("后台双语词典 wave ⑤ J 批（affiliate：app/admin/affiliate/pa
     expect(zh.reasonPlaceholder).toBe("如：合作方报表确认已到账");
     expect(zh.warnTitle).toBe("转化仅合作方回传时记录");
     expect(zh.warnBody).toBe(
-      "点击量 ≠ 转化。真实注册 / 充值 / 佣金只有在合作方回传或提供报表时才记入；未回传前转化一律显示为“—”，绝不伪造佣金收入。推广链接在“平台管理”中按平台编辑。",
+      "点击量不等于转化。真实注册 / 充值 / 佣金只有在合作方回传或提供报表时才记入；未回传前转化一律显示为“—”，绝不伪造佣金收入。推广链接在“平台管理”中按平台编辑。",
     );
     expect(zh.markedDone("ck_1", "binance", "点击", "确认")).toBe(
       "ck_1（binance 点击）已标记为「确认」，原因已记入审计日志。",

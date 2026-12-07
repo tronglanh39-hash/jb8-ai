@@ -281,7 +281,7 @@ export default function RankingList({
           onClick={() => void refresh()}
           className="text-xs text-slate-400 underline underline-offset-2 hover:text-slate-200"
         >
-          {loading ? "…" : "↻"}
+          {loading ? "…" : <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="inline-block align-[-1px]"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" /><path d="M21 3v5h-5" /><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" /><path d="M8 16H3v5" /></svg>}
         </button>
       </form>
       {dimLoading ? <p className="mt-3 text-xs text-slate-400">…</p> : null}
@@ -353,7 +353,7 @@ export default function RankingList({
             onClick={() => setPage((p) => Math.max(1, p - 1))}
             className="inline-flex min-h-9 items-center rounded-full border border-white/15 px-3 py-1.5 text-xs text-slate-300 hover:border-white/30 disabled:opacity-40"
           >
-            ← {labels.prevPage}
+            {<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="inline-block align-[-1px]"><path d="M19 12H5" /><path d="m12 19-7-7 7-7" /></svg>}{" "}{labels.prevPage}
           </button>
           <span className="text-xs text-slate-400">
             {labels.pageOf.replace("{page}", String(pageSafe)).replace("{pages}", String(pages))}
@@ -364,7 +364,7 @@ export default function RankingList({
             onClick={() => setPage((p) => Math.min(pages, p + 1))}
             className="inline-flex min-h-9 items-center rounded-full border border-white/15 px-3 py-1.5 text-xs text-slate-300 hover:border-white/30 disabled:opacity-40"
           >
-            {labels.nextPage} →
+            {labels.nextPage}{" "}<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="inline-block align-[-1px]"><path d="M5 12h14" /><path d="m12 5 7 7-7 7" /></svg>
           </button>
         </div>
       ) : null}

@@ -139,7 +139,7 @@ export default function AdminSeoPage() {
           <Table
             headers={[t.main.colObject, t.main.colField, t.main.colLocales, t.main.colSourceText, t.main.colTranslatedText, t.main.colStatus, t.main.colTime, t.main.colActions]}
             rows={jobs.items.map((j) => [
-              `${j.entity} / ${j.entity_id}`, j.field, `${j.source_locale} → ${j.target_locale}`,
+              `${j.entity} / ${j.entity_id}`, j.field, `${j.source_locale} › ${j.target_locale}`,
               j.source_text.slice(0, 40), j.translated_text ? j.translated_text.slice(0, 40) : "—",
               <StatusPill key="s" text={j.status} />, j.created_at.slice(0, 19).replace("T", " "),
               j.status === "failed" ? (
@@ -193,7 +193,7 @@ export default function AdminSeoPage() {
             <a key={c.href} href={c.href} className="rounded-2xl border border-line bg-surface p-4 transition-colors hover:border-line-strong">
               <span className="block text-base font-semibold text-text">{t.main.moduleTitles[c.key]}</span>
               <span className="mt-1 block text-sm text-text-dim">{t.main.moduleDescs[c.key]}</span>
-              <span className="mt-2 block text-sm text-brand">{t.main.enter}</span>
+              <span className="mt-2 block text-sm text-brand">{t.main.enter}{" "}<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="inline-block align-[-1px]"><path d="M5 12h14" /><path d="m12 5 7 7-7 7" /></svg></span>
             </a>
           ))}
         </div>
@@ -202,11 +202,11 @@ export default function AdminSeoPage() {
         <div className="flex flex-wrap gap-2 bg-[#111a30] p-4">
           {LOCALES.map((l) => (
             <a key={l} href={`/${l}`} target="_blank" rel="noreferrer" className="rounded-lg border border-white/10 bg-[#0d1428] px-3 py-1.5 text-sm text-[#7cc4ff] hover:border-[#7C5CFF]/50">
-              /{l} ↗
+              /{l}{" "}<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="inline-block align-[-1px]"><path d="M15 3h6v6" /><path d="M10 14 21 3" /><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /></svg>
             </a>
           ))}
-          <a href="/sitemap.xml" target="_blank" rel="noreferrer" className="rounded-lg border border-white/10 bg-[#0d1428] px-3 py-1.5 text-sm text-[#7cc4ff] hover:border-[#7C5CFF]/50">/sitemap.xml ↗</a>
-          <a href="/robots.txt" target="_blank" rel="noreferrer" className="rounded-lg border border-white/10 bg-[#0d1428] px-3 py-1.5 text-sm text-[#7cc4ff] hover:border-[#7C5CFF]/50">/robots.txt ↗</a>
+          <a href="/sitemap.xml" target="_blank" rel="noreferrer" className="rounded-lg border border-white/10 bg-[#0d1428] px-3 py-1.5 text-sm text-[#7cc4ff] hover:border-[#7C5CFF]/50">/sitemap.xml{" "}<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="inline-block align-[-1px]"><path d="M15 3h6v6" /><path d="M10 14 21 3" /><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /></svg></a>
+          <a href="/robots.txt" target="_blank" rel="noreferrer" className="rounded-lg border border-white/10 bg-[#0d1428] px-3 py-1.5 text-sm text-[#7cc4ff] hover:border-[#7C5CFF]/50">/robots.txt{" "}<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="inline-block align-[-1px]"><path d="M15 3h6v6" /><path d="M10 14 21 3" /><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /></svg></a>
         </div>
       </Section>
       {/* 回退规则说明独立成段展示，不再挤在卡片内被截断。 */}

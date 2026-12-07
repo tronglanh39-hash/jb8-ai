@@ -65,7 +65,7 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string; s
   }
   if (body.sort_order !== undefined) {
     const v = asInt(body.sort_order, 0);
-    if (v < 0) return fail("VALIDATION", "sort_order 须为 ≥ 0 的整数", 400);
+    if (v < 0) return fail("VALIDATION", "sort_order 须为 >= 0 的整数", 400);
     patch.sort_order = v;
   }
   if (body.status !== undefined) {

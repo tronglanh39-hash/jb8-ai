@@ -681,7 +681,7 @@ function LayoutsTab({ run, setOk, bindTabGuard, onTabChange }: { run: <T>(fn: ()
                   unknownIds.includes(id) ? "border-amber-500/50 bg-amber-500/10" : "border-white/10 bg-[#050914]"
                 }`}
               >
-                <span className="flex h-7 w-7 shrink-0 cursor-grab items-center justify-center rounded-lg bg-white/[0.06] text-xs text-zinc-400" aria-label={t.dragHandleLabel} title={t.dragHandleTitle}>⠿</span>
+                <span className="flex h-7 w-7 shrink-0 cursor-grab items-center justify-center rounded-lg bg-white/[0.06] text-xs text-zinc-400" aria-label={t.dragHandleLabel} title={t.dragHandleTitle}>{<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className="inline-block align-[-1px]"><circle cx="9" cy="12" r="1.6" /><circle cx="9" cy="5" r="1.6" /><circle cx="9" cy="19" r="1.6" /><circle cx="15" cy="12" r="1.6" /><circle cx="15" cy="5" r="1.6" /><circle cx="15" cy="19" r="1.6" /></svg>}</span>
                 <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#7C5CFF]/15 text-xs font-bold text-[#b7a6ff]">{i + 1}</span>
                 <span className="min-w-0 flex-1 text-sm text-zinc-100">{labelOf(id)} <code className="text-xs text-zinc-500">{id}</code>
                   {unknownIds.includes(id) ? <span className="ml-2 rounded-md bg-amber-500/25 px-1.5 py-0.5 text-[11px] font-medium text-amber-200">{t.unknownBadge}</span> : null}

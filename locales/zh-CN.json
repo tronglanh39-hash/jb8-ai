@@ -515,7 +515,7 @@
     "title": "登录 JB8.ai",
     "backHome": "返回首页",
     "intro": "使用邮箱登录或注册，也可以选择以下方式登录。",
-    "noMergeNote": "Google 账号与 Telegram 账号不会自动合并；如需绑定同一用户中心账号，请登录后在“用户中心 → 账号安全”中主动确认绑定。",
+    "noMergeNote": "Google 账号与 Telegram 账号不会自动合并；如需绑定同一用户中心账号，请登录后在“用户中心 › 账号安全”中主动确认绑定。",
     "orDivider": "或使用以下方式",
     "registerTitle": "注册 JB8.ai",
     "oauthNotConfigured": "未配置"
@@ -1139,7 +1139,7 @@
     "disclosureAdult": "18+。本专题仅面向成年人，未成年人不得访问相关网站；请遵守所在地法律法规。",
     "disclosureInfo": "本文仅为资讯梳理，不构成投资建议。加密货币价格波动剧烈，请自行核实最新行情与来源。",
     "affiliateDisclosure": "本文品牌官网链接现为公开官方链接；后续可能更换为推广链接，通过链接访问品牌，JB8.ai 可能获得佣金，不影响你的费用与本文结论。具体优惠信息以官方网站为准。",
-    "viewPlatformDetails": "查看 {name} 平台详情 →"
+    "viewPlatformDetails": "查看 {name} 平台详情"
   },
   "announcements": {
     "title": "平台公告",

@@ -141,7 +141,7 @@ export default function AdminCmsArticlesPage() {
                     <button type="button" className="text-[#7cc4ff] hover:underline" onClick={() => void submitForReview(a.id)}>{t.submitReview}</button>
                   ) : null}
                   {a.status === "published" ? (
-                    <a href={`/zh-CN/articles/${a.slug}`} target="_blank" rel="noreferrer" className="text-[#7cc4ff] hover:underline">{t.viewFrontend}</a>
+                    <a href={`/zh-CN/articles/${a.slug}`} target="_blank" rel="noreferrer" className="text-[#7cc4ff] hover:underline">{t.viewFrontend}{" "}<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="inline-block align-[-1px]"><path d="M15 3h6v6" /><path d="M10 14 21 3" /><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /></svg></a>
                   ) : null}
                 </>
               ) : null}

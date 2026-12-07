@@ -303,11 +303,11 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
             aria-label={dict.shell.openNav}
             className="rounded-xl border border-white/10 px-3 py-1.5 text-lg text-zinc-200 hover:bg-white/5 md:hidden"
           >
-            ☰
+            {<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="inline-block align-[-1px]"><line x1="4" x2="20" y1="6" y2="6" /><line x1="4" x2="20" y1="12" y2="12" /><line x1="4" x2="20" y1="18" y2="18" /></svg>}
           </button>
           <div className="relative min-w-0 flex-1 md:max-w-md">
             <span aria-hidden className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-zinc-500">
-              ⌕
+              {<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="inline-block align-[-1px]"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /></svg>}
             </span>
             <input
               ref={searchRef}
@@ -451,10 +451,10 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
                   </div>
                   <div className="py-1 text-sm">
                     <Link href="/" className="block px-4 py-2.5 text-zinc-200 hover:bg-white/5">
-                      {dict.shell.backToSite}
+                      {<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="inline-block align-[-1px]"><path d="M19 12H5" /><path d="m12 19-7-7 7-7" /></svg>}{" "}{dict.shell.backToSite}
                     </Link>
                     <Link href="/admin/audit" className="block px-4 py-2.5 text-zinc-200 hover:bg-white/5">
-                      {dict.shell.viewAuditLog}
+                      {dict.shell.viewAuditLog}{" "}<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="inline-block align-[-1px]"><path d="M5 12h14" /><path d="m12 5 7 7-7 7" /></svg>
                     </Link>
                     <button onClick={logout} className="block w-full px-4 py-2.5 text-left text-red-300 hover:bg-white/5">
                       {dict.shell.logout}

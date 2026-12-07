@@ -124,7 +124,7 @@ export default function CountryPanel({
           aria-label={t("close", "关闭")}
           className="shrink-0 rounded-full border border-white/10 px-2 py-1 text-xs text-white/60 hover:border-white/30 hover:text-white"
         >
-          ✕
+          {<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="inline-block align-[-1px]"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg>}
         </button>
       </div>
 

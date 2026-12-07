@@ -114,7 +114,7 @@ export function analyzeAddressRisks(info: AddressInfo20): AddressRisk | null {
     });
   }
   if (dustTxs.length >= 3 && dustSenders.length >= 2) {
-    signals.push({ key: "dust", detail: `${dustTxs.length}× ≤0.000001 ${info.symbol} / ${dustSenders.length} senders` });
+    signals.push({ key: "dust", detail: `${dustTxs.length}× <=0.000001 ${info.symbol} / ${dustSenders.length} senders` });
   }
   if (hasSimilarSenders) {
     signals.push({ key: "similarSenders", detail: `${dustSenders.length} senders` });

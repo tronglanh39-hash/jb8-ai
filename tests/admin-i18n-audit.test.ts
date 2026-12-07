@@ -93,7 +93,7 @@ describe("后台双语词典 wave ⑤ 第 3 批 N 组（audit：app/admin/audit/
     expect(zh.matrixTitle).toBe("角色权限矩阵");
     expect(zh.matrixSourceDb).toBe("数据库（迁移 068）");
     expect(zh.matrixSourceCode).toBe("代码默认值");
-    expect(zh.editRoles).toBe("去编辑角色权限 →");
+    expect(zh.editRoles).toBe("去编辑角色权限");
     expect(zh.searchLabel).toBe("搜索（动作/操作人/对象）");
     expect(zh.entityLabel).toBe("对象类型");
     expect(zh.allEntities).toBe("全部");

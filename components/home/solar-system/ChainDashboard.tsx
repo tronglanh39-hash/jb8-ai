@@ -245,7 +245,7 @@ export default function ChainDashboard({ chain, chains, dict, onBack, onSwitch }
           onClick={onBack}
           className="rounded-full border border-white/15 px-3 py-1.5 text-xs font-medium text-white/80 transition-colors hover:border-violet-400/60 hover:text-white"
         >
-          ← {t("backToOrbit", "Back to orbit")}
+          {<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="inline-block align-[-1px]"><path d="M19 12H5" /><path d="m12 19-7-7 7-7" /></svg>}{" "}{t("backToOrbit", "Back to orbit")}
         </button>
         {/* 身份行：logo + 链名全名 + ticker，全宽（~220px），最长链名
             “BNB Smart Chain”+ ticker 约 143px 亦有余量；truncate 仅作
@@ -453,7 +453,7 @@ export default function ChainDashboard({ chain, chains, dict, onBack, onSwitch }
                 <span className="font-mono text-[12px] text-violet-300">{shortHash(tx.hash)}</span>
                 <span className="min-w-0">
                   <span className="block truncate font-mono text-[11px] text-white/45">
-                    {shortHash(tx.from)} → {shortHash(tx.to)}
+                    {shortHash(tx.from)}{" "}<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="inline-block align-[-1px]"><path d="M5 12h14" /><path d="m12 5 7 7-7 7" /></svg>{" "}{shortHash(tx.to)}
                   </span>
                   <span className="block text-[11px] text-white/40">{tx.ageMin}m</span>
                 </span>

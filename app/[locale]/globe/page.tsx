@@ -68,7 +68,7 @@ export default async function GlobePage({
       )}
       <p className="mt-2 text-center text-xs text-white/40">
         <Link href={`/${locale}`} className="text-[#7cc4ff] hover:underline">
-          ← JB8.ai
+          {<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="inline-block align-[-1px]"><path d="M19 12H5" /><path d="m12 19-7-7 7-7" /></svg>}{" "}JB8.ai
         </Link>
       </p>
     </div>

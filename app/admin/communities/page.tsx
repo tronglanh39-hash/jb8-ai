@@ -358,7 +358,7 @@ export default function AdminCommunitiesPage() {
                       </Btn>
                       {d.url.trim() && isHttpUrl(d.url) ? (
                         <a href={d.url.trim()} target="_blank" rel="noopener noreferrer" className="text-xs text-[#7cc4ff] hover:underline">
-                          {t.openNewTab}
+                          {t.openNewTab}{" "}<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="inline-block align-[-1px]"><path d="M15 3h6v6" /><path d="M10 14 21 3" /><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /></svg>
                         </a>
                       ) : null}
                       {tm ? <span className={`text-xs ${tm.ok ? "text-emerald-400" : "text-amber-400"}`}>{tm.text}</span> : null}
@@ -435,7 +435,7 @@ export default function AdminCommunitiesPage() {
         desc={t.logDesc}
         actions={
           <Link href="/admin/audit" className="text-sm text-[#7cc4ff] hover:underline">
-            {t.viewAuditLog}
+            {t.viewAuditLog}{" "}<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="inline-block align-[-1px]"><path d="M5 12h14" /><path d="m12 5 7 7-7 7" /></svg>
           </Link>
         }
       >

@@ -241,7 +241,7 @@ export default function ImageUploader({
                 onClick={() => void remove(src)}
                 className="absolute right-1 top-1 flex min-h-8 min-w-8 items-center justify-center rounded-full bg-black/60 px-1.5 py-0.5 text-xs text-white hover:bg-black/80 focus-visible:outline-2 focus-visible:outline-[#7cc4ff]"
               >
-                ✕
+                {<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="inline-block align-[-1px]"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg>}
               </button>
             </div>
           ))}

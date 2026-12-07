@@ -178,7 +178,7 @@ export default function AdminLoginPage() {
             className="text-[#7cc4ff] underline"
             onClick={() => { setUseRecovery(!useRecovery); setCode(""); setErr(""); }}
           >
-            {useRecovery ? t.mfaUseCode : t.mfaUseRecovery}
+            {useRecovery ? (<>{<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="inline-block align-[-1px]"><path d="M19 12H5" /><path d="m12 19-7-7 7-7" /></svg>}{" "}{t.mfaUseCode}</>) : t.mfaUseRecovery}
           </button>
           {" · "}
           <button
@@ -218,7 +218,7 @@ export default function AdminLoginPage() {
         </p>
       ) : null}
       <p className="mt-4 text-sm text-zinc-500">
-        <Link href="/" className="text-[#7cc4ff] underline">{t.backToSite}</Link>
+        <Link href="/" className="text-[#7cc4ff] underline">{<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="inline-block align-[-1px]"><path d="M19 12H5" /><path d="m12 19-7-7 7-7" /></svg>}{" "}{t.backToSite}</Link>
       </p>
     </div>
   );

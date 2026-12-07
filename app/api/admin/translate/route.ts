@@ -65,13 +65,13 @@ export async function POST(request: Request) {
       source_text?: unknown;
     };
   if (typeof entity !== "string" || entity.trim() === "" || entity.length > 64) {
-    return fail("ERROR", "entity 不能为空（≤64 字符）" , 400);
+    return fail("ERROR", "entity 不能为空（不超过 64 字符）" , 400);
   }
   if (typeof entity_id !== "string" || entity_id.trim() === "") {
     return fail("ERROR", "entity_id 不能为空" , 400);
   }
   if (typeof field !== "string" || field.trim() === "" || field.length > 64) {
-    return fail("ERROR", "field 不能为空（≤64 字符）" , 400);
+    return fail("ERROR", "field 不能为空（不超过 64 字符）" , 400);
   }
   if (typeof source_locale !== "string" || !isSupportedTranslationLocale(source_locale)) {
     return fail("ERROR", "source_locale 不在支持的 9 语言内", 400);
@@ -86,7 +86,7 @@ export async function POST(request: Request) {
     return fail("ERROR", "source_text 不能为空" , 400);
   }
   if (source_text.length > 10000) {
-    return fail("ERROR", "source_text 过长（≤10000 字符）" , 400);
+    return fail("ERROR", "source_text 过长（不超过 10000 字符）" , 400);
   }
 
   const input = {

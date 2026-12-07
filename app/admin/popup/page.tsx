@@ -150,7 +150,7 @@ export default function AdminPopupPage() {
         title="弹窗广告"
         intro="只设置一条弹窗广告，或者一条都不设置；两个位置（主页中央 / 右下角）一次只显示一个，切换位置无需重新上传素材。默认首次访问延迟 5 秒弹出，每天最多 1 次；关闭后当天不再展示。"
         source="D1 · popup_ad（单条）/ popup_events（曝光=实际展示才算）"
-        actions={<button type="button" onClick={() => guard(() => router.push("/admin/ads"))} className="rounded-xl border border-white/10 px-3.5 py-2 text-sm text-zinc-200 hover:bg-white/5">返回广告系统 →</button>}
+        actions={<button type="button" onClick={() => guard(() => router.push("/admin/ads"))} className="rounded-xl border border-white/10 px-3.5 py-2 text-sm text-zinc-200 hover:bg-white/5">返回广告系统{" "}<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="inline-block align-[-1px]"><path d="M5 12h14" /><path d="m12 5 7 7-7 7" /></svg></button>}
       />
       <Err text={err} />
       <Ok text={okMsg} />

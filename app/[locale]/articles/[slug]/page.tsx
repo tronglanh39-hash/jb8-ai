@@ -382,7 +382,7 @@ export default async function ArticleDetailPage({
           </div>
           <p className="mt-2 text-xs text-slate-500">
             <Link href={`/${l}/platform/${platform.slug}`} className="text-[#7cc4ff] hover:underline">
-              {t("viewPlatformDetails", "查看 {name} 平台详情 →").replace("{name}", platform.name)}
+              {t("viewPlatformDetails", "查看 {name} 平台详情").replace("{name}", platform.name)}{" "}<span className="dir-arrow" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="inline-block align-[-1px]"><path d="M5 12h14" /><path d="m12 5 7 7-7 7" /></svg></span>
             </Link>
           </p>
         </section>
@@ -414,7 +414,7 @@ export default async function ArticleDetailPage({
             {externalSources.map((link, i) => (
               <li key={`ex-${i}`}>
                 <a href={link.url ?? "#"} target="_blank" rel="noreferrer" className="text-[#7cc4ff] hover:underline">
-                  {link.title ?? link.url} ↗
+                  {link.title ?? link.url}{" "}<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="inline-block align-[-1px]"><path d="M15 3h6v6" /><path d="M10 14 21 3" /><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /></svg>
                 </a>
               </li>
             ))}

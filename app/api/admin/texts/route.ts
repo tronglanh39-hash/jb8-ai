@@ -253,7 +253,7 @@ function validateInput(b: Record<string, unknown>): TextInput | { error: string 
   const value = typeof b.value === "string" ? b.value : "";
   const status = asStr(b.status) || "draft";
   if (!(TEXT_PAGES as readonly string[]).includes(page)) return { error: `页面不合法：${page || "（空）"}，可选 ${TEXT_PAGES.join(" / ")}` };
-  if (!isValidKey(key)) return { error: "文案键须为小写字母、数字或下划线（≤80 字符）" };
+  if (!isValidKey(key)) return { error: "文案键须为小写字母、数字或下划线（不超过 80 字符）" };
   if (!(LOCALES as readonly string[]).includes(locale)) return { error: `语言不合法：${locale || "（空）"}，可选 ${LOCALES.join(" / ")}` };
   if (value.length > 5000) return { error: "文案值不能超过 5000 字符" };
   if (status !== "draft" && status !== "published") return { error: "状态只能是 draft（草稿）或 published（已发布）" };

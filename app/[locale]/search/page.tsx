@@ -181,7 +181,7 @@ export default async function SearchPage({
                             href={`/${locale}/platform/${p.slug}`}
                             className="text-sm font-medium text-brand hover:underline"
                           >
-                            {t(dict, "viewDetails", "View details")} <span aria-hidden="true">→</span>
+                            {t(dict, "viewDetails", "View details")} <span aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="inline-block align-[-1px]"><path d="M5 12h14" /><path d="m12 5 7 7-7 7" /></svg></span>
                           </Link>
                         </div>
                       </article>

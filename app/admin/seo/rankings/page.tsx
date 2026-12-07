@@ -204,7 +204,7 @@ export default function AdminSeoRankingsPage() {
             m.engine,
             `TOP ${m.threshold}`,
             <StatusPill key={`d${i}`} text={m.direction === "enter" ? t.rankings.directionEnter : t.rankings.directionExit} tone={m.direction === "enter" ? "green" : "red"} />,
-            `${pos(m.from_position)} → ${pos(m.to_position)}`,
+            `${pos(m.from_position)} › ${pos(m.to_position)}`,
           ])}
           empty={<EmptyState title={t.rankings.emptyMovements} desc={t.rankings.emptyMovementsDesc} />}
         />

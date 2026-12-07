@@ -161,7 +161,7 @@ export default function AdminOverviewPage() {
               <p className="mt-2 text-3xl font-bold tracking-tight text-white">{card.value}</p>
               <p className="mt-2 flex items-center justify-between text-xs text-zinc-500">
                 <span>{t.cardSources[card.id]}</span>
-                <span className="text-[#7cc4ff] transition-transform group-hover:translate-x-0.5">{t.enterLink}</span>
+                <span className="text-[#7cc4ff] transition-transform group-hover:translate-x-0.5">{t.enterLink}{" "}<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="inline-block align-[-1px]"><path d="M5 12h14" /><path d="m12 5 7 7-7 7" /></svg></span>
               </p>
             </Card>
           </Link>
@@ -278,7 +278,7 @@ export default function AdminOverviewPage() {
               <span className={`text-2xl font-bold ${data.funSitesPending > 0 ? "text-[#e8b64c]" : "text-white"}`}>
                 {data.funSitesPending}
               </span>
-              <span className="rounded-xl bg-[#7C5CFF] px-3 py-1.5 text-sm font-medium text-white">{t.reviewBtn}</span>
+              <span className="rounded-xl bg-[#7C5CFF] px-3 py-1.5 text-sm font-medium text-white">{t.reviewBtn}{" "}<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="inline-block align-[-1px]"><path d="M5 12h14" /><path d="m12 5 7 7-7 7" /></svg></span>
             </Link>
           </div>
           <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -308,7 +308,7 @@ export default function AdminOverviewPage() {
         desc={t.auditSource}
         actions={
           <Link href="/admin/audit" className="text-sm text-[#7cc4ff] hover:underline">
-            {t.auditViewAll}
+            {t.auditViewAll}{" "}<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="inline-block align-[-1px]"><path d="M5 12h14" /><path d="m12 5 7 7-7 7" /></svg>
           </Link>
         }
       >

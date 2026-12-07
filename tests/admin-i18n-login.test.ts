@@ -58,7 +58,7 @@ describe("后台双语词典 wave ⑤ 第 3 批 M 组（login：app/admin/login/
     expect(zh.setupNeededPrefix).toBe("尚未创建管理员账号，请先前往");
     expect(zh.setupLink).toBe("首次建号");
     expect(zh.setupNeededSuffix).toBe("。");
-    expect(zh.backToSite).toBe("← 返回前台");
+    expect(zh.backToSite).toBe("返回前台");
     expect(zh.mfaTitle).toBe("两步验证");
     expect(zh.mfaDescMain).toBe("已启用 MFA，请输入 Authenticator App 中的 6 位验证码");
     expect(zh.mfaDescRecovery).toBe("，或使用恢复码登录。");
@@ -67,7 +67,7 @@ describe("后台双语词典 wave ⑤ 第 3 批 M 组（login：app/admin/login/
     expect(zh.mfaRecoveryLabel).toBe("恢复码（格式 XXXX-XXXXX）");
     expect(zh.mfaVerifyFailed).toBe("验证失败");
     expect(zh.mfaVerifySubmit).toBe("验证并登录");
-    expect(zh.mfaUseCode).toBe("← 改用 6 位验证码");
+    expect(zh.mfaUseCode).toBe("改用 6 位验证码");
     expect(zh.mfaUseRecovery).toBe("改用恢复码登录");
     expect(zh.mfaBackToLogin).toBe("返回重新登录");
     expect(zh.mfaTokenNote).toBe("验证 token 15 分钟内有效、仅可使用一次；恢复码使用后立即失效。");
@@ -86,14 +86,14 @@ describe("后台双语词典 wave ⑤ 第 3 批 M 组（login：app/admin/login/
     expect(en.loginSubmit).toBe("Sign in");
     expect(en.setupNeededPrefix).toBe("No admin account exists yet. Go to");
     expect(en.setupLink).toBe("First-time setup");
-    expect(en.backToSite).toBe("← Back to site");
+    expect(en.backToSite).toBe("Back to site");
     expect(en.mfaTitle).toBe("Two-Step Verification");
     expect(en.mfaDescMain).toContain("Authenticator App");
     expect(en.mfaCodeLabel).toBe("6-digit code");
     expect(en.mfaRecoveryLabel).toBe("Recovery code (format XXXX-XXXXX)");
     expect(en.mfaVerifyFailed).toBe("Verification failed");
     expect(en.mfaVerifySubmit).toBe("Verify & Sign In");
-    expect(en.mfaUseCode).toBe("← Use 6-digit code instead");
+    expect(en.mfaUseCode).toBe("Use 6-digit code instead");
     expect(en.mfaUseRecovery).toBe("Sign in with a recovery code");
     expect(en.mfaBackToLogin).toBe("Back to sign in");
     expect(en.mfaTokenNote).toContain("15 minutes");
