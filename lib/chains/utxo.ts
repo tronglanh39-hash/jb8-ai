@@ -1234,11 +1234,15 @@ export function createBlockcypherAdapter(
           throw new Error("BlockCypher 未返回区块高度");
         })(),
         (async () => {
-          const stats = await fetchJsonWithTimeout<{ data?: { blocks?: number } }>(
+          // 2026-12-08 DOGE/LTC 错字段修复：/stats 的 data.blocks 是区块
+          // 总数而非链尖高度（DOGE 实测 blocks 比 best_block_height 高约
+          // 14.2 万，LTC 高 1），必须读 best_block_height；缺失时按原有
+          // 安全行为抛错，不编造高度。
+          const stats = await fetchJsonWithTimeout<{ data?: { best_block_height?: number } }>(
             blockchairUrl(`https://api.blockchair.com/${blockchairCoin}/stats`),
             { chain: chain as never, source: "Blockchair", timeoutMs: attemptTimeoutMs },
           );
-          const n = stats.data?.blocks;
+          const n = stats.data?.best_block_height;
           if (typeof n === "number") return n;
           throw new Error("Blockchair 未返回区块高度");
         })(),
@@ -1417,11 +1421,14 @@ export function createDogechainAdapter(): ChainAdapter20 {
 
   async function getLatestHeight(): Promise<number> {
     const { timeoutMs } = await resolveEndpoints(chain);
-    const stats = await fetchJsonWithTimeout<{ data?: { blocks?: number } }>(
+    // 2026-12-08 DOGE 错字段修复：同竞速腿，/stats 的 data.blocks 不是链尖
+    // 高度（实测比 best_block_height 高约 14.2 万），改读 best_block_height；
+    // 缺失时按原有安全行为抛错，不编造高度。
+    const stats = await fetchJsonWithTimeout<{ data?: { best_block_height?: number } }>(
       blockchairUrl("https://api.blockchair.com/dogecoin/stats"),
       { chain: chain as never, source: "Blockchair", timeoutMs },
     );
-    const n = stats.data?.blocks;
+    const n = stats.data?.best_block_height;
     if (typeof n !== "number") {
       throw new ChainError("上游未返回最新区块高度", {
         code: "UPSTREAM_ERROR",

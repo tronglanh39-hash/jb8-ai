@@ -200,7 +200,8 @@ describe("首页取数模式总扇出（21 高度 + 6 区块 + 1 批报价）", 
         // REST：按 host/路径区分。
         if (url.includes("trongrid")) return jsonResponse({ block_header: { raw_data: { number: 123 } } });
         if (url.includes("tronscan")) return jsonResponse({ data: [{ number: 123 }] });
-        if (url.includes("blockchair.com/dogecoin")) return jsonResponse({ data: { blocks: 123 } });
+        // 2026-12-08 错字段修复：DOGE 链尖高度读 best_block_height（blocks 为总数）。
+        if (url.includes("blockchair.com/dogecoin")) return jsonResponse({ data: { blocks: 124, best_block_height: 123 } });
         if (url.includes("blockchair.com/bitcoin")) return jsonResponse({ data: { blocks: 900000 } });
         if (url.includes("blockchain.info")) return jsonResponse({ height: 900000 });
         if (url.includes("/blocks/tip/height")) return new Response("900000", { status: 200 });

@@ -5,7 +5,7 @@
  */
 import { describe, expect, it, vi, afterEach } from "vitest";
 import { createEvmAdapter20 } from "@/lib/chains/evm";
-import { createDogecoinAdapter, createLitecoinAdapter } from "@/lib/chains/utxo";
+import { createDogechainAdapter, createDogecoinAdapter, createLitecoinAdapter } from "@/lib/chains/utxo";
 import { tonAdapter } from "@/lib/chains/ton";
 import { xrpAdapter } from "@/lib/chains/xrp";
 
@@ -110,7 +110,9 @@ describe("LTC 复合适配器（Litecoinspace + BlockCypher）", () => {
           return jsonResponse({ height: 3222920 });
         }
         if (u.includes("api.blockchair.com/litecoin/stats")) {
-          return jsonResponse({ data: { blocks: 3222920 } });
+          // 2026-12-08 错字段修复：blocks 为区块总数（比链尖高 1），链尖
+          // 高度读 best_block_height；两值故意错开，防测试读错字段仍过。
+          return jsonResponse({ data: { blocks: 3222921, best_block_height: 3222920 } });
         }
         return new Response("{}", { status: 404 });
       }),
@@ -129,6 +131,26 @@ describe("LTC 复合适配器（Litecoinspace + BlockCypher）", () => {
 
   it("主源 500 时最新高度由 BlockCypher/Blockchair 竞速接手", async () => {
     stubLtc();
+    const h = await createLitecoinAdapter().getLatestHeight();
+    expect(h).toBe(3222920);
+  });
+
+  it("Blockchair 竞速腿读 best_block_height 而非 blocks（2026-12-08 错字段修复）", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        const u = String(url);
+        if (u.includes("litecoinspace.org")) return new Response("{}", { status: 500 });
+        if (u.includes("api.blockcypher.com/v1/ltc/main")) {
+          return new Response("{}", { status: 500 });
+        }
+        if (u.includes("api.blockchair.com/litecoin/stats")) {
+          // blocks（总数）与 best_block_height（链尖）故意错开：读错即失败。
+          return jsonResponse({ data: { blocks: 3222921, best_block_height: 3222920 } });
+        }
+        return new Response("{}", { status: 404 });
+      }),
+    );
     const h = await createLitecoinAdapter().getLatestHeight();
     expect(h).toBe(3222920);
   });
@@ -172,6 +194,50 @@ describe("DOGE 复合适配器（BlockCypher + dogechain.info）", () => {
     stubDoge();
     await expect(createDogecoinAdapter().getTx("doge-tx-0")).rejects.toThrow();
     await expect(createDogecoinAdapter().getTx("doge-tx-0")).rejects.toThrow(/BlockCypher|上游请求失败/);
+  });
+
+  it("最新高度读 Blockchair best_block_height 而非 blocks（2026-12-08 错字段修复）", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        const u = String(url);
+        if (u.includes("api.blockcypher.com")) return new Response("{}", { status: 500 });
+        if (u.includes("api.blockchair.com/dogecoin/stats")) {
+          // blocks（总数 6,631,411）与 best_block_height（链尖 6,489,371）
+          // 取自 2026-12-08 实测；读错字段即高估约 14.2 万。
+          return jsonResponse({ data: { blocks: 6631411, best_block_height: 6489371 } });
+        }
+        return new Response("{}", { status: 404 });
+      }),
+    );
+    const h = await createDogecoinAdapter().getLatestHeight();
+    expect(h).toBe(6489371);
+  });
+
+  it("dogechain 兜底高度同样读 best_block_height；缺失时抛错不编造", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        const u = String(url);
+        if (u.includes("api.blockchair.com/dogecoin/stats")) {
+          return jsonResponse({ data: { blocks: 6631411, best_block_height: 6489371 } });
+        }
+        return new Response("{}", { status: 404 });
+      }),
+    );
+    expect(await createDogechainAdapter().getLatestHeight()).toBe(6489371);
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        const u = String(url);
+        if (u.includes("api.blockchair.com/dogecoin/stats")) {
+          return jsonResponse({ data: { blocks: 6631411 } });
+        }
+        return new Response("{}", { status: 404 });
+      }),
+    );
+    await expect(createDogechainAdapter().getLatestHeight()).rejects.toThrow(/未返回最新区块高度/);
   });
 });
 

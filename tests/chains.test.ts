@@ -1167,7 +1167,9 @@ describe("E 组修复：TRON / DOGE 最新高度（mock，复现线上问题 3�
           });
         }
         if (String(url).includes("blockchair")) {
-          return jsonResponse({ data: { blocks: 6472493 } });
+          // 2026-12-08 错字段修复：链尖高度读 best_block_height，blocks
+          // 为区块总数（实测比链尖高约 14.2 万），两值故意错开。
+          return jsonResponse({ data: { blocks: 6614533, best_block_height: 6472493 } });
         }
         return jsonResponse({});
       }),
