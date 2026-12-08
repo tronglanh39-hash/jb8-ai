@@ -25,6 +25,7 @@ import { startsWithNormalizedName } from "@/lib/tags";
 import { getLeaderboard, getLeaderboardConfig, getClickCounts } from "@/lib/leaderboard";
 import Leaderboard from "@/components/Leaderboard";
 import PlatformCard from "./PlatformCard";
+import BrowseFilterLink from "./BrowseFilterLink";
 import { asLocale } from "../layout";
 import { getDictionary } from "@/lib/i18n";
 import { searchPlatforms } from "@/lib/search";
@@ -433,9 +434,9 @@ export default async function AppsPage({
               {fmt(s.platformsCount, { count: browseTitleCount })}
             </h2>
             <div className="mt-4 flex flex-wrap items-center gap-2" role="group" aria-label={s.categories}>
-              <Link
+              <BrowseFilterLink
                 href={browseCategoryHref(null)}
-                aria-current={!activeCategory ? "true" : undefined}
+                ariaCurrent={!activeCategory ? "true" : undefined}
                 className={
                   !activeCategory
                     ? "inline-flex min-h-9 items-center rounded-full bg-brand/90 px-3 py-1.5 text-xs font-semibold text-brand-ink"
@@ -443,12 +444,12 @@ export default async function AppsPage({
                 }
               >
                 {s.allTags} ({totalCategoryCount})
-              </Link>
+              </BrowseFilterLink>
               {ORDER.map((slug) => (
-                <Link
+                <BrowseFilterLink
                   key={slug}
                   href={browseCategoryHref(slug)}
-                  aria-current={activeCategory === slug ? "true" : undefined}
+                  ariaCurrent={activeCategory === slug ? "true" : undefined}
                   className={
                     activeCategory === slug
                       ? "inline-flex min-h-9 items-center rounded-full bg-brand/90 px-3 py-1.5 text-xs font-semibold text-brand-ink"
@@ -456,7 +457,7 @@ export default async function AppsPage({
                   }
                 >
                   {displayOf(slug).brand} ({categoryCounts.get(slug) ?? 0})
-                </Link>
+                </BrowseFilterLink>
               ))}
             </div>
             <form action={baseHref} method="get" className="mt-4 flex flex-wrap items-center gap-2" role="search">
@@ -486,10 +487,10 @@ export default async function AppsPage({
                     ["name", s.sortName],
                   ] as [PlatformSortKey, string][]
                 ).map(([key, sortLabel]) => (
-                  <Link
+                  <BrowseFilterLink
                     key={key}
                     href={browseSortHref(key)}
-                    aria-current={browseSort === key ? "true" : undefined}
+                    ariaCurrent={browseSort === key ? "true" : undefined}
                     className={
                       browseSort === key
                         ? "inline-flex min-h-11 items-center rounded-full bg-brand/90 px-3 py-1.5 text-xs font-semibold text-brand-ink"
@@ -497,7 +498,7 @@ export default async function AppsPage({
                     }
                   >
                     {sortLabel}
-                  </Link>
+                  </BrowseFilterLink>
                 ))}
               </div>
             </form>
@@ -507,9 +508,9 @@ export default async function AppsPage({
                   {browseQ ? fmt(s.noMatch, { q: browseQ }) : s.noPlatforms}
                 </p>
                 {browseQ || activeCategory ? (
-                  <Link href={baseHref} className="btn-primary mt-6 inline-flex">
+                  <BrowseFilterLink href={baseHref} className="btn-primary mt-6 inline-flex">
                     {s.clearSearch}
-                  </Link>
+                  </BrowseFilterLink>
                 ) : null}
               </div>
             ) : (

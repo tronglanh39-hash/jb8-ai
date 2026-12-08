@@ -19,6 +19,7 @@
  * strings.noRating“暂无评分”；有评分时显示星级 + 分数 + 评价数。
  */
 import Link from "next/link";
+import BrowseFilterLink from "./BrowseFilterLink";
 import { countParts, fmt, type PlatformCardStrings } from "@/lib/apps-strings";
 import { getLogoDims } from "@/lib/logo-dims";
 import { logoNeedsLightChip, logoNeedsTextChip, resolveLogoPath } from "@/lib/logo-manifest";
@@ -357,9 +358,9 @@ export default function PlatformCard({
           {strings.viewDetails}
         </Link>
         {compareHref && !compareDisabled ? (
-          <Link
+          <BrowseFilterLink
             href={compareHref}
-            aria-pressed={compareSelected}
+            ariaPressed={compareSelected}
             className={
               compareSelected
                 ? "inline-flex min-h-11 items-center rounded-full bg-brand/90 px-4 py-2.5 text-xs font-semibold text-brand-ink"
@@ -367,7 +368,7 @@ export default function PlatformCard({
             }
           >
             {compareSelected ? compareSelectedLabel : compareLabel}
-          </Link>
+          </BrowseFilterLink>
         ) : compareHref && compareDisabled ? (
           <span
             title={compareLabel}

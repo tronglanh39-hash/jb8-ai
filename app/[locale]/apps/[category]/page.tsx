@@ -31,6 +31,7 @@ import { collectionJsonLd } from "@/lib/page-jsonld";
 import { getPlatforms } from "@/lib/content";
 import { listPublishedRanking, type EvaluationRankingRow, type ModuleId } from "@/lib/evaluation";
 import Top10Block from "@/components/evaluation/Top10Block";
+import BrowseFilterLink from "../BrowseFilterLink";
 import { buildEvaluationLabels } from "@/components/evaluation/labels";
 import { applyPlatformDisplayOverrides } from "../../../api/_lib/display-overrides";
 import { getEffectiveRatings } from "@/lib/ratings";
@@ -423,9 +424,9 @@ export default async function CategoryAppsPage({
       {isFunWeb && subcategories.length > 0 ? (
         <div className="mt-6 flex flex-wrap items-center gap-2" role="group" aria-label={s.subcategory}>
           <span className="text-sm text-slate-400">{s.subcategory}</span>
-          <Link
+          <BrowseFilterLink
             href={pillHref(null)}
-            aria-current={!activeSub ? "true" : undefined}
+            ariaCurrent={!activeSub ? "true" : undefined}
             className={
               !activeSub
                 ? "inline-flex min-h-9 items-center rounded-full bg-violet-500/90 px-3 py-1.5 text-xs font-semibold text-white"
@@ -433,12 +434,12 @@ export default async function CategoryAppsPage({
             }
           >
             {s.subAll} ({funWebAll.length})
-          </Link>
+          </BrowseFilterLink>
           {subcategories.map((sub) => (
-            <Link
+            <BrowseFilterLink
               key={sub.slug}
               href={pillHref(sub.slug)}
-              aria-current={activeSub?.slug === sub.slug ? "true" : undefined}
+              ariaCurrent={activeSub?.slug === sub.slug ? "true" : undefined}
               className={
                 activeSub?.slug === sub.slug
                   ? "inline-flex min-h-9 items-center rounded-full bg-violet-500/90 px-3 py-1.5 text-xs font-semibold text-white"
@@ -446,7 +447,7 @@ export default async function CategoryAppsPage({
               }
             >
               {sub.name} ({subCounts.get(sub.slug) ?? 0})
-            </Link>
+            </BrowseFilterLink>
           ))}
         </div>
       ) : null}
@@ -455,9 +456,9 @@ export default async function CategoryAppsPage({
       {tagChips.length > 0 ? (
         <div className="mt-6 flex flex-wrap items-center gap-2" role="group" aria-label={s.filterByTag}>
           <span className="text-sm text-slate-400">{s.filterByTag}</span>
-          <Link
+          <BrowseFilterLink
             href={tagHref(null)}
-            aria-current={!activeTag ? "true" : undefined}
+            ariaCurrent={!activeTag ? "true" : undefined}
             className={
               !activeTag
                 ? "inline-flex min-h-9 items-center rounded-full bg-violet-500/90 px-3 py-1.5 text-xs font-semibold text-white"
@@ -465,12 +466,12 @@ export default async function CategoryAppsPage({
             }
           >
             {s.allTags} ({totalBeforeTag})
-          </Link>
+          </BrowseFilterLink>
           {tagChips.map((t) => (
-            <Link
+            <BrowseFilterLink
               key={t.slug}
               href={tagHref(t.slug)}
-              aria-current={activeTag === t.slug ? "true" : undefined}
+              ariaCurrent={activeTag === t.slug ? "true" : undefined}
               title={t.fallback ? cardStrings.tagFallback : undefined}
               className={
                 activeTag === t.slug
@@ -479,12 +480,12 @@ export default async function CategoryAppsPage({
               }
             >
               {t.name} ({tagCounts.get(t.slug) ?? 0})
-            </Link>
+            </BrowseFilterLink>
           ))}
           {activeTag ? (
-            <Link href={tagHref(null)} className="inline-flex min-h-9 items-center px-2 py-1.5 text-xs text-slate-400 underline underline-offset-2 hover:text-slate-200">
+            <BrowseFilterLink href={tagHref(null)} className="inline-flex min-h-9 items-center px-2 py-1.5 text-xs text-slate-400 underline underline-offset-2 hover:text-slate-200">
               {s.clearTagFilter}
-            </Link>
+            </BrowseFilterLink>
           ) : null}
         </div>
       ) : null}
@@ -492,9 +493,9 @@ export default async function CategoryAppsPage({
       {/* 评分筛选（W-A/W-1）：仅显示真实评分 ≥ 阈值的平台；阈值是数字，无新增文案。 */}
       <div className="mt-6 flex flex-wrap items-center gap-2" role="group" aria-label={s.sortRating}>
         <span className="text-sm text-slate-400">{s.sortRating}</span>
-        <Link
+        <BrowseFilterLink
           href={ratingHref(null)}
-          aria-current={minRating === null ? "true" : undefined}
+          ariaCurrent={minRating === null ? "true" : undefined}
           className={
             minRating === null
               ? "inline-flex min-h-9 items-center rounded-full bg-violet-500/90 px-3 py-1.5 text-xs font-semibold text-white"
@@ -502,12 +503,12 @@ export default async function CategoryAppsPage({
           }
         >
           {s.allTags}
-        </Link>
+        </BrowseFilterLink>
         {MIN_RATING_OPTIONS.map((v) => (
-          <Link
+          <BrowseFilterLink
             key={v}
             href={ratingHref(v)}
-            aria-current={minRating === v ? "true" : undefined}
+            ariaCurrent={minRating === v ? "true" : undefined}
             className={
               minRating === v
                 ? "inline-flex min-h-9 items-center rounded-full bg-violet-500/90 px-3 py-1.5 text-xs font-semibold text-white"
@@ -515,7 +516,7 @@ export default async function CategoryAppsPage({
             }
           >
             {`${v.toFixed(1)}+`}
-          </Link>
+          </BrowseFilterLink>
         ))}
       </div>
 
@@ -523,9 +524,9 @@ export default async function CategoryAppsPage({
         <div className="card mt-8 text-center">
           <p className="text-lg font-semibold text-slate-100">{s.comingSoon}</p>
           <p className="mt-2 text-sm text-slate-400">{s.subEmpty}</p>
-          <Link href={pillHref(null)} className="btn-primary mt-6">
+          <BrowseFilterLink href={pillHref(null)} className="btn-primary mt-6">
             {s.subAll}
-          </Link>
+          </BrowseFilterLink>
         </div>
       ) : category === "fun-web" && items.length === 0 && !q && !activeTag && minRating === null ? (
         <div className="card mt-8 text-center">
@@ -569,10 +570,10 @@ export default async function CategoryAppsPage({
                   ["composite", evalLabels.sortComposite],
                 ] as [SortKey, string][]
               ).map(([key, sortLabel]) => (
-                <Link
+                <BrowseFilterLink
                   key={key}
                   href={sortHref(key)}
-                  aria-current={sort === key ? "true" : undefined}
+                  ariaCurrent={sort === key ? "true" : undefined}
                   className={
                     sort === key
                       ? "inline-flex min-h-11 items-center rounded-full bg-violet-500/90 px-3 py-1.5 text-xs font-semibold text-white"
@@ -580,7 +581,7 @@ export default async function CategoryAppsPage({
                   }
                 >
                   {sortLabel}
-                </Link>
+                </BrowseFilterLink>
               ))}
             </div>
           </form>
@@ -673,9 +674,9 @@ export default async function CategoryAppsPage({
                 </table>
               </div>
               <p className="mt-3 text-right">
-                <Link href={compareClearHref} className="text-xs text-slate-400 underline underline-offset-2 hover:text-slate-200">
+                <BrowseFilterLink href={compareClearHref} className="text-xs text-slate-400 underline underline-offset-2 hover:text-slate-200">
                   {s.compareClear}
-                </Link>
+                </BrowseFilterLink>
               </p>
             </section>
           ) : null}
@@ -686,9 +687,9 @@ export default async function CategoryAppsPage({
                 {activeTag && !q ? s.noTagMatch : q ? fmt(s.noMatch, { q }) : s.noPlatforms}
               </p>
               {q || activeTag || activeSub || minRating !== null ? (
-                <Link href={baseHref} className="btn-primary mt-6 inline-flex">
+                <BrowseFilterLink href={baseHref} className="btn-primary mt-6 inline-flex">
                   {s.clearSearch}
-                </Link>
+                </BrowseFilterLink>
               ) : null}
             </div>
           ) : (
