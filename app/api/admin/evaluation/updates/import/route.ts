@@ -4,17 +4,20 @@
  * 统计（管理端预览用；自动化采集脚本不再发 dryRun，提交自带全量校验、
  * 失败零写，见 1102 P0-2）→ 提交时逐条定状态（2026-12-02 用户定：
  * 实时采集实时发布——verified → published 直接发布；未核实 → draft，
- * 永不自动发布）→ 去重（只查本批 URL，1102 P0-1；ON CONFLICT
- * (platform_slug, url) DO NOTHING，重导入不重复）→ 写一条 update_import
- * 审计 + 通用 audit()。审计 platform_slug 取首条品牌 slug，new_value 写
- * 批次摘要（方案 §2.4 二选一之其一）。新发布动态的翻译全改异步 pending
- * 入队，由每 30 分钟定时扫补译（1102 P0-3），不再在请求内同步调 AI。
+ * 永不自动发布）→ 去重两道：URL 去重（只查本批 URL，1102 P0-1；ON CONFLICT
+ * (platform_slug, url) DO NOTHING，重导入不重复）+ 内容去重（同平台、
+ * publishedAt ±2h 窗口内标题归一化相同即跳过，防 TG 腿与回填腿同一事件
+ * 各用一种 URL 入库的跨渠道重复，见 Binance 469/501 等 6 组）→ 写一条
+ * update_import 审计 + 通用 audit()。审计 platform_slug 取首条品牌 slug，
+ * new_value 写批次摘要（方案 §2.4 二选一之其一）。新发布动态的翻译全改
+ * 异步 pending 入队，由每 30 分钟定时扫补译（1102 P0-3），不再在请求内
+ * 同步调 AI。
  */
 import { guard, ok, fail, parseBody, audit, revalidateEvaluationHub, revalidatePlatformDetail } from "../../../_lib";
 import type { D1Like } from "@/lib/d1";
 import { evalAuditStatement } from "@/lib/evaluation-admin";
 import { isUpdatesUnavailableError } from "@/lib/evaluation-updates";
-import { validateUpdatesBatch } from "@/lib/evaluation-updates-import";
+import { validateUpdatesBatch, normalizeUpdateTitle, isContentDuplicateWindow } from "@/lib/evaluation-updates-import";
 import { enqueueUpdateTranslations } from "@/lib/update-translations";
 
 export const dynamic = "force-dynamic";

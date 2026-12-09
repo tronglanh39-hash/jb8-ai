@@ -76,6 +76,38 @@ export function isUpdateChannel(v: unknown): v is UpdateChannel {
 export function isUpdateKind(v: unknown): v is UpdateKind {
   return v === "official" || v === "hot";
 }
+/**
+ * 标题归一化（内容去重用）：NFKC → 小写 → 去标点/空白，只留字母与数字。
+ * 尾部日期后缀保留（是事件身份的一部分，如 “- 2026-12-01” 与 “- 2026-12-09”
+ * 是两个不同事件，见 Binance id 65 反例）。
+ * 全角/半角、大小写、标点差异不影响判定（如 TG 摘要与公告页标题常差标点）。
+ */
+export function normalizeUpdateTitle(title: string): string {
+  return title.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+}
+
+/**
+ * 内容去重时间窗：|Δt| ≤ 2 小时，或同日历日且一方为 UTC 午夜 00:00:00
+ * （公告腿 publishedAt 常只有日期精度，如 HK 升级 239/201 相差 5 小时仍同组）。
+ * 入参为 ISO 字符串；非法返回 false。
+ */
+export function isContentDuplicateWindow(existingAt: string, newAt: string): boolean {
+  const a = new Date(existingAt).getTime();
+  const b = new Date(newAt).getTime();
+  if (Number.isNaN(a) || Number.isNaN(b)) return false;
+  if (Math.abs(a - b) <= 2 * 60 * 60 * 1000) return true;
+  const da = new Date(a);
+  const db = new Date(b);
+  const sameDay =
+    da.getUTCFullYear() === db.getUTCFullYear() &&
+    da.getUTCMonth() === db.getUTCMonth() &&
+    da.getUTCDate() === db.getUTCDate();
+  if (!sameDay) return false;
+  const isMidnight = (d: Date) =>
+    d.getUTCHours() === 0 && d.getUTCMinutes() === 0 && d.getUTCSeconds() === 0 && d.getUTCMilliseconds() === 0;
+  return isMidnight(da) || isMidnight(db);
+}
+
 /** 可解析的 ISO 日期 → 归一化 ISO 字符串；非法返回 null。 */
 export function parsePublishedAt(v: unknown): string | null {
   if (typeof v !== "string") return null;
