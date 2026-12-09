@@ -169,8 +169,9 @@ describe("1102 缓解 P0（导入路径）", () => {
     const doc = {
       batch: "20261207-03",
       items: [
-        item({ url: "https://www.binance.com/blog/p04-1" }),
-        item({ url: "https://www.binance.com/blog/p04-2", verified: false }),
+        // 标题须互不相同：内容去重第二道会把同平台同标题 ±2h 内条目判重。
+        item({ url: "https://www.binance.com/blog/p04-1", title: "P0-4 标题一" }),
+        item({ url: "https://www.binance.com/blog/p04-2", title: "P0-4 标题二", verified: false }),
         item({
           platformSlug: "bybit",
           module: "cex",

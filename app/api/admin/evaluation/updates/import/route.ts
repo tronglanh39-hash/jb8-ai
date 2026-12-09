@@ -162,32 +162,102 @@ export async function POST(req: Request) {
       for (const r of existingRows) existing.add(`${slug}\n${r.url}`);
     }
 
+    // 内容去重第二道（Binance 跨渠道重复 6 组，2026-12-09）：TG 腿把帖内嵌
+    // 公告链接入库、回填腿把同一帖以 t.me 链接入库，URL 去重拦不住。按品牌
+    // 取本批时间窗内的候选行（已发布与草稿都算；归档不算），内存里按归一化
+    // 标题 + publishedAt ±2h 窗口比对。预查范围 = 本批时段 ±2h 再扩到整日
+    // （覆盖一方为 UTC 午夜日期精度行的同日情形），另加 5 分钟余量防 ISO
+    // 字符串格式（带/不带毫秒）边界比较漏行；候选集 O(本批时间窗)，不扫
+    // 全表，与 P0-1 同模式叠加、无冲突。ON CONFLICT 兜底仍在。
+    interface ContentCandidate {
+      normTitle: string;
+      publishedAt: string;
+    }
+    const contentCandidates = new Map<string, ContentCandidate[]>();
+    for (const slug of urlsBySlug.keys()) {
+      const times = v.items
+        .filter((i) => i.platformSlug === slug)
+        .map((i) => new Date(i.publishedAt).getTime());
+      const minT = Math.min(...times);
+      const maxT = Math.max(...times);
+      const dayStart = new Date(minT);
+      dayStart.setUTCHours(0, 0, 0, 0);
+      const dayEnd = new Date(maxT);
+      dayEnd.setUTCHours(23, 59, 59, 999);
+      const low = new Date(Math.min(minT - 2 * 60 * 60 * 1000, dayStart.getTime()) - 5 * 60 * 1000).toISOString();
+      const high = new Date(Math.max(maxT + 2 * 60 * 60 * 1000, dayEnd.getTime()) + 5 * 60 * 1000).toISOString();
+      const { results: candRows } = await g.db
+        .prepare(
+          `SELECT title, published_at AS publishedAt FROM evaluation_updates
+           WHERE platform_slug = ? AND status IN ('published', 'draft')
+           AND published_at >= ? AND published_at <= ?`,
+        )
+        .bind(slug, low, high)
+        .all<{ title: string; publishedAt: string }>();
+      contentCandidates.set(
+        slug,
+        candRows
+          .map((r) => ({ normTitle: normalizeUpdateTitle(r.title), publishedAt: r.publishedAt }))
+          .filter((c) => c.normTitle !== ""),
+      );
+    }
+    // 批内已接纳条（防双腿同批：同一批里先收的公告 URL 版，后到的 t.me 版
+    // 在库里还查不到，须与批内已接纳条比对）。
+    const acceptedInBatch = new Map<string, ContentCandidate[]>();
+    const isContentDuplicate = (slug: string, normTitle: string, publishedAt: string): boolean => {
+      if (normTitle === "") return false;
+      const pools = [
+        ...(contentCandidates.get(slug) ?? []),
+        ...(acceptedInBatch.get(slug) ?? []),
+      ];
+      return pools.some(
+        (c) => c.normTitle === normTitle && isContentDuplicateWindow(c.publishedAt, publishedAt),
+      );
+    };
+
     // 逐条定状态（2026-12-02 用户定：实时采集实时发布——已核实 verified
     // → 导入即 published 直接发布；未核实 → draft，永不自动发布。
     // kind（official/hot）与账号 auto_publish 不再做门控，核实即唯一标准；
     // account 仍匹配，仅用于落库 account_id（前台展示账号名）。
+    // 跳过优先级：URL 重复先于内容重复（同一条重导入时 URL 已命中，
+    // 不再重复计内容跳过）；内容重复计 skippedContentDuplicate，不入库。
     const plan = v.items.map((item) => {
       const duplicate = existing.has(`${item.platformSlug}\n${item.url}`);
+      const normTitle = normalizeUpdateTitle(item.title);
+      const contentDuplicate = !duplicate && isContentDuplicate(item.platformSlug, normTitle, item.publishedAt);
+      if (!duplicate && !contentDuplicate) {
+        const list = acceptedInBatch.get(item.platformSlug) ?? [];
+        list.push({ normTitle, publishedAt: item.publishedAt });
+        acceptedInBatch.set(item.platformSlug, list);
+      }
       let account: AccountRow | undefined;
       if (item.accountHandle) {
         account = accounts.get(accountKey(item.platformSlug, item.channel, item.accountHandle));
       }
-      const publishable = !duplicate && item.verified;
-      return { item, accountId: account?.id ?? null, duplicate, status: publishable ? "published" : "draft" as const };
+      const publishable = !duplicate && !contentDuplicate && item.verified;
+      return {
+        item,
+        accountId: account?.id ?? null,
+        duplicate,
+        contentDuplicate,
+        status: publishable ? "published" : ("draft" as const),
+      };
     });
     const skippedDuplicate = plan.filter((p) => p.duplicate).length + v.duplicateInDoc;
-    const publishable = plan.filter((p) => !p.duplicate && p.status === "published").length;
-    const drafts = plan.filter((p) => !p.duplicate && p.status === "draft").length;
+    const skippedContentDuplicate = plan.filter((p) => p.contentDuplicate).length;
+    const publishable = plan.filter((p) => !p.duplicate && !p.contentDuplicate && p.status === "published").length;
+    const drafts = plan.filter((p) => !p.duplicate && !p.contentDuplicate && p.status === "draft").length;
     const stats = {
       batch,
       items: v.items.length,
       publishable,
       drafts,
       skippedDuplicate,
+      skippedContentDuplicate,
     };
     if (dryRun) return ok(stats);
 
-    const toInsert = plan.filter((p) => !p.duplicate);
+    const toInsert = plan.filter((p) => !p.duplicate && !p.contentDuplicate);
     // 分批写入（每批 ≤50 条），ON CONFLICT 兜底去重（防并发重复）。
     const CHUNK = 50;
     for (let i = 0; i < toInsert.length; i += CHUNK) {
@@ -219,7 +289,7 @@ export async function POST(req: Request) {
     // 兜底口径：典型批次（≤2 条已发布）30 分钟内补齐；单批大发布（>2 条）
     // 按 2 条/轮消化，最迟约 2 小时；单条发布路径仍同步译，不受影响。
     try {
-      const publishedPlan = plan.filter((p) => !p.duplicate && p.status === "published");
+      const publishedPlan = plan.filter((p) => !p.duplicate && !p.contentDuplicate && p.status === "published");
       if (publishedPlan.length > 0) {
         const orConds = publishedPlan.map(() => "(platform_slug = ? AND url = ?)").join(" OR ");
         const orArgs = publishedPlan.flatMap((p) => [p.item.platformSlug, p.item.url]);
@@ -264,9 +334,9 @@ export async function POST(req: Request) {
         platformSlug: slug,
         batch,
         status: "success" as const,
-        published: rows.filter((p) => !p.duplicate && p.status === "published").length,
-        draft: rows.filter((p) => !p.duplicate && p.status === "draft").length,
-        skipped: rows.filter((p) => p.duplicate).length,
+        published: rows.filter((p) => !p.duplicate && !p.contentDuplicate && p.status === "published").length,
+        draft: rows.filter((p) => !p.duplicate && !p.contentDuplicate && p.status === "draft").length,
+        skipped: rows.filter((p) => p.duplicate || p.contentDuplicate).length,
         runBy: g.user.email,
       };
     });
@@ -276,7 +346,7 @@ export async function POST(req: Request) {
       status: "success",
       published: publishable,
       draft: drafts,
-      skipped: skippedDuplicate,
+      skipped: skippedDuplicate + skippedContentDuplicate,
       runBy: g.user.email,
     });
     await recordCollectionRuns(g.db, runRows);
