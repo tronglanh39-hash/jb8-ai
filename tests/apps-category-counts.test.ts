@@ -53,6 +53,14 @@ vi.mock("next/font/google", () => ({
   }),
 }));
 
+// next/navigation：BrowseFilterLink（52b1930 apps 筛选点击修复）在 SSR 测试
+// 渲染时调 useRouter，vitest 的 renderToReadableStream 无 AppRouter 上下文
+// 会抛 "invariant expected app router to be mounted"；生产 SSR 在路由器
+// 上下文内渲染，不受影响。按 tests/p2-a-search.test.ts 同款 mock。
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
+}));
+
 // 夹具 B：getPlatforms() 返回静态注册表 43 行，模拟 D1 限额故障时的回退，
 // 而 loadCategories 仍读真 D1。vi.mock 工厂提升后读不到文件顶层变量，
 // 用 globalThis 在调用时读开关，同一文件内两用例可切换。
