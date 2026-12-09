@@ -562,24 +562,15 @@
     "viewDetails": "Ver detalles"
   },
   "solarSystem": {
-    "activeUsers": "ACTIVE USERS",
     "backToOrbit": "Volver a la órbita",
     "blocks": "Bloques",
     "collapse": "Contraer",
     "demo": "DEMO",
-    "demoData": "Datos de demostración",
     "expand": "Expandir",
-    "hashRate": "NETWORK TPS",
-    "kpiSubActiveUsers": "Direcciones activas",
-    "kpiSubGas": "Gas {gwei} Gwei",
-    "kpiSubHashRate": "TPS y gas",
     "kpiSubTotalBlocks": "Altura del bloque más reciente",
-    "kpiSubTransactions": "Transacciones acumuladas",
     "kpiSubVolume24h": "Volumen de operaciones 24 h",
-    "largeTransactions": "Transacciones grandes",
     "live": "En vivo",
     "loading": "Cargando órbita…",
-    "networkActivity": "Live Network Activity",
     "networkStatistics": "Estadísticas de red",
     "nextUpdateIn": "Próxima actualización en {seconds} s",
     "noData": "Sin datos aún",
@@ -591,10 +582,8 @@
     "subtitle": "Veintiuna cadenas, un observatorio orbital — toca cualquier cuerpo para ver datos en cadena en vivo",
     "title": "Cadenas compatibles",
     "totalBlocks": "TOTAL BLOCKS",
-    "transactions": "TRANSACTIONS",
     "viewAll": "Ver todo",
-    "volume24h": "24H VOLUME",
-    "volumeTrend": "24h Volume Trend"
+    "volume24h": "24H VOLUME"
   },
   "globe": {
     "title": "Globo terráqueo",

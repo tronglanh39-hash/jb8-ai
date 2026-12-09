@@ -562,24 +562,15 @@
     "viewDetails": "查看詳情"
   },
   "solarSystem": {
-    "activeUsers": "ACTIVE USERS",
     "backToOrbit": "返回星軌",
     "blocks": "區塊",
     "collapse": "收起",
     "demo": "DEMO",
-    "demoData": "演示資料",
     "expand": "展開",
-    "hashRate": "NETWORK TPS",
-    "kpiSubActiveUsers": "活躍地址",
-    "kpiSubGas": "Gas {gwei} Gwei",
-    "kpiSubHashRate": "TPS 和 Gas",
     "kpiSubTotalBlocks": "最新區塊高度",
-    "kpiSubTransactions": "累計交易",
     "kpiSubVolume24h": "24 小時成交額",
-    "largeTransactions": "大額交易",
     "live": "即時",
     "loading": "載入星軌…",
-    "networkActivity": "Live Network Activity",
     "networkStatistics": "網路統計",
     "nextUpdateIn": "下次更新於 {seconds} 秒後",
     "noData": "暫無數據",
@@ -591,10 +582,8 @@
     "subtitle": "二十一條鏈，一座星軌觀測台——點亮任意星體，查看即時鏈上數據",
     "title": "支援的鏈",
     "totalBlocks": "TOTAL BLOCKS",
-    "transactions": "TRANSACTIONS",
     "viewAll": "查看全部",
-    "volume24h": "24H VOLUME",
-    "volumeTrend": "24h Volume Trend"
+    "volume24h": "24H VOLUME"
   },
   "globe": {
     "title": "地球儀",

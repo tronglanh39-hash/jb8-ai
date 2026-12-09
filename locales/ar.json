@@ -587,24 +587,15 @@
     "viewDetails": "عرض التفاصيل"
   },
   "solarSystem": {
-    "activeUsers": "ACTIVE USERS",
     "backToOrbit": "عودة إلى المدار",
     "blocks": "الكتل",
     "collapse": "طي",
     "demo": "DEMO",
-    "demoData": "بيانات تجريبية",
     "expand": "توسيع",
-    "hashRate": "NETWORK TPS",
-    "kpiSubActiveUsers": "العناوين النشطة",
-    "kpiSubGas": "Gas {gwei} Gwei",
-    "kpiSubHashRate": "TPS والغاز",
     "kpiSubTotalBlocks": "أحدث ارتفاع للكتلة",
-    "kpiSubTransactions": "إجمالي المعاملات",
     "kpiSubVolume24h": "حجم التداول خلال 24 ساعة",
-    "largeTransactions": "المعاملات الكبيرة",
     "live": "مباشر",
     "loading": "جارٍ تحميل المدار…",
-    "networkActivity": "Live Network Activity",
     "networkStatistics": "إحصاءات الشبكة",
     "nextUpdateIn": "التحديث التالي خلال {seconds} ث",
     "noData": "لا توجد بيانات بعد",
@@ -616,10 +607,8 @@
     "subtitle": "إحدى وعشرون سلسلة، مرصد مداري واحد — انقر على أي جرم لعرض بيانات السلسلة المباشرة",
     "title": "السلاسل المدعومة",
     "totalBlocks": "TOTAL BLOCKS",
-    "transactions": "TRANSACTIONS",
     "viewAll": "عرض الكل",
-    "volume24h": "24H VOLUME",
-    "volumeTrend": "24h Volume Trend"
+    "volume24h": "24H VOLUME"
   },
   "globe": {
     "title": "الكرة الأرضية",

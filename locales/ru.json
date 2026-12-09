@@ -587,24 +587,15 @@
     "viewDetails": "Подробнее"
   },
   "solarSystem": {
-    "activeUsers": "ACTIVE USERS",
     "backToOrbit": "Назад к орбите",
     "blocks": "Блоки",
     "collapse": "Свернуть",
     "demo": "DEMO",
-    "demoData": "Демонстрационные данные",
     "expand": "Развернуть",
-    "hashRate": "NETWORK TPS",
-    "kpiSubActiveUsers": "Активные адреса",
-    "kpiSubGas": "Gas {gwei} Gwei",
-    "kpiSubHashRate": "TPS и газ",
     "kpiSubTotalBlocks": "Высота последнего блока",
-    "kpiSubTransactions": "Всего транзакций",
     "kpiSubVolume24h": "Объём торгов за 24 ч",
-    "largeTransactions": "Крупные транзакции",
     "live": "В эфире",
     "loading": "Загрузка орбиты…",
-    "networkActivity": "Live Network Activity",
     "networkStatistics": "Статистика сети",
     "nextUpdateIn": "Следующее обновление через {seconds} с",
     "noData": "Нет данных",
@@ -616,10 +607,8 @@
     "subtitle": "Двадцать одна сеть, одна орбитальная обсерватория — нажмите на любое тело, чтобы увидеть данные в реальном времени",
     "title": "Поддерживаемые сети",
     "totalBlocks": "TOTAL BLOCKS",
-    "transactions": "TRANSACTIONS",
     "viewAll": "Показать все",
-    "volume24h": "24H VOLUME",
-    "volumeTrend": "24h Volume Trend"
+    "volume24h": "24H VOLUME"
   },
   "globe": {
     "title": "Глобус",

@@ -562,24 +562,15 @@
     "viewDetails": "View details"
   },
   "solarSystem": {
-    "activeUsers": "ACTIVE USERS",
     "backToOrbit": "Back to orbit",
     "blocks": "Blocks",
     "collapse": "Collapse",
     "demo": "DEMO",
-    "demoData": "Demo data",
     "expand": "Expand",
-    "hashRate": "NETWORK TPS",
-    "kpiSubActiveUsers": "Active addresses",
-    "kpiSubGas": "Gas {gwei} Gwei",
-    "kpiSubHashRate": "TPS & Gas",
     "kpiSubTotalBlocks": "Latest block height",
-    "kpiSubTransactions": "Total transactions",
     "kpiSubVolume24h": "24h trading volume",
-    "largeTransactions": "Large Transactions",
     "live": "Live",
     "loading": "Loading orbit…",
-    "networkActivity": "Live Network Activity",
     "networkStatistics": "Network Statistics",
     "nextUpdateIn": "Next update in {seconds}s",
     "noData": "No data yet",
@@ -591,10 +582,8 @@
     "subtitle": "Twenty-one chains, one orbital observatory — tap any body for live on-chain data",
     "title": "Supported Chains",
     "totalBlocks": "TOTAL BLOCKS",
-    "transactions": "TRANSACTIONS",
     "viewAll": "View all",
-    "volume24h": "24H VOLUME",
-    "volumeTrend": "24h Volume Trend"
+    "volume24h": "24H VOLUME"
   },
   "globe": {
     "title": "Globe",

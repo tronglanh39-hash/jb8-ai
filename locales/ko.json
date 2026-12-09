@@ -562,24 +562,15 @@
     "viewDetails": "자세히 보기"
   },
   "solarSystem": {
-    "activeUsers": "ACTIVE USERS",
     "backToOrbit": "궤도로 돌아가기",
     "blocks": "블록",
     "collapse": "접기",
     "demo": "DEMO",
-    "demoData": "데모 데이터",
     "expand": "펼치기",
-    "hashRate": "NETWORK TPS",
-    "kpiSubActiveUsers": "활성 주소",
-    "kpiSubGas": "Gas {gwei} Gwei",
-    "kpiSubHashRate": "TPS 및 가스",
     "kpiSubTotalBlocks": "최신 블록 높이",
-    "kpiSubTransactions": "누적 트랜잭션",
     "kpiSubVolume24h": "24시간 거래량",
-    "largeTransactions": "대규모 거래",
     "live": "실시간",
     "loading": "궤도 불러오는 중…",
-    "networkActivity": "Live Network Activity",
     "networkStatistics": "네트워크 통계",
     "nextUpdateIn": "{seconds}초 후 업데이트",
     "noData": "데이터 없음",
@@ -591,10 +582,8 @@
     "subtitle": "21개 체인, 하나의 궤도 관측소 — 천체를 탭하면 실시간 온체인 데이터 확인",
     "title": "지원 체인",
     "totalBlocks": "TOTAL BLOCKS",
-    "transactions": "TRANSACTIONS",
     "viewAll": "전체 보기",
-    "volume24h": "24H VOLUME",
-    "volumeTrend": "24h Volume Trend"
+    "volume24h": "24H VOLUME"
   },
   "globe": {
     "title": "지구본",

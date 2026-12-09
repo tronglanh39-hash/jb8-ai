@@ -562,24 +562,15 @@
     "viewDetails": "詳細を見る"
   },
   "solarSystem": {
-    "activeUsers": "ACTIVE USERS",
     "backToOrbit": "軌道に戻る",
     "blocks": "ブロック",
     "collapse": "折りたたむ",
     "demo": "DEMO",
-    "demoData": "デモデータ",
     "expand": "展開する",
-    "hashRate": "NETWORK TPS",
-    "kpiSubActiveUsers": "アクティブアドレス",
-    "kpiSubGas": "Gas {gwei} Gwei",
-    "kpiSubHashRate": "TPSとガス",
     "kpiSubTotalBlocks": "最新のブロック高",
-    "kpiSubTransactions": "累計トランザクション",
     "kpiSubVolume24h": "24時間の取引量",
-    "largeTransactions": "大口取引",
     "live": "ライブ",
     "loading": "軌道を読み込み中…",
-    "networkActivity": "Live Network Activity",
     "networkStatistics": "ネットワーク統計",
     "nextUpdateIn": "{seconds}秒後に更新",
     "noData": "データなし",
@@ -591,10 +582,8 @@
     "subtitle": "21チェーン、ひとつの軌道観測台——天体をタップしてライブオンチェーンデータを表示",
     "title": "対応チェーン",
     "totalBlocks": "TOTAL BLOCKS",
-    "transactions": "TRANSACTIONS",
     "viewAll": "すべて表示",
-    "volume24h": "24H VOLUME",
-    "volumeTrend": "24h Volume Trend"
+    "volume24h": "24H VOLUME"
   },
   "globe": {
     "title": "地球儀",

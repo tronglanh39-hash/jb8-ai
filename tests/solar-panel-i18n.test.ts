@@ -14,19 +14,16 @@ const read = (p: string) => fs.readFileSync(path.join(process.cwd(), p), "utf8")
 const LOCALES_10 = ["zh-CN", "zh-TW", "en", "ko", "ja", "ar", "th", "es", "fr", "ru"];
 
 /** 本 lane 新增的 10 个 solarSystem 词典键 + 2026-12-04 DEMO 展示修复
- *  lane 新增的 2 个（demoData / priceRefreshNote）。 */
+ *  lane 新增的 2 个（demoData / priceRefreshNote）。
+ *  2026-12-09 DEMO 隐藏删除其中 5 个（kpiSubTransactions / kpiSubActiveUsers /
+ *  kpiSubHashRate / kpiSubGas / demoData），剩余 7 个仍由看板使用。 */
 const NEW_KEYS = [
   "kpiSubTotalBlocks",
-  "kpiSubTransactions",
-  "kpiSubActiveUsers",
   "kpiSubVolume24h",
-  "kpiSubHashRate",
-  "kpiSubGas",
   "networkStatistics",
   "collapse",
   "expand",
   "retry",
-  "demoData",
   "priceRefreshNote",
 ];
 
@@ -36,22 +33,18 @@ const CJK_RE = /[\u3400-\u4DBF\u4E00-\u9FFF]/;
 const solarDict = (loc: string) =>
   (JSON.parse(read(`locales/${loc}.json`)) as Record<string, Record<string, string>>).solarSystem ?? {};
 
-describe("词典：十语言 solarSystem 组 33 键齐全", () => {
-  it("21 旧键 + 12 新键，十语言完全一致", () => {
+describe("词典：十语言 solarSystem 组 22 键齐全（2026-12-09 删 11 个 DEMO 孤儿键）", () => {
+  it("15 旧键 + 7 新键，十语言完全一致", () => {
     for (const loc of LOCALES_10) {
       const keys = Object.keys(solarDict(loc)).sort();
-      expect(keys).toHaveLength(33);
+      expect(keys).toHaveLength(22);
       for (const k of NEW_KEYS) expect(keys, `${loc} 缺 ${k}`).toContain(k);
     }
   });
   it("英文副标题与按钮译文逐字正确（回退英文口径）", () => {
     const en = solarDict("en");
     expect(en.kpiSubTotalBlocks).toBe("Latest block height");
-    expect(en.kpiSubTransactions).toBe("Total transactions");
-    expect(en.kpiSubActiveUsers).toBe("Active addresses");
     expect(en.kpiSubVolume24h).toBe("24h trading volume");
-    expect(en.kpiSubHashRate).toBe("TPS & Gas");
-    expect(en.kpiSubGas).toBe("Gas {gwei} Gwei");
     expect(en.networkStatistics).toBe("Network Statistics");
     expect(en.collapse).toBe("Collapse");
     expect(en.expand).toBe("Expand");
@@ -60,10 +53,7 @@ describe("词典：十语言 solarSystem 组 33 键齐全", () => {
   it("中文副标题与按钮译文逐字正确", () => {
     const zh = solarDict("zh-CN");
     expect(zh.kpiSubTotalBlocks).toBe("最新区块高度");
-    expect(zh.kpiSubTransactions).toBe("累计交易");
-    expect(zh.kpiSubActiveUsers).toBe("活跃地址");
     expect(zh.kpiSubVolume24h).toBe("24 小时成交额");
-    expect(zh.kpiSubHashRate).toBe("TPS 和 Gas");
     expect(zh.networkStatistics).toBe("网络统计");
     expect(zh.collapse).toBe("收起");
     expect(zh.expand).toBe("展开");
@@ -78,11 +68,9 @@ describe("词典：十语言 solarSystem 组 33 键齐全", () => {
       }
     }
   });
-  it("zh-TW 用繁体（最新區塊高度 / 累計交易 / 活躍地址）", () => {
+  it("zh-TW 用繁体（最新區塊高度）", () => {
     const tw = solarDict("zh-TW");
     expect(tw.kpiSubTotalBlocks).toBe("最新區塊高度");
-    expect(tw.kpiSubTransactions).toBe("累計交易");
-    expect(tw.kpiSubActiveUsers).toBe("活躍地址");
     expect(tw.collapse).toBe("收起");
     expect(tw.expand).toBe("展開");
   });
@@ -120,7 +108,6 @@ describe("源码断言：看板全部字段走词典", () => {
       't("collapse"',
       't("expand"',
       't("retry"',
-      't("kpiSubGas"',
       "kpiSub(",
       "k.subKey",
     ]) {

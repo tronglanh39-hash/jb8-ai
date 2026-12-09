@@ -34,14 +34,19 @@ import {
 const read = (p: string) => fs.readFileSync(path.join(process.cwd(), p), "utf8");
 
 const EXPECTED_SOLAR_KEYS = [
-  "activeUsers", "backToOrbit", "blocks", "demo", "hashRate", "largeTransactions", "live", "loading",
-  "networkActivity", "nextUpdateIn", "noData", "scaleReal", "scaleVisual", "searchPlaceholder",
-  "subtitle", "title", "totalBlocks", "transactions", "viewAll", "volume24h", "volumeTrend",
-  // 2026-12-04 solar-panel-i18n：KPI 副标题 + 面板字段本地化新增 10 键。
-  "kpiSubTotalBlocks", "kpiSubTransactions", "kpiSubActiveUsers", "kpiSubVolume24h", "kpiSubHashRate",
-  "kpiSubGas", "networkStatistics", "collapse", "expand", "retry",
-  // 2026-12-04 solar-panel-demo-display：DEMO 展示修复新增 2 键。
-  "demoData", "priceRefreshNote",
+  "backToOrbit", "blocks", "demo", "live", "loading",
+  "nextUpdateIn", "noData", "scaleReal", "scaleVisual", "searchPlaceholder",
+  "subtitle", "title", "totalBlocks", "viewAll", "volume24h",
+  // 2026-12-04 solar-panel-i18n：KPI 副标题 + 面板字段本地化新增 10 键，
+  // 2026-12-09 DEMO 隐藏删除其中 5 键（kpiSubTransactions / kpiSubActiveUsers /
+  // kpiSubHashRate / kpiSubGas / demoData），其余 5 键保留。
+  "kpiSubTotalBlocks", "kpiSubVolume24h",
+  "networkStatistics", "collapse", "expand", "retry",
+  // 2026-12-04 solar-panel-demo-display：DEMO 展示修复新增 2 键，
+  // 2026-12-09 DEMO 隐藏删除 demoData，priceRefreshNote 保留。
+  "priceRefreshNote",
+  // 2026-12-09 DEMO 隐藏删除的旧键：activeUsers / hashRate / largeTransactions /
+  // networkActivity / transactions / volumeTrend（DEMO KPI 标签、图表标题、大额交易节）。
 ];
 
 describe("天体注册表：21 链各唯一一次", () => {
@@ -279,11 +284,19 @@ describe("源码断言：舞台、看板、挂载、词典、迁移", () => {
     expect(src).not.toContain("easeOutElastic");
     expect(src).not.toContain("spring");
   });
-  it("看板含 OKLink 三节 + DEMO 标注 + Live 倒计时", () => {
+  // 2026-12-09 DEMO 隐藏（CTO 方案 A）：看板只留真实节——Network Statistics +
+  // Live 倒计时 + 区块列表；DEMO KPI 卡、双图表、大额交易节已整节删除。
+  it("看板只留真实节：Network Statistics + Live 倒计时 + 区块列表，DEMO 节已隐藏", () => {
     const src = read("components/home/solar-system/ChainDashboard.tsx");
-    for (const needle of ["Network Statistics", "DEMO", "nextUpdateIn", "blocks", "largeTxs", "document.hidden"]) {
+    for (const needle of ["Network Statistics", "nextUpdateIn", "blocks", "document.hidden", "visibleKpi"]) {
       expect(src, needle).toContain(needle);
     }
+    // 价格仍可能无价，价格旁 DEMO 徽标保留；其余 DEMO 节一律不在源码中。
+    expect(src).toContain('t("demo", "DEMO")');
+    for (const gone of ["largeTxs", "AreaChart", "BarsChart", "activityDemo", "volumeDemo", "hasDemoKpi"]) {
+      expect(src, gone).not.toContain(gone);
+    }
+    expect(src).toContain("filter((k) => !k.demo)");
   });
   // KPI 副标题 + Blocks 行截断修复（2026-12-05，部署 #12 实拍小毛刺）：
   // 副标题去 truncate 允许换行（390px "Total transactions" 折 2 行完整可读；
@@ -327,7 +340,7 @@ describe("源码断言：舞台、看板、挂载、词典、迁移", () => {
     const rb = read("database/migration-082-add-home-chains-module-20261203-ROLLBACK.sql");
     expect(rb).toContain('["search","partners","prices","rewards","official","community"]');
   });
-  it("十语言 solarSystem 组 key 完全一致（33 个）", () => {
+  it("十语言 solarSystem 组 key 完全一致（22 个，2026-12-09 删 11 个 DEMO 孤儿键）", () => {
     for (const loc of ["zh-CN", "zh-TW", "en", "ko", "ja", "ar", "th", "es", "fr", "ru"]) {
       const dict = JSON.parse(read(`locales/${loc}.json`)) as Record<string, Record<string, string>>;
       expect(Object.keys(dict.solarSystem ?? {}).sort()).toEqual([...EXPECTED_SOLAR_KEYS].sort());

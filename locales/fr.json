@@ -562,24 +562,15 @@
     "viewDetails": "Voir les détails"
   },
   "solarSystem": {
-    "activeUsers": "ACTIVE USERS",
     "backToOrbit": "Retour à l'orbite",
     "blocks": "Blocs",
     "collapse": "Réduire",
     "demo": "DEMO",
-    "demoData": "Données de démonstration",
     "expand": "Déplier",
-    "hashRate": "NETWORK TPS",
-    "kpiSubActiveUsers": "Adresses actives",
-    "kpiSubGas": "Gas {gwei} Gwei",
-    "kpiSubHashRate": "TPS et gaz",
     "kpiSubTotalBlocks": "Hauteur du dernier bloc",
-    "kpiSubTransactions": "Transactions cumulées",
     "kpiSubVolume24h": "Volume d'échange sur 24 h",
-    "largeTransactions": "Transactions importantes",
     "live": "En direct",
     "loading": "Chargement de l'orbite…",
-    "networkActivity": "Live Network Activity",
     "networkStatistics": "Statistiques du réseau",
     "nextUpdateIn": "Prochaine mise à jour dans {seconds} s",
     "noData": "Aucune donnée",
@@ -591,10 +582,8 @@
     "subtitle": "Vingt et une chaînes, un observatoire orbital — touchez un astre pour voir les données en chaîne en direct",
     "title": "Chaînes prises en charge",
     "totalBlocks": "TOTAL BLOCKS",
-    "transactions": "TRANSACTIONS",
     "viewAll": "Tout afficher",
-    "volume24h": "24H VOLUME",
-    "volumeTrend": "24h Volume Trend"
+    "volume24h": "24H VOLUME"
   },
   "globe": {
     "title": "Globe terrestre",

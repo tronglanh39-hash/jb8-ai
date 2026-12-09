@@ -562,24 +562,15 @@
     "viewDetails": "ดูรายละเอียด"
   },
   "solarSystem": {
-    "activeUsers": "ACTIVE USERS",
     "backToOrbit": "กลับสู่วงโคจร",
     "blocks": "บล็อก",
     "collapse": "ย่อ",
     "demo": "DEMO",
-    "demoData": "ข้อมูลสาธิต",
     "expand": "ขยาย",
-    "hashRate": "NETWORK TPS",
-    "kpiSubActiveUsers": "ที่อยู่ที่ใช้งานอยู่",
-    "kpiSubGas": "Gas {gwei} Gwei",
-    "kpiSubHashRate": "TPS และ Gas",
     "kpiSubTotalBlocks": "ความสูงของบล็อกล่าสุด",
-    "kpiSubTransactions": "ธุรกรรมสะสม",
     "kpiSubVolume24h": "มูลค่าการซื้อขาย 24 ชั่วโมง",
-    "largeTransactions": "ธุรกรรมขนาดใหญ่",
     "live": "สด",
     "loading": "กำลังโหลดวงโคจร…",
-    "networkActivity": "Live Network Activity",
     "networkStatistics": "สถิติเครือข่าย",
     "nextUpdateIn": "อัปเดตครั้งต่อไปใน {seconds} วินาที",
     "noData": "ยังไม่มีข้อมูล",
@@ -591,10 +582,8 @@
     "subtitle": "21 เชน หนึ่งหอดูดาววงโคจร — แตะดาวใดก็ได้เพื่อดูข้อมูลออนเชนแบบเรียลไทม์",
     "title": "เชนที่รองรับ",
     "totalBlocks": "TOTAL BLOCKS",
-    "transactions": "TRANSACTIONS",
     "viewAll": "ดูทั้งหมด",
-    "volume24h": "24H VOLUME",
-    "volumeTrend": "24h Volume Trend"
+    "volume24h": "24H VOLUME"
   },
   "globe": {
     "title": "ลูกโลก",

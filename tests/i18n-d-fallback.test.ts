@@ -417,7 +417,9 @@ describe("F-02 ja 字典四值复核：合法日文汉字词，非漏翻", () =>
     // evaluation.shareX="X"（分享按钮品牌名，中英文同形），同值清单由 25 个变为 27 个。
     // 太阳系/地球仪新增 11 个语言无关值：solarSystem.* 9 个（KPI 大写英文标签，
     // 十语言同值，zh-CN 自身亦为英文原文）+ globe.filterCex/filterDex 2 个
-    // （CEX/DEX 通用缩写，十语言同值），同值清单由 26 个变为 37 个。
+    // （CEX/DEX 通用缩写，十语言同值），同值清单由 26 个变为 37 个；
+    // 2026-12-09 DEMO 隐藏删除 solarSystem.* 6 个同值键（activeUsers / hashRate /
+    // kpiSubGas / networkActivity / transactions / volumeTrend），清单 37 个变为 31 个。
     expect(ja.notifications.label).toBe("通知");
     expect(ja.explorer.statusOk).toBe("正常");
     expect(ja.explorer.direction).toBe("方向");
@@ -452,15 +454,9 @@ describe("F-02 ja 字典四值复核：合法日文汉字词，非漏翻", () =>
         "nav.dex",
         "notifications.label",
         "platformCard.adultOnly",
-        "solarSystem.activeUsers",
         "solarSystem.demo",
-        "solarSystem.hashRate",
-        "solarSystem.kpiSubGas",
-        "solarSystem.networkActivity",
         "solarSystem.totalBlocks",
-        "solarSystem.transactions",
         "solarSystem.volume24h",
-        "solarSystem.volumeTrend",
         "updates.channelDiscord",
         "updates.channelMedium",
         "updates.channelReddit",
