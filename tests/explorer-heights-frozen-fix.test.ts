@@ -6,7 +6,8 @@
  * 覆盖：
  * ① capStaleExplorerHeights：新鲜保留 / 恰好 5 分钟保留 / 超 5 分钟置 null
  *    + 标 stale + fetchedAt 取组装时刻 / 有更旧回退时间时取回退时间 /
- *    无 assembledAt 原样返回 / 非法日期原样返回 / 区块与报价不动。
+ *    无 assembledAt 按过期处理（高度置 null，2026-12-10 高度陈旧修复 ③）
+ *    / 非法日期原样返回 / 区块与报价不动。
  * ② fetchExplorerHeights：成功取数带 assembledAt / 单链失败走 lastKnown
  *    回退并标 stale / 全灭不抛错、全 null（并记一行 warn）。
  * ③ fetchExplorerBlocks：首页链高度取 6 块 / 高度 null 时 blocksFailed /
@@ -107,9 +108,16 @@ describe("① capStaleExplorerHeights（Explorer 高度 5 分钟年龄上限）"
     expect(out.heightsFetchedAt).toBe(fallbackAt);
   });
 
-  it("无 heightsAssembledAt → 原样返回（护栏不生效）", () => {
-    const data = heightsFixture(undefined);
-    expect(capStaleExplorerHeights(data, NOW)).toBe(data);
+  it("无 heightsAssembledAt → 按过期处理：高度全 null + 标 stale（2026-12-10 高度陈旧修复 ③，收口旁路）", () => {
+    const data = heightsFixture(undefined, new Date(NOW - 4 * 60 * 1000).toISOString());
+    const out = capStaleExplorerHeights(data, NOW);
+    expect(out.heights).toEqual({ eth: null, btc: null });
+    expect(out.heightsStale).toBe(true);
+    // 已有的回退时间保留（更诚实）；区块与报价不动（只动高度段）。
+    expect(out.heightsFetchedAt).toBe(new Date(NOW - 4 * 60 * 1000).toISOString());
+    expect(out.blocks).toBe(data.blocks);
+    expect(out.prices).toBe(data.prices);
+    expect(out.market).toBe(data.market);
   });
 
   it("非法日期 → 原样返回", () => {

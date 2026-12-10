@@ -23,7 +23,8 @@
  * （2026-12-06 高度冻结约 4 小时）；分段后单次再验证只剩本段取数，数秒完成。
  * 旧键废弃——新键冷启动一次即建新条目，无需迁移。
  * 高度段另有 5 分钟年龄护栏（capStaleExplorerHeights）：条目组装时刻记
- * heightsAssembledAt，超龄即标延迟、高度置“暂无”，不再静默展示旧高度。
+ * heightsAssembledAt，超龄即标延迟、高度置“暂无”，不再静默展示旧高度；
+ * 无组装时刻的旧条目按过期处理（2026-12-10 高度陈旧修复 ③）。
  *
  * 只缓存原始数据：区块的 age 文案按语言格式化，须由页内在渲染时按当前
  * 语言现算（缓存里不存格式化后的文案，否则第一请求的语言会污染其他语言）。
@@ -70,8 +71,8 @@ export interface ExplorerHomeData {
   /** 最旧合并高度值的取数时间（heightsStale 时为原取数时间，供前台显示“数据截至”）；无回退时为 undefined。 */
   heightsFetchedAt?: string;
   /** 高度段组装完成时刻（2026-12-07 高度冻结修复 ①）：本条目 heights 的取数
-   * 时间，供服务时年龄护栏（capStaleExplorerHeights）用；旧条目无此字段时
-   * 护栏不生效（新缓存键冷启动后恒有）。 */
+   * 时间，供服务时年龄护栏（capStaleExplorerHeights）用；无此字段的旧条目
+   * 按过期处理（2026-12-10 高度陈旧修复 ③：高度置 null，不原样返回）。 */
   heightsAssembledAt?: string;
   /** 首页链最新 6 块（原始数据）；取不到为空数组。 */
   blocks: ExplorerHomeBlockRaw[];
@@ -146,16 +147,45 @@ export const EXPLORER_HEIGHTS_MAX_AGE_MS = 5 * 60 * 1000;
 const lastKnownHeights = new Map<string, { height: number; fetchedAt: string }>();
 
 /**
+ * 高度单调性校验（2026-12-10 高度陈旧修复 ①，纯函数，便于单元测试）：
+ * 上游高度源是多源竞速（BTC 三源 Promise.any 先胜者为准），某源可能返回
+ * 一年前甚至更旧的高度；新高度低于该链上次确认高度即判脏——该链置 null
+ * 显示“暂无”，不显示旧数。等于上次高度时放行（同一高度重复取到是正常
+ * 的，慢链两次取样之间可能不出块）。调用方负责：被判脏的链不更新
+ * lastKnown、也不参与 stale 回退（回退会把上次好值顶回来，仍属旧数）。
+ */
+export function rejectRegressedHeights(
+  heights: Record<string, number | null>,
+  known: Map<string, { height: number; fetchedAt: string }>,
+): { heights: Record<string, number | null>; rejected: string[] } {
+  const out: Record<string, number | null> = {};
+  const rejected: string[] = [];
+  for (const [id, h] of Object.entries(heights)) {
+    const k = known.get(id);
+    if (h !== null && k && h < k.height) {
+      out[id] = null;
+      rejected.push(id);
+    } else {
+      out[id] = h;
+    }
+  }
+  return { heights: out, rejected };
+}
+
+/**
  * 高度段 stale 回退（纯函数，便于单元测试）：单链取数失败（null）时，
  * 若 lastKnown 有 ≤5 分钟的旧值则返回旧值并记 stale；超 5 分钟置 null。
  * heightsFetchedAt 取最旧回退值的取数时间（与价格 fetchedAt 即原快照时间
  * 同口径）；无回退时 heightsStale=false、heightsFetchedAt=null。
  * 边界含内（恰好 5 分钟保留），与价格 capStaleExplorerPrices 同口径。
+ * skipFallback（2026-12-10 高度陈旧修复 ①）：被单调性校验判脏的链不参与
+ * 回退——回退值本身就是旧数，判脏链宁缺毋滥，等下次再验证取到更新值再恢复。
  */
 export function applyStaleHeights(
   heights: Record<string, number | null>,
   known: Map<string, { height: number; fetchedAt: string }>,
   nowMs = Date.now(),
+  skipFallback: ReadonlySet<string> = new Set(),
 ): { heights: Record<string, number | null>; heightsStale: boolean; heightsFetchedAt: string | null } {
   let heightsStale = false;
   let oldestMs: number | null = null;
@@ -163,6 +193,10 @@ export function applyStaleHeights(
   for (const [id, h] of Object.entries(heights)) {
     if (h !== null) {
       out[id] = h;
+      continue;
+    }
+    if (skipFallback.has(id)) {
+      out[id] = null;
       continue;
     }
     const k = known.get(id);
@@ -330,14 +364,27 @@ export async function fetchExplorerHeights(
     }),
   );
 
+  // 高度单调性校验（2026-12-10 高度陈旧修复 ①）：新高度低于该链上次确认
+  // 高度即判脏（上游竞速源可能返回一年前的旧值，见 2026-12-10 诊断）——
+  // 判脏链置 null 显示“暂无”，不更新 lastKnown、不参与 stale 回退。
+  // 注意：lastKnown 是 per-isolate 内存，冷 isolate 首渲无基线、校验不生效，
+  // 仍可能放行首个旧值；这是本层能力的边界，见检查点。
+  const { heights: checkedHeights, rejected } = rejectRegressedHeights(heights, lastKnownHeights);
+  if (rejected.length > 0) {
+    console.warn(
+      `[explorer-heights] regressed heights rejected: ${rejected
+        .map((id) => `${id}=${heights[id]}<${lastKnownHeights.get(id)?.height}`)
+        .join(", ")}`,
+    );
+  }
   // 高度 stale 回退（2026-12-05）：成功取到的高度记入模块级 lastKnown，
   // 供下次单链失败时顶替；取数时间取本次组装完成时刻（各链取数在数秒内
   // 完成，5 分钟窗口下误差可忽略）。
   const assembledAt = new Date().toISOString();
-  for (const [id, h] of Object.entries(heights)) {
+  for (const [id, h] of Object.entries(checkedHeights)) {
     if (h !== null) lastKnownHeights.set(id, { height: h, fetchedAt: assembledAt });
   }
-  const staleHeights = applyStaleHeights(heights, lastKnownHeights);
+  const staleHeights = applyStaleHeights(checkedHeights, lastKnownHeights, Date.now(), new Set(rejected));
   // 轻量失败日志（2026-12-07 高度冻结修复，③顺手）：本函数只在缓存未命中 /
   // 再验证时跑一次，不在每次请求上跑——DO 再验证的部分失败从此可见。
   const failedCount = Object.values(staleHeights.heights).filter((h) => h === null).length;
@@ -346,6 +393,14 @@ export async function fetchExplorerHeights(
       `[explorer-heights] ${failedCount}/${enabledIds.length} heights null after stale fallback (home=${homeChainId ?? "none"})`,
     );
   }
+  // 条目可观测性（2026-12-10 高度陈旧修复 ⑤）：每次组装（即每次条目写入 /
+  // 再验证）记一行写入时间 + 各链高度，供下次诊断直接比对 R2 条目内容
+  // （条目本身已有 assembledAt + heights 字段，本行让它进 Worker 日志）。
+  console.info(
+    `[explorer-heights] entry assembled at ${assembledAt}: ${enabledIds
+      .map((id) => `${id}=${staleHeights.heights[id] ?? "null"}`)
+      .join(" ")}`,
+  );
   return {
     heights: staleHeights.heights,
     heightsStale: staleHeights.heightsStale,
@@ -477,11 +532,22 @@ export function capStaleExplorerPrices(data: ExplorerHomeData, nowMs = Date.now(
  * 自己的年龄语义，不动。不在超龄时内联重取（那会让每次超龄命中都付出约
  * 10 秒冷渲染，且不回写 unstable_cache 条目）；靠修好的分段 DO 再验证回填。
  * 边界含内：恰好 5 分钟保留，与价格护栏同口径。无 heightsAssembledAt 的
- * 旧条目（新缓存键冷启动前不存在）护栏不生效，原样返回。
+ * 旧条目（2026-12-10 高度陈旧修复 ③，收口旁路）：无法证明新鲜度，不得原样
+ * 返回，按过期处理——高度全部置 null 走“暂无”空态、标 stale；下次再验证
+ * 写回带 assembledAt 的新条目后恢复。
  */
 export function capStaleExplorerHeights(data: ExplorerHomeData, nowMs = Date.now()): ExplorerHomeData {
   const assembledAt = data.heightsAssembledAt;
-  if (!assembledAt) return data;
+  if (!assembledAt) {
+    const nulled: Record<string, number | null> = {};
+    for (const id of Object.keys(data.heights)) nulled[id] = null;
+    return {
+      ...data,
+      heights: nulled,
+      heightsStale: true,
+      heightsFetchedAt: data.heightsFetchedAt,
+    };
+  }
   const ageMs = nowMs - Date.parse(assembledAt);
   if (Number.isNaN(ageMs) || ageMs <= EXPLORER_HEIGHTS_MAX_AGE_MS) return data;
   const nulled: Record<string, number | null> = {};
