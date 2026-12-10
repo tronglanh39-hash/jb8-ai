@@ -93,8 +93,11 @@ export default function BrandHistoryFeed({
         </span>
         {prev !== null ? (
           <span className="text-sm text-slate-300">
+            {/* 2026-12-10：分数变化与排名变化各有所指——总分不变时排名仍可因
+                对手分数变化而升降（如 Binance 83.0 不变、排名 3→2→1）。两数
+                各标标签（Change 管总分、Rank 管排名），避免读作自相矛盾。 */}
             {labels.change} {formatDelta(deltaComposite)}
-            {deltaRank !== null ? ` · ${formatRankDelta(deltaRank)}` : ""}
+            {deltaRank !== null ? ` · ${labels.rank} ${formatRankDelta(deltaRank)}` : ""}
           </span>
         ) : null}
       </div>

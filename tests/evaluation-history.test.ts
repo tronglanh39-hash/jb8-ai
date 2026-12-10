@@ -350,6 +350,35 @@ describe("history dimNames（BrandHistoryFeed 维度名本地化）", () => {
     );
     expect(html).toContain("合规与牌照");
   });
+
+  it("BrandHistoryFeed 渲染：总分不变、排名上升时两数各标标签（Change 0 · Rank ↑1）", () => {
+    // Binance：2026-12-01 总分 83.0 排名 #2 → 2026-12-02 总分 83.0 排名 #1。
+    // 分数差 0、排名升 1 位各有所指（排名可因对手分数变化而动），旧文案
+    // "Change 0 · ↑1" 无排名标签、读作自相矛盾；新文案须带 Rank 标签。
+    const entries: BrandHistoryEntry[] = getBrandHistory("cex", "binance").map(
+      ({ snapshot, brand }) => ({
+        snapshotId: snapshot.snapshotId,
+        snapshotDate: snapshot.snapshotDate,
+        note: snapshot.note,
+        brand,
+      }),
+    );
+    const dimensions = getHistoryModule(latestHistorySnapshot(), "cex")?.dimensions ?? [];
+    const dict = readJson("en");
+    const labels = buildHistoryLabels((p, f) => dict[p.split(".")[0]]?.[p.split(".")[1]] ?? f);
+    const html = renderToStaticMarkup(
+      createElement(BrandHistoryFeed, {
+        entries,
+        dimensions,
+        labels,
+        badgeLabel: "6D",
+        locale: "en",
+      }),
+    );
+    expect(html).toContain("Change 0");
+    expect(html).toContain("Rank ↑1");
+    expect(html).not.toContain(" · ↑1");
+  });
 });
 
 describe("新文件去注释后无中文硬编码", () => {
