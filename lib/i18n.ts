@@ -9,6 +9,8 @@
  * 见该布局文件注释：OpenNext 中间件转换层带 Cookie 即崩溃）。
  */
 
+import { cache } from "react";
+
 export const LOCALES = [
   'zh-CN',
   'en',
@@ -251,17 +253,27 @@ function mergeDictionaries(
  * 回退 en（A 组，V3.8 本地化修复：旧实现一律回退 zh-CN，任意 key
  * 漏翻都会让 /en、/ko 等页面出现中文）。若目标语言文件本身加载
  * 失败，也整体回退到同一兜底语言。
+ *
+ * 包一层 React cache()（2026-12-10 getdictionary-cache-fix）：
+ * 同请求内 generateMetadata + 页面组件 + layout 各调一次，
+ * 未缓存时每次都要加载+解析 56KB 字典（非中文 locale 还要合并），
+ * 是 Cloudflare Workers 免费版 10ms CPU 上限下间歇性 1102 的
+ * 贡献项之一；缓存后每请求每语言只加载解析一次。字典是静态
+ * JSON、结果纯由 locale 决定，缓存无正确性风险；getSiteTexts
+ *（lib/site-config.ts）已是同款写法。
  */
-export async function getDictionary(locale: Locale): Promise<Dictionary> {
-  const fallbackLocale: Locale = locale.startsWith("zh") ? DEFAULT_LOCALE : "en";
-  const fallback = await loadDictionary(fallbackLocale);
-  if (locale === fallbackLocale) {
-    return fallback;
-  }
-  try {
-    const localeDict = await loadDictionary(locale);
-    return mergeDictionaries(fallback, localeDict);
-  } catch {
-    return fallback;
-  }
-}
+export const getDictionary = cache(
+  async (locale: Locale): Promise<Dictionary> => {
+    const fallbackLocale: Locale = locale.startsWith("zh") ? DEFAULT_LOCALE : "en";
+    const fallback = await loadDictionary(fallbackLocale);
+    if (locale === fallbackLocale) {
+      return fallback;
+    }
+    try {
+      const localeDict = await loadDictionary(locale);
+      return mergeDictionaries(fallback, localeDict);
+    } catch {
+      return fallback;
+    }
+  },
+);
