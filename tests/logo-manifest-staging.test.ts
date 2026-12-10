@@ -1,7 +1,9 @@
 /**
  * Logo 替换轮 B 组单测：manifest 接线、尺寸表、staging 判定。
  * 锚定重制轮 + 浏览器下载整合后清单（ready 40 / text_chip 3 / quality_insufficient 0 /
- * restricted 0），2026-12-03 视觉修复打包 lane OKX 翻为 ready 后为 ready 41 / text_chip 2：
+ * restricted 0），2026-12-03 视觉修复打包 lane OKX 翻为 ready 后为 ready 41 / text_chip 2；
+ * 2026-12-10 XVideos 翻为 ready 后为 ready 42 / text_chip 2（生产 #18 两轮实测空白，
+ * 旧 SVG 用 <style> class 填色且无内在尺寸，渲染为透明 PNG）：
  * 非 ready 品牌绝不走新 PNG；尺寸一律取实测包围盒，
  * 不谎报画布尺寸；text_chip 品牌不走图片，走纯文字 chip。
  */
@@ -20,9 +22,9 @@ import { IS_STAGING_BUILD } from "@/lib/staging";
 import { isStagingServer } from "@/lib/staging-server";
 
 describe("logo-manifest", () => {
-  it("counts match the verified remake-round + browser-download inventory (41 / 2 / 0 / 0)", () => {
+  it("counts match the verified remake-round + browser-download inventory (42 / 2 / 0 / 0)", () => {
     expect(logoManifestCounts()).toEqual({
-      ready: 41,
+      ready: 42,
       quality_insufficient: 0,
       restricted: 0,
       text_chip: 2,
@@ -54,6 +56,13 @@ describe("logo-manifest", () => {
     expect(resolveLogoPath("okx", "/platforms/okx.svg")).toBe("/platforms/okx.png");
     expect(logoNeedsLightChip("okx", "/platforms/okx.svg")).toBe(true);
     expect(logoNeedsTextChip("okx")).toBe(false);
+    // 2026-12-10 XVideos 翻为 ready：生产 #18 两轮浏览器实测卡片 logo 空白，
+    // 旧 SVG 用 <style> class 填色且无 width/height 内在尺寸；官方白字版渲染为
+    // 透明 PNG（1441×322），白字需深色底，不垫白瓷砖，不走纯文字 chip。
+    expect(resolveLogoPath("xvideos", "/platforms/xvideos.svg")).toBe("/platforms/xvideos.png");
+    expect(logoNeedsLightChip("xvideos", "/platforms/xvideos.svg")).toBe(false);
+    expect(logoNeedsTextChip("xvideos")).toBe(false);
+    expect(getLogoEntry("xvideos")?.background).toBe("transparent");
   });
 
   it("text-chip brands resolve to the old SVG path (the chip is rendered by the component, not an image)", () => {
@@ -141,6 +150,7 @@ describe("logo-dims", () => {
     expect(getLogoDims("/platforms/stake.png")).toEqual({ width: 900, height: 447 });
     expect(getLogoDims("/platforms/coinbase.png")).toEqual({ width: 475, height: 500 });
     expect(getLogoDims("/platforms/okx.png")).toEqual({ width: 916, height: 269 });
+    expect(getLogoDims("/platforms/xvideos.png")).toEqual({ width: 1441, height: 322 });
   });
 
   it("SVG dims are unchanged (odd ratios + 480x160 default)", () => {

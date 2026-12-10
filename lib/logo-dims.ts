@@ -81,6 +81,7 @@ const PNG_BBOX: Record<string, readonly [number, number]> = {
   "tokenpocket": [900, 118],
   "uniswap": [900, 219],
   "upbit": [900, 192],
+  "xvideos": [1441, 322], // 2026-12-10 XVideos 翻 ready：官方白字版 SVG 渲染，原生 1538×408，alpha bbox 1425×306 + 8px 留白
 };
 
 export function getLogoDims(logoPath?: string | null): { width: number; height: number } {

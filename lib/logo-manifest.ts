@@ -8,6 +8,9 @@
  * 2026-12-03 视觉修复打包 lane：OKX 接到官方黑字标（Wikimedia Commons
  * File:OKX logo.svg，PD textlogo），翻为 ready——现为 ready 41 / text_chip 2
  *（rollbit：官方博客图仅 113×32 低于验收线；paradex：Media Kit 禁用于自有产品）。
+ * 2026-12-10 XVideos 翻为 ready（生产 #18 两轮浏览器实测卡片 logo 空白，旧 SVG
+ * 用 <style> class 填色且无 width/height 内在尺寸，属 SVG-as-img 脆弱路径；按 OKX
+ * 同例把官方白字版渲染为透明 PNG）——现为 ready 42 / text_chip 2。
  *
  * 接线方式：D1 `platforms.logo_path` 不动（仍指向旧 `/platforms/{slug}.svg`），
  * 渲染处用 `resolveLogoPath(slug, logoPath)` 查本清单——清单内 `ready` 的品牌
@@ -118,6 +121,7 @@ export const LOGO_MANIFEST: Readonly<Record<string, LogoManifestEntry>> = {
   tokenpocket: { slug: "tokenpocket", width: 900, height: 118, luminance: 65, luminanceClass: "color", background: "transparent", surface: "light", status: "ready", note: "官方 PNG 光栅等比缩小渲染，浅色底用" },
   uniswap: { slug: "uniswap", width: 900, height: 219, luminance: 0, luminanceClass: "dark", background: "transparent", surface: "light", status: "ready", note: "官方品牌包黑色 lockup，浅色底用" },
   upbit: { slug: "upbit", width: 900, height: 192, luminance: 50, luminanceClass: "dark", background: "transparent", surface: "light", status: "ready", note: "深蓝字标，浅色底用" },
+  xvideos: { slug: "xvideos", width: 1441, height: 322, luminance: 220.2, luminanceClass: "white", background: "transparent", surface: "dark", status: "ready", note: "官方白字版（Wikimedia Commons File:Xvideos white logo (2023).svg，source xvideos.com）渲染：2026-12-10 两轮浏览器实测生产 #18 卡片 logo 均空白（img 在位、加载完成后仍为空，邻卡正常；生产下发 SVG 与树内文件逐字节一致、XML 合法，本地 Chromium 同款版式能渲染——根因为旧 SVG 用 <style> class 填色且无 width/height 内在尺寸的 SVG-as-img 脆弱路径）；按 OKX 同例渲染为透明 PNG（原生 1538×408 渲染，alpha bbox 1425×306 + 8px 留白为 1441×322，四角 alpha 全 0），红 X #E1351F + 白字 VIDEOS，白字需深色底；D1 logo_path 未动，仍为旧 SVG 地址；旧 SVG 留作档案，不删除" },
   // ---- text_chip 2：拿不到可用官方 Logo，走纯文字 chip（品牌色底 + 系统字体品牌名，不装成官方标） ----
   rollbit: { slug: "rollbit", width: 415, height: 102, luminance: 95, luminanceClass: "dark", background: "baked-dark", surface: "dark", status: "text_chip", chipBg: "#FFFC39", chipFg: "#000000", note: "官方博客 PNG 仅 113×32（低于验收线）；rollbit.com 451 地区屏蔽，站内 SVG 待浏览器下载；2026-11-30 云端浏览器下载失败：rollbit.com 卡 Cloudflare Turnstile，5 次验证点击全部重置，未取到文件，不再从云端出口重试；2026-12-03 视觉修复打包 lane 复核：rollbit.com 仍 451，官方博客 Logo-1.png 仍 113×32，维持 text_chip；过渡走纯文字 chip（黄色底黑字，黄 #FFFC39 采自官方博客 logo 的 O 标实测色）；下载到站内 SVG 后翻为 ready；width/height 等为旧文件档案值" },
   paradex: { slug: "paradex", width: 900, height: 123, luminance: 0, luminanceClass: "dark", background: "transparent", surface: "light", status: "text_chip", chipBg: "#FFFFFF", chipFg: "#000000", note: "官方 Media Kit 条款禁止将素材用于自有产品；依决定 P1 只留纯文字品牌名（白底黑字；存档 SVG 为单色黑标），绝不用存档 SVG；不擅自联系 marketing@paradex.trade；width/height 等为旧文件档案值" },
