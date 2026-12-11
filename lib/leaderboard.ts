@@ -7,6 +7,7 @@
  * 榜单配置读 leaderboard_config（单行 id='default'），手动干预读
  * leaderboard_overrides（pin 置顶 / hide 隐藏 / exclude 排除统计）。
  */
+import { cache } from "react";
 import type { D1Like } from "./d1";
 import { writeAudit } from "./audit";
 
@@ -128,32 +129,44 @@ export function applyOverrides(
   return [...pinned, ...rest].slice(0, Math.max(1, limit));
 }
 
-/** 读榜单配置；无行或读失败时返回默认值（不抛错、不编造数据）。 */
-export async function getLeaderboardConfig(db: D1Like): Promise<LeaderboardConfig> {
-  try {
-    const row = await db
-      .prepare(
-        "SELECT enabled, limit_count, default_range, sort_rule, position FROM leaderboard_config WHERE id = 'default' LIMIT 1",
-      )
-      .first<{
-        enabled: number;
-        limit_count: number;
-        default_range: string;
-        sort_rule: string;
-        position: string;
-      }>();
-    if (!row) return { ...DEFAULT_LEADERBOARD_CONFIG };
-    return {
-      enabled: row.enabled === 1,
-      limitCount: Math.min(20, Math.max(1, row.limit_count ?? 10)),
-      defaultRange: parseRange(row.default_range, "week"),
-      sortRule: row.sort_rule === "growth" ? "growth" : "clicks",
-      position: row.position === "bottom" || row.position === "hidden" ? row.position : "right",
-    };
-  } catch {
-    return { ...DEFAULT_LEADERBOARD_CONFIG };
-  }
-}
+/**
+ * 读榜单配置；无行或读失败时返回默认值（不抛错、不编造数据）。
+ *
+ * 包一层 React cache()（2026-12-11 1102-nonpaid）：同一请求内页面与
+ * getLeaderboard() 各读一次（/en/apps 总览页、类目页、/api/leaderboard
+ * 均有此重复），未缓存时每次都是一次 D1 往返；/en/apps 单次渲染本就
+ * 约 17 次 D1 往返、逼近 Workers 免费版 10ms CPU 上限，重复查询是
+ * 可直接砍掉的固定成本。配置是单行静态数据，请求内去重无正确性风险；
+ * 跨请求仍每次重读，后台改配置下一请求即生效（与 getDictionary /
+ * getSiteTexts 同款写法；请求外调用退化为不去重、不报错）。
+ */
+export const getLeaderboardConfig = cache(
+  async (db: D1Like): Promise<LeaderboardConfig> => {
+    try {
+      const row = await db
+        .prepare(
+          "SELECT enabled, limit_count, default_range, sort_rule, position FROM leaderboard_config WHERE id = 'default' LIMIT 1",
+        )
+        .first<{
+          enabled: number;
+          limit_count: number;
+          default_range: string;
+          sort_rule: string;
+          position: string;
+        }>();
+      if (!row) return { ...DEFAULT_LEADERBOARD_CONFIG };
+      return {
+        enabled: row.enabled === 1,
+        limitCount: Math.min(20, Math.max(1, row.limit_count ?? 10)),
+        defaultRange: parseRange(row.default_range, "week"),
+        sortRule: row.sort_rule === "growth" ? "growth" : "clicks",
+        position: row.position === "bottom" || row.position === "hidden" ? row.position : "right",
+      };
+    } catch {
+      return { ...DEFAULT_LEADERBOARD_CONFIG };
+    }
+  },
+);
 
 export async function getLeaderboardOverrides(db: D1Like): Promise<LeaderboardOverride[]> {
   try {
