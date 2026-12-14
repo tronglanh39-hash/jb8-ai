@@ -15,11 +15,14 @@
  * - 新内容按 published_at DESC 插到列表顶部（已置顶 is_pinned 条目仍在
  *   最前，新条目排在置顶之后、时间流之首）；右列列表恒为 5 条，
  *   新条目进入时末尾最旧一条移出（只不展示，不删数据）。
- * - 本次会话内经推送到达的条目加“刚刚”徽章（updates.justNow，复用
- *   timeJustNow 文案——“刚刚”只表示“刚推送到你眼前”，不表示发布时间）
- *   + 浅蓝边框（border-sky-300/70）；徽章保留 5 分钟或直到下一次整页
- *   刷新（取先到者），过期自动消失、边框同步恢复（60 秒 tick 时清掉
- *   过期项，最长滞后 60 秒）。
+ * - 本次会话内经推送到达、且发布时间仍在“刚刚”阈值内（<60 秒，
+ *   与卡片相对时间同一 publishedAt 口径，isJustNowPublished）的条目
+ *   加“刚刚”徽章（updates.timeJustNow）+ 浅蓝边框
+ *   （border-sky-300/70）；滞后入库的条目（如发布 18 分钟后才推送
+ *   到达）不打徽章，避免与“18 分钟前”并存矛盾（2026-12-15 首页
+ *   同病实测后同法修）。徽章保留至多 5 分钟或直到下一次整页刷新
+ *   （取先到者），且年龄跨过 60 秒阈值即同帧消失（渲染守卫），
+ *   不与“x 分钟前”并存；过期项另由 60 秒 tick 清掉。
  * - 列表内所有条目相对时间每 60 秒重算一次（单个 setInterval 触发重渲染，
  *   复用 formatUpdateTime；不要每秒重算、不要每条各开定时器）。
  * - 右列标题行右侧显示连接状态（SSE 正常：绿点 + “实时更新中”；
@@ -44,7 +47,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { UpdateItem } from "@/lib/evaluation-updates";
 import UpdateCard from "./UpdateCard";
-import { type UpdatesLabels } from "./updates-labels";
+import { isJustNowPublished, type UpdatesLabels } from "./updates-labels";
 import type { PlatformUpdatesLabels } from "./platform-updates-labels";
 
 /** 右列一屏条数（与 BrandUpdatesFeed 的 BRAND_FEED_LIMIT = 5 一致）。 */
@@ -115,6 +118,25 @@ export function mergeLiveItems(
   return { items: [...pinned, ...rest].slice(0, limit), freshIds };
 }
 
+/**
+ * 本次推送新到达条目中可打“刚刚”徽章的 id：只认发布时间在
+ * “刚刚”阈值内者（与相对时间同一 publishedAt 口径，共享
+ * updates-labels 的 isJustNowPublished）；滞后入库条目（如
+ * 18 分钟前发布、刚推送到达）不打，避免徽章与卡片“18 分钟前”
+ * 自相矛盾。纯函数，供测试。
+ */
+export function platformJustNowIds(
+  items: UpdateItem[],
+  freshIds: number[],
+  nowMs: number = Date.now(),
+): number[] {
+  const byId = new Map(items.map((i) => [i.id, i]));
+  return freshIds.filter((id) => {
+    const item = byId.get(id);
+    return item !== undefined && isJustNowPublished(item.publishedAt, nowMs);
+  });
+}
+
 /** “更新于”绝对时间：MM-DD HH:mm（用户本地时区；非法值原样返回）。 */
 export function formatLastCollected(iso: string): string {
   const d = new Date(iso);
@@ -182,9 +204,12 @@ export default function PlatformUpdatesLive({
     const now = Date.now();
     setItems((prev) => {
       const { items: next, freshIds } = mergeLiveItems(prev, incoming);
-      if (freshIds.length > 0) {
+      // 只给发布时间在“刚刚”阈值内的新条目打徽章（publishedAt 口径，
+      // 与相对时间一致）；滞后入库条目不打，防“18 分钟前”+“刚刚”并存。
+      const badgeIds = platformJustNowIds(next, freshIds, now);
+      if (badgeIds.length > 0) {
         const expires: Record<number, number> = {};
-        for (const id of freshIds) expires[id] = now + JUST_NOW_MS;
+        for (const id of badgeIds) expires[id] = now + JUST_NOW_MS;
         setJustNow((prevJustNow) => ({ ...prevJustNow, ...expires }));
       }
       return next;
@@ -345,9 +370,12 @@ export default function PlatformUpdatesLive({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [brand, evalModule]);
 
-  // “刚刚”徽章只看 justNow state 是否仍有该 id：过期项由 60 秒 tick
-  // 清掉（最长滞后 60 秒，见文件头）；渲染期不读 Date.now()、不读 ref。
-  const isJustNow = (id: number): boolean => justNow[id] !== undefined;
+  // “刚刚”徽章：justNow state 有该 id 且发布时间仍在“刚刚”阈值内
+  // （与相对时间同一 publishedAt 口径）；年龄跨过 60 秒后徽章与边框
+  // 同帧消失，不与“x 分钟前”并存（state 过期项另由 60 秒 tick 清掉）。
+  // justNow 只在客户端推送后写入，SSR 恒为空，无水合差异。
+  const isJustNow = (item: UpdateItem): boolean =>
+    justNow[item.id] !== undefined && isJustNowPublished(item.publishedAt);
 
   const lastCollectedText =
     lastCollectedAt !== null
@@ -377,7 +405,7 @@ export default function PlatformUpdatesLive({
       ) : null}
       <div className="mt-4 flex flex-col gap-4">
         {items.map((item) => {
-          const fresh = isJustNow(item.id);
+          const fresh = isJustNow(item);
           return (
             <div key={item.id} className="relative min-w-0">
               {fresh ? (

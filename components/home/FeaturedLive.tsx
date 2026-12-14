@@ -19,10 +19,13 @@
  *   SSE 恢复（onopen）后停轮询。降级是前端本地状态，不写库。
  * - 新内容按 date DESC 插到列表顶部；列表恒为 FEATURED_LIVE_LIMIT 条，
  *   新条目进入时末尾最旧一条移出（只不展示，不删数据）。
- * - 本次会话内经推送到达的条目加“刚刚”徽章（updates.timeJustNow）
- *   + 浅蓝边框（border-sky-300/70）；徽章保留 5 分钟或直到下一次整页
- *   刷新（取先到者），过期自动消失、边框同步恢复（60 秒 tick 时清掉
- *   过期项，最长滞后 60 秒）。
+ * - 本次会话内经推送到达、且发布时间仍在“刚刚”阈值内（<60 秒，
+ *   与卡片底部相对时间同一 publishedAt 口径，isJustNowPublished）
+ *   的条目加“刚刚”徽章（updates.timeJustNow）+ 浅蓝边框
+ *   （border-sky-300/70）；滞后入库的条目（如发布 18 分钟后才推送
+ *   到达）不打徽章，避免与“18 分钟前”并存矛盾（2026-12-15 实测）。
+ *   徽章保留至多 5 分钟或直到下一次整页刷新（取先到者），且年龄
+ *   跨过 60 秒阈值即同帧消失（渲染守卫），不与“x 分钟前”并存。
  * - 列表内所有条目相对时间每 60 秒重算一次（单个 setInterval 触发重渲染，
  *   复用 formatUpdateTime；不要每秒重算、不要每条各开定时器）。
  * - 列表上方右侧显示连接状态（SSE 正常：绿点 + “实时更新中”；
@@ -50,7 +53,12 @@ import {
   mergeFeaturedItems,
   type FeaturedFeedItem,
 } from "@/lib/featured-feed";
-import { formatResearchDailyAsOf, formatUpdateTime, type UpdatesLabels } from "../evaluation/updates-labels";
+import {
+  formatResearchDailyAsOf,
+  formatUpdateTime,
+  isJustNowPublished,
+  type UpdatesLabels,
+} from "../evaluation/updates-labels";
 
 /** “刚刚”徽章保留时长：5 分钟。 */
 export const FEATURED_JUST_NOW_MS = 5 * 60_000;
@@ -73,6 +81,24 @@ export function featuredNextReconnectDelayMs(failures: number): number {
 /** 是否该进降级轮询。 */
 export function featuredShouldStartPolling(failures: number): boolean {
   return failures >= FEATURED_MAX_FAILURES_BEFORE_POLL;
+}
+
+/**
+ * 本次推送新到达条目中可打“刚刚”徽章的 key：只认发布时间在
+ * “刚刚”阈值内者（与相对时间同一 publishedAt 口径）；滞后入库
+ * 条目（如 18 分钟前发布、刚推送到达）不打，避免徽章与卡片底部
+ * “18 分钟前”自相矛盾。纯函数，供测试。
+ */
+export function featuredJustNowKeys(
+  items: FeaturedFeedItem[],
+  freshKeys: string[],
+  nowMs: number = Date.now(),
+): string[] {
+  const byKey = new Map(items.map((i) => [i.key, i]));
+  return freshKeys.filter((key) => {
+    const item = byKey.get(key);
+    return item !== undefined && isJustNowPublished(item.date, nowMs);
+  });
 }
 
 export default function FeaturedLive({
@@ -140,9 +166,12 @@ export default function FeaturedLive({
     const now = Date.now();
     setItems((prev) => {
       const { items: next, freshKeys } = mergeFeaturedItems(prev, incoming);
-      if (freshKeys.length > 0) {
+      // 只给发布时间在“刚刚”阈值内的新条目打徽章（publishedAt 口径，
+      // 与相对时间一致）；滞后入库条目不打，防“18 分钟前”+“刚刚”并存。
+      const badgeKeys = featuredJustNowKeys(next, freshKeys, now);
+      if (badgeKeys.length > 0) {
         const expires: Record<string, number> = {};
-        for (const key of freshKeys) expires[key] = now + FEATURED_JUST_NOW_MS;
+        for (const key of badgeKeys) expires[key] = now + FEATURED_JUST_NOW_MS;
         setJustNow((prevJustNow) => ({ ...prevJustNow, ...expires }));
       }
       return next;
@@ -270,9 +299,12 @@ export default function FeaturedLive({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [locale, channel]);
 
-  // “刚刚”徽章只看 justNow state 是否仍有该 key：过期项由 60 秒 tick
-  // 清掉（最长滞后 60 秒）；渲染期不读 Date.now()、不读 ref。
-  const isJustNow = (key: string): boolean => justNow[key] !== undefined;
+  // “刚刚”徽章：justNow state 有该 key 且发布时间仍在“刚刚”阈值内
+  // （与相对时间同一 publishedAt 口径）；年龄跨过 60 秒后徽章与边框
+  // 同帧消失，不与“x 分钟前”并存（state 过期项另由 60 秒 tick 清掉）。
+  // justNow 只在客户端推送后写入，SSR 恒为空，无水合差异。
+  const isJustNow = (item: FeaturedFeedItem): boolean =>
+    justNow[item.key] !== undefined && isJustNowPublished(item.date);
 
   const cardEyebrow = useCallback(
     (item: FeaturedFeedItem): string | null => {
@@ -299,7 +331,7 @@ export default function FeaturedLive({
       </div>
       <div className="grid w-full grid-cols-1 gap-4 lg:grid-cols-2">
         {items.map((item) => {
-          const fresh = isJustNow(item.key);
+          const fresh = isJustNow(item);
           const eyebrow = cardEyebrow(item);
           const href = featuredItemHref(item, locale);
           // 研报日报：徽章 + 覆盖日（发布日 − 1 天），说明标题/摘要里的

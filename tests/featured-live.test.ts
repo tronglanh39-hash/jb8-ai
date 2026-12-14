@@ -13,10 +13,13 @@ import path from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import FeaturedLive from "@/components/home/FeaturedLive";
+import FeaturedLive, { featuredJustNowKeys } from "@/components/home/FeaturedLive";
 import {
   buildUpdatesLabels,
   formatResearchDailyAsOf,
+  formatUpdateTime,
+  isJustNowPublished,
+  JUST_NOW_THRESHOLD_MS,
   researchDailyCoveredDate,
 } from "@/components/evaluation/updates-labels";
 import {
@@ -843,5 +846,57 @@ describe("研报日报（isResearchDaily / 降权 / 标签）", () => {
       expect(marketDict("en").expanding).toBe("Loading…");
       expect(marketDict("en").noMoreCoins).toBe("No more coins available right now.");
     });
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/* “刚刚”徽章与相对时间同一口径（2026-12-15 gap-scan：首页首条同时显    */
+/* “18 分钟前”与“刚刚”徽章——徽章原按推送到达时刻打标、相对时间按       */
+/* publishedAt，滞后入库条目两徽标并存。统一到 publishedAt 阈值。）     */
+/* ------------------------------------------------------------------ */
+
+describe("刚刚徽章口径（isJustNowPublished / featuredJustNowKeys）", () => {
+  const nowMs = Date.parse("2026-12-15T00:20:00.000Z");
+  const labels = buildUpdatesLabels((_, fb) => fb, "zh-CN");
+
+  it("18 分钟前发布的条目：相对时间显 18 min ago，且不算刚刚", () => {
+    const publishedAt = new Date(nowMs - 18 * 60_000).toISOString();
+    expect(formatUpdateTime(publishedAt, "zh-CN", labels, nowMs)).toBe("18 min ago");
+    expect(isJustNowPublished(publishedAt, nowMs)).toBe(false);
+  });
+
+  it("推送刚到达但发布已 18 分钟的条目不打刚刚徽章", () => {
+    const stale = item({
+      key: "update:stale",
+      kind: "update",
+      date: new Date(nowMs - 18 * 60_000).toISOString(),
+    });
+    const fresh = item({
+      key: "update:fresh",
+      kind: "update",
+      date: new Date(nowMs - 30_000).toISOString(),
+    });
+    expect(featuredJustNowKeys([stale, fresh], ["update:stale", "update:fresh"], nowMs)).toEqual([
+      "update:fresh",
+    ]);
+  });
+
+  it("阈值内（<60 秒）与未来时间算刚刚，恰满 60 秒不算", () => {
+    expect(isJustNowPublished(new Date(nowMs - 59_999).toISOString(), nowMs)).toBe(true);
+    expect(isJustNowPublished(new Date(nowMs + 5_000).toISOString(), nowMs)).toBe(true);
+    expect(isJustNowPublished(new Date(nowMs - JUST_NOW_THRESHOLD_MS).toISOString(), nowMs)).toBe(
+      false,
+    );
+    expect(JUST_NOW_THRESHOLD_MS).toBe(60_000);
+  });
+
+  it("非法日期不算刚刚、不打徽章", () => {
+    expect(isJustNowPublished("not-a-date", nowMs)).toBe(false);
+    const bad = item({ key: "update:bad", kind: "update", date: "not-a-date" });
+    expect(featuredJustNowKeys([bad], ["update:bad"], nowMs)).toEqual([]);
+  });
+
+  it("freshKeys 中不在列表内的 key 不打徽章", () => {
+    expect(featuredJustNowKeys([], ["update:gone"], nowMs)).toEqual([]);
   });
 });

@@ -140,6 +140,24 @@ export function formatResearchDailyAsOf(
 }
 
 /**
+ * “刚刚”阈值：发布时间距今 <60 秒（未来时间含时钟偏差亦算）。
+ * 相对时间文案与实时流“刚刚”徽章共用同一口径（都按 publishedAt），
+ * 不许一处按发布时间、一处按推送到达时刻——否则滞后入库的条目会
+ * 同时显“18 分钟前”与“刚刚”徽章（2026-12-15 首页实测）。
+ */
+export const JUST_NOW_THRESHOLD_MS = 60_000;
+
+/** 发布时间是否落在“刚刚”阈值内（非法日期为 false）。 */
+export function isJustNowPublished(
+  publishedAt: string,
+  nowMs: number = Date.now(),
+): boolean {
+  const ms = Date.parse(publishedAt);
+  if (Number.isNaN(ms)) return false;
+  return nowMs - ms < JUST_NOW_THRESHOLD_MS;
+}
+
+/**
  * 相对时间：x 分钟前 / x 小时前 / x 天前；超过 7 天显示绝对日期（按 UTC
  * 日期算，显式 timeZone: "UTC" 使服务端与浏览器两端一致；此前未指定
  * 时区，UTC 16:00–24:00 发布的条目两端日期可差一天，致水合不一致）。
@@ -154,7 +172,7 @@ export function formatUpdateTime(
   const ms = Date.parse(publishedAt);
   if (Number.isNaN(ms)) return publishedAt;
   const diff = nowMs - ms;
-  if (diff < 60_000) return labels.timeJustNow;
+  if (diff < JUST_NOW_THRESHOLD_MS) return labels.timeJustNow;
   const minutes = Math.floor(diff / 60_000);
   if (minutes < 60) return labels.timeMinutesAgo.replace("{n}", String(minutes));
   const hours = Math.floor(minutes / 60);
