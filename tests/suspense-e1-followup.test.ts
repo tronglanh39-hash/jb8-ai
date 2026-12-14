@@ -30,17 +30,13 @@ describe("GSP 根治（详情页无动态 API）", () => {
   const src = read(DETAIL);
   const code = stripComments(src);
 
-  it("revalidate=60 仍在位", () => {
-    expect(src).toContain("export const revalidate = 60;");
-  });
-
-  it("generateStaticParams 已恢复，按 active 排除已下线（含 coinex）", () => {
-    expect(src).toContain("export async function generateStaticParams()");
-    // 平台数 lane（2026-12-03）：GSP 由按 slug 排除 coinex 改为按 active 过滤，
-    // coinex 与 sportsbet 均 active: false，不预生成（42 → 41 家，420 → 410 路）；
-    // e1-generate-static-params.test.ts 已同步，本处是同一断言的遗漏。
-    expect(src).toContain("PLATFORMS.filter((p) => p.active)");
-    expect(src).not.toContain('p.slug !== "coinex"');
+  it("详情页 force-dynamic、无 ISR/GSP（2026-12-14 首屏闪错修复）", () => {
+    // GSP 构建时无 D1 预渲染出无评测/空奖励的错数据页并填入 R2 增量缓存，
+    // ISR stale-while-revalidate 又让过期首访先给陈旧页。改为每请求直读 D1；
+    // 详见 tests/detail-no-stale-flash.test.ts。
+    expect(code).toContain('export const dynamic = "force-dynamic";');
+    expect(code).not.toContain("export const revalidate");
+    expect(code).not.toContain("generateStaticParams");
   });
 
   it("页体不再读 headers()/cookies()/会话，包装子组件已删除", () => {

@@ -16,8 +16,7 @@ import {
 import { getPlatform, getPlatforms } from "@/lib/content";
 import { SITE_URL, brandTitle, pageSeo } from "@/lib/seo";
 import { platformFaqJsonLd, productJsonLd } from "@/lib/page-jsonld";
-import { getDictionary, LOCALES, type Dictionary } from "@/lib/i18n";
-import { PLATFORMS } from "@/lib/data/platforms";
+import { getDictionary, type Dictionary } from "@/lib/i18n";
 import { getEffectiveRating, getRatingDistribution } from "@/lib/ratings";
 import {
   getPublishedDetail,
@@ -62,8 +61,8 @@ import { buildUpdatesLabels } from "@/components/evaluation/updates-labels";
 import { buildHistoryLabels } from "@/components/evaluation/history-labels";
 import { asLocale } from "../../layout";
 
-// 平台详情页（A 组，2026-11-26 翻译修复）：平台从 D1 读（短缓存 revalidate = 60，
-// 后台改动最迟 60 秒内同步），不存在或已下架则 notFound()；
+// 平台详情页（A 组，2026-11-26 翻译修复）：平台从 D1 读（force-dynamic
+// 每请求直读，后台改动下一请求即同步），不存在或已下架则 notFound()；
 // 官方链接直达，推广链接走 /api/affiliate/click?slug=...&source=organic；
 // 2026-11-28 链接兜底：无真实 Affiliate 链接时主按钮与奖励 CTA 直接链
 // 官方网址（不标 sponsored），两者皆无时不渲染出站按钮（见 hasAffiliate）。
@@ -80,35 +79,21 @@ import { asLocale } from "../../layout";
 // 条款说明（七区之四）不另建区：对应奖励卡的 terms 字段（奖励条款文本），
 // 未知信息在条款中标注待核实；三区无内容时不渲染空区、不编造。
 
-export const revalidate = 60;
-
-// E1 跟进（2026-12-03）：与首页同因——[slug] 无 generateStaticParams 时路由为 ƒ Dynamic，
-// 预取只取到 loading.tsx 边界；且本页实测为 private/no-cache，每次导航现算 2–4 秒。
-// 41 平台 × 10 语言全部预生成后路由为静态，全量预取；revalidate=60 保留。
-// 构建时无 D1，用种子 PLATFORMS 枚举（41 家 active；生产在线 49 家，差额为
-// 注册表外的 8 家趣站）；未列入的 slug 仍按请求渲染
-// （dynamicParams 默认 true）。CoinEx 已关闭、Sportsbet.io 已下架，生产均
-// 返回真 404，不预生成（否则上线后 60 秒内会短暂返回 200）；其余 slug 构建时读种子数据预渲染，
-// 上线后 60 秒内重验证为准。
-// 部署 #6 回滚修复（2026-12-03 17:5x）：generateStaticParams 已临时停用，
-// 原因：GSP 预渲染 + Suspense 内 headers()/cookies() 的动态洞模式在
-// Cloudflare Workers 运行时整页 500（flight 报 DYNAMIC_SERVER_USAGE，
-// /en/platform/binance 等 420 路全 500；e1caf683 无 GSP 时详情页 ƒ Dynamic
-// 正常 200）。停用后路由恢复 ƒ Dynamic、详情页按请求渲染。
-// GSP 根治（2026-12-03，lane gsp-root-fix）：动态洞已根除——pageUrl 改
-// 静态站址 SITE_URL（不再读 headers()）、会话改客户端 fetch /api/auth/me
-//（服务端不再读 cookies()，见 ReviewSection.tsx），渲染路径不再含任何
-// 动态 API 调用，GSP 恢复。
-// 详情页 headers() 根治（2026-12-03，lane detail-headers-root-fix）：
-// GSP lane 漏掉的最后一处——AdSlot slot G 经 getAdForSlot → requestDevice()
-// 读 headers()。try/catch 吞错挡不住：8dd336da 生产验证详情页 6/6 500
-//（Page changed from static to dynamic at runtime, reason: headers）。
-// 已根除：getAdForSlot 不再调 requestDevice()（函数已删，lib/content.ts
-// 不再引入 next/headers），device 未指定即不过滤设备；slot G 本就无投放。
-export async function generateStaticParams() {
-  const slugs = PLATFORMS.filter((p) => p.active).map((p) => p.slug);
-  return LOCALES.flatMap((locale) => slugs.map((slug) => ({ locale, slug })));
-}
+// 首屏数据正确性（2026-12-14 gap-scan 实测，lane detail-stale-flash-fix）：
+// 本页改为 force-dynamic，每请求服务端直读 D1 渲染，绝不先给陈旧/种子数据。
+// 根因：此前 generateStaticParams 在构建时预生成 41 平台 × 10 语言，构建环境
+// 无 D1 绑定（getDb() 返回 null），预渲染 HTML 里六维评测整段缺失、奖励为
+// “暂无奖励信息”、平台动向为空；部署时该预渲染被填入 R2 增量缓存，首访先
+// 拿到这份错数据，revalidate=60 的 ISR 又是 stale-while-revalidate 语义——
+// 过期后首访仍先给陈旧页、后台重生成，下一访才正确（生产实测首渲染闪现
+// 旧总分/旧奖励、数秒后才换成现行数据）。ISR 的陈旧首访是机制内行为，
+// 缩短 revalidate 也消不掉；要“绝不闪现错误分数/奖励”只能不走 ISR。
+// 代价：放弃预取全量静态与 60 秒页面缓存，导航先显示 loading.tsx 骨架、
+// 服务端现算后直出正确数据（与 apps/articles 等 force-dynamic 页同模式）。
+// 若日后要恢复速度，走 cacheComponents/PPR（静态壳 + 数据区动态洞 +
+// Suspense 骨架），不要恢复 GSP+ISR。本页渲染路径无 headers()/cookies()
+// 动态 API 的既有约束保持不变（见 tests/suspense-e1-followup.test.ts）。
+export const dynamic = "force-dynamic";
 
 /** 平台详情元数据（P0-1）：标题取平台名（本地化），描述取平台独立简介
  *（description 优先，缺失时才用 tagline，截断 160 字）；P0 遗留 3：

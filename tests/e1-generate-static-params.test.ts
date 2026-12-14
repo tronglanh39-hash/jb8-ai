@@ -33,16 +33,15 @@ describe("E1 跟进 generateStaticParams", () => {
     expect(src).toContain("export const revalidate = 60;");
   });
 
-  it("详情页导出 generateStaticParams，排除已下线平台（coinex、sportsbet）", () => {
+  it("详情页已改 force-dynamic，不再 GSP 预生成（2026-12-14 首屏闪错修复）", () => {
+    // 构建时无 D1，GSP 预渲染 HTML 无六维评测、奖励为空，部署填入 R2 增量
+    // 缓存后首访先给错数据；ISR 过期首访同样先给陈旧页。详情页改每请求
+    // 直读 D1，导航期显示 loading.tsx 骨架。首页 GSP/ISR 不受影响（上条）。
     const src = read(DETAIL);
-    expect(src).toContain("export async function generateStaticParams()");
-    // D 修复（2026-12-03）：按 active 过滤，coinex 与 sportsbet 均不预生成（42 → 41 家，420 → 410 路）
-    expect(src).toContain("PLATFORMS.filter((p) => p.active)");
-    expect(src).not.toContain('p.slug !== "coinex"');
-    expect(src).toMatch(
-      /LOCALES\.flatMap\(\(locale\) => slugs\.map\(\(slug\) => \(\{\s*locale,\s*slug\s*\}\)\)\)/,
-    );
-    expect(src).toContain("export const revalidate = 60;");
+    const code = src.replace(/\/\/.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "");
+    expect(code).toContain('export const dynamic = "force-dynamic";');
+    expect(code).not.toContain("generateStaticParams");
+    expect(code).not.toContain("export const revalidate");
   });
 
   it("首页 AdSlot 隔离仍在位（未动）", () => {
